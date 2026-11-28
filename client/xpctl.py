@@ -1887,6 +1887,65 @@ def cmd_press(sock, args):
     return 1
 
 
+LOCK_DIR = r"C:\xpctl\lock"  # mkdir is atomic on Windows: whoever creates the folder holds usagi
+
+
+def _sh(sock, cmd, timeout=30):
+    send_json(sock, {"op": "run", "cmd": cmd, "timeout": timeout})
+    r = recv_json(sock)
+    if not r.get("ok"):
+        sys.exit(f"Fehler: {r.get('error')}")
+    return r["exit"], r["stdout"]
+
+
+def _holder(sock):
+    """(owner, since epoch, minutes) of the usagi lock, None without owner file."""
+    code, out = _sh(sock, f"type {LOCK_DIR}\\owner.txt")
+    parts = out.split()
+    if code or len(parts) < 3:
+        return None
+    return parts[0], float(parts[1]), float(parts[2])
+
+
+def _lock_line(h):
+    until = time.strftime("%H:%M", time.localtime(h[1] + h[2] * 60))
+    return f"belegt von {h[0]} seit {time.strftime('%H:%M', time.localtime(h[1]))}, bis {until}"
+
+
+def cmd_lock(sock, args):
+    """Take usagi for one user (Claude session or Michael) before starting a game. Exit 1 while someone else
+    holds it; an expired lock (older than its minutes) may be taken over."""
+    if args.status:
+        exists = _sh(sock, f"if exist {LOCK_DIR}\\nul (exit 0) else (exit 1)")[0] == 0
+        h = _holder(sock) if exists else None
+        print(_lock_line(h) if h else ("belegt, ohne Besitzer (unlock --force)" if exists else "frei"))
+        return 0
+    if not re.fullmatch(r"[\w.-]+", args.owner or ""):
+        sys.exit("lock braucht einen Namen ohne Leerzeichen, z. B. den Agent-Namen")
+    if _sh(sock, f"mkdir {LOCK_DIR}")[0] != 0:
+        h = _holder(sock)
+        # ponytail: takeover of an expired lock is not atomic, two sessions in the same second could both win
+        if h is None:
+            print("belegt, ohne Besitzer (gerade angelegt oder abgestürzt: unlock --force)", file=sys.stderr)
+            return 1
+        if h[0] != args.owner and time.time() < h[1] + h[2] * 60:
+            print(_lock_line(h), file=sys.stderr)
+            return 1
+    _sh(sock, f"echo {args.owner} {time.time():.0f} {args.minutes:g} > {LOCK_DIR}\\owner.txt")
+    print(f"usagi gehört {args.owner} für {args.minutes:g} min")
+    return 0
+
+
+def cmd_unlock(sock, args):
+    h = _holder(sock)
+    if h and h[0] != args.owner and not args.force:
+        print(_lock_line(h) + ", nicht deins (--force zum Freigeben)", file=sys.stderr)
+        return 1
+    _sh(sock, f"if exist {LOCK_DIR}\\nul rmdir /s /q {LOCK_DIR}")
+    print("usagi frei")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="xpctl (Client für xpserver)")
     ap.add_argument("--host", default=os.environ.get("XPCTL_HOST"), help="IP/Name des XP-Rechners (oder XPCTL_HOST)")
@@ -2255,6 +2314,17 @@ def main() -> int:
     p.add_argument("--allow", help="erlaubtes Netz für xpserver.json, falls keine existiert (Standard: eigenes /24)")
     p.add_argument("--no-autostart", action="store_true", help="Autostart nicht anfassen")
     p.set_defaults(fn=cmd_migrate)
+
+    p = sub.add_parser("lock", help="usagi für dich belegen, bevor du ein Spiel startest (Exit 1: belegt)")
+    p.add_argument("owner", nargs="?", help="dein Name, z. B. der Agent-Name private-xp-gamefixes")
+    p.add_argument("--minutes", type=float, default=60, help="läuft danach ab und darf übernommen werden")
+    p.add_argument("--status", action="store_true", help="nur zeigen, wer usagi hat")
+    p.set_defaults(fn=cmd_lock)
+
+    p = sub.add_parser("unlock", help="usagi wieder freigeben")
+    p.add_argument("owner")
+    p.add_argument("--force", action="store_true", help="auch fremde oder kaputte Sperre entfernen")
+    p.set_defaults(fn=cmd_unlock)
 
     args = ap.parse_args()
     if not args.host:

@@ -215,6 +215,16 @@ If the format differs between versions, the version class only overrides what it
     uv run --no-project python -m unittest discover -s client/tests
     XPCTL_SAVES_DIR=/tmp/copies uv run --no-project python -m unittest discover -s client/tests   # plus real copies
 
+## Sharing the machine (lock)
+
+When several people or agents use the same XP machine, take it before starting a game or a long test and release it afterwards:
+
+    ./xpctl.py lock my-name --minutes 30   # exit 1 while someone else holds it, prints owner and expiry
+    ./xpctl.py lock --status               # "frei" or who holds it until when
+    ./xpctl.py unlock my-name              # --force removes a foreign or broken lock
+
+The lock is the folder `C:\xpctl\lock` (mkdir is atomic) with `owner.txt` (name, start, minutes). An expired lock may be taken over. Read-only commands (`ping`, `ui`, `shot`, `reg`) do not need it.
+
 ## Updating the server
 
     ./xpctl.py update            # sends server/dist/xpserver.exe (build first: cd ../server && ./build.sh)
