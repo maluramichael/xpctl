@@ -62,6 +62,8 @@ VISTA_HOME = ("saved games", "appdata", "documents", "music", "pictures", "video
 PROGRAMS = {"exe", "dll", "com", "bat"}
 GAME_DATA = {"wad", "pak", "pk3", "pk4", "grp", "vpk", "big", "mix", "mpq", "bik"}
 
+SHARED_EXES = {"dosbox.exe"}
+
 # Icons ohne Spielstände oder keine Spiele
 SKIP_ICON_FOLDERS = {"Tools", "Desktop"}
 SKIP_ICON_NAMES = {"Start BF2Hub", "Launch Battlefield 2 with BF2Hub", "BF2 jetzt online spielen!",
@@ -146,6 +148,7 @@ ALIASES = {
     "The Settlers 2 GOLD": "The Settlers II: Veni, Vidi, Vici",
     "Diablo II - Lord of Destruction": "Diablo II",
     "NFS Underground": "Need for Speed: Underground",
+    "Pizza Connection": "Pizza Tycoon",                        # gleiche GOG-Id
 }
 
 # Ordner statt denen des Manifests, wo es sie nicht genau genug kennt oder sie auf usagi anders heißen. Nur, was
@@ -265,17 +268,23 @@ class Manifest:
                 self.by_gog.setdefault(str(gid), title)
 
     def find(self, names: list[str], gog_ids: list[str]) -> str | None:
-        for n in names:
+        """names[0] ist der Icon-Name, er zählt zuerst; danach GOG-Id, zuletzt die übrigen Namen (aus der
+        Versionsdatenbank, die bei geteilten Exes wie DOSBox.exe auch danebenliegen kann)."""
+        def by_name(n):
             if n in ALIASES and ALIASES[n] in self.data:
                 return ALIASES[n]
-        for g in gog_ids:
+            return self.by_norm.get(norm(n))
+        first = by_name(names[0]) if names else None
+        if first and save_paths(self.data[first]):
+            return first
+        for g in gog_ids:                                     # Space Colony HD: Eintrag ohne Pfade, GOG-Id hat sie
             if g in self.by_gog and save_paths(self.data[self.by_gog[g]]):
                 return self.by_gog[g]
-        for n in names:
-            t = self.by_norm.get(norm(n))
-            if t:
+        for n in names[1:]:
+            t = by_name(n)
+            if t and save_paths(self.data[t]):
                 return t
-        return None
+        return first or next((t for t in map(by_name, names[1:]) if t), None)
 
 
 def icon_name(n: str) -> str:
@@ -302,9 +311,12 @@ def build(manifest: Manifest, icons: list[dict], versions: list[dict]):
         root = (ic.get("root") or "").rstrip("\\")
         if ic.get("folder") in SKIP_ICON_FOLDERS or name in SKIP_ICON_NAMES or not root or not ic.get("exe"):
             continue
-        names = [name] + ([ic["db"]["game"]] if ic.get("db") and ic["db"].get("game") else [])
+        # DOSBox.exe teilen sich viele GOG-Spiele (gleiche md5, Versionsdatenbank rät dann daneben, z. B. Pro
+        # Pinball als Pizza Connection): dort zählt nur der Icon-Name
+        shared = ic["exe"].rsplit("\\", 1)[-1].lower() in SHARED_EXES
+        names = [name] + ([ic["db"]["game"]] if ic.get("db") and ic["db"].get("game") and not shared else [])
         md5 = ((ic.get("exe_info") or {}).get("md5") or "").lower()
-        gog = gog_by_md5.get(md5, set())                     # DOSBox.exe & Co. teilen sich die md5: dann nicht
+        gog = set() if shared else gog_by_md5.get(md5, set())
         title = manifest.find(names, sorted(gog) if len(gog) == 1 else [])
         if title is None:
             report["kein_treffer"].append(name)
@@ -318,12 +330,26 @@ def build(manifest: Manifest, icons: list[dict], versions: list[dict]):
             continue
         exe_full = ic["exe"]
         exe = exe_full[len(root) + 1:] if exe_full.lower().startswith(root.lower() + "\\") else exe_full.rsplit("\\", 1)[-1]
-        g = games.setdefault(title, {"title": title, "id": slug(title), "exe": exe, "root": root,
+        g = games.setdefault((title, root.lower()), {"title": title, "id": slug(title), "exe": exe, "root": root,
                                      "processes": [], "paths": paths, "icons": []})
         g["icons"].append(name)
         proc = exe_full.rsplit("\\", 1)[-1]
         if proc.lower() not in {p.lower() for p in g["processes"]}:
             g["processes"].append(proc)
+    # Ein Titel in mehreren Installordnern (Earth 2150, Lost Souls, The Moon Project): eigene Einträge, der
+    # kürzeste Ordner behält die Id, die anderen bekommen den Ordnernamen ohne die Wörter des Titels dazu
+    by_title: dict[str, list[dict]] = {}
+    for g in games.values():
+        by_title.setdefault(g["title"], []).append(g)
+    for gs in by_title.values():
+        if len(gs) < 2:
+            continue
+        gs.sort(key=lambda g: len(g["root"]))
+        for g in gs[1:]:
+            base = g["root"].rsplit("\\", 1)[-1]
+            own = set(g["id"].split("-"))
+            suf = "-".join(w for w in slug(base).split("-") if w not in own) or slug(base)
+            g["id"], g["title"] = f"{cut(g['id'], 24)}-{cut(suf, 23)}", f"{g['title']} ({base})"
     return games, report
 
 
@@ -396,6 +422,31 @@ def distinct(folders: list[str]) -> list[str]:
     return ["\\".join(x) for x in segs]
 
 
+def collisions(entries: list[dict], shell: dict[str, str]) -> list[str]:
+    """Paare von Einträgen, deren Ordner gleich sind oder einer im anderen liegt.
+
+    Restore macht den Ordner genau gleich dem Zip und löscht alles andere: ein Ordner im Ordner eines anderen
+    Eintrags würde von dessen Restore mit überschrieben. reg:-Kandidaten (handgepflegt) zählen nicht.
+    """
+    dirs = []
+    for e in entries:
+        for c in e["saves"]:
+            if c.startswith("reg:") or not e.get("install") or "|" in e["install"][0]:
+                continue
+            dirs.append((e["id"], ntpath.normpath(expand(c, e["install"][0], shell)).lower()))
+    out = []
+    for i, (a, da) in enumerate(dirs):
+        for b, db_ in dirs[i + 1:]:
+            if a != b and (da == db_ or da.startswith(db_ + "\\") or db_.startswith(da + "\\")):
+                out.append(f"{a} <-> {b}: {da} / {db_}")
+    return out
+
+
+def manual_entries() -> list[dict]:
+    db = json.loads(DB_PATH.read_text(encoding="utf-8"))
+    return [e for e in db["games"] if not str(e.get("source", "")).startswith("ludusavi")]
+
+
 def entries_for(g: dict, folders, source: str, checked: str | None) -> list[dict]:
     """Ein Eintrag pro Ordner; bei mehreren Ordnern hängt der unterscheidende Teil an Id und Titel.
 
@@ -420,8 +471,25 @@ def entries_for(g: dict, folders, source: str, checked: str | None) -> list[dict
 
 
 def merge(db: dict, entries: list[dict], stand: str) -> dict:
+    """Handgepflegte Einträge behalten, erzeugte ersetzen.
+
+    Die Id ist der Name der Zips auf dem Ziel: Gab es für denselben Installordner und Spielstand-Ordner schon einen
+    erzeugten Eintrag, behält der neue dessen Id und Titel (sonst fände Restore die alten Zips nicht mehr, wenn
+    ein späteres Manifest einem Spiel einen zweiten Ordner gibt und der Suffix dazukommt).
+    """
     manual = [e for e in db["games"] if not str(e.get("source", "")).startswith("ludusavi")]
     ids = {e["id"] for e in manual}
+    old = {(e["install"][0].lower(), e["saves"][0].lower()): e for e in db["games"]
+           if str(e.get("source", "")).startswith("ludusavi") and e.get("install") and e.get("saves")}
+    for e in entries:
+        prev = old.get((e["install"][0].lower(), e["saves"][0].lower()))
+        if prev and prev["id"] not in ids:
+            e["id"], e["title"] = prev["id"], prev["title"]
+    seen = set(ids)
+    for e in entries:
+        if e["id"] in seen:
+            raise SystemExit(f"Id doppelt: {e['id']}")
+        seen.add(e["id"])
     gen = sorted((e for e in entries if e["id"] not in ids), key=lambda e: e["id"])
     out = dict(db)
     out["stand"] = stand
@@ -525,10 +593,14 @@ def main() -> int:
                 f"{e['id']}: {full}" + (f" ({n} Dateien, {sizes.get(full.lower(), 0) // 1024} KB)"
                                         if (n := dict(folders)[e['saves'][0]]) else ""))
 
+    if args.probe:
+        report["kollision"] = collisions(entries + manual_entries(), shell)
     for k, v in report.items():
         print(f"{k}: {len(v)}")
         for x in sorted(v):
             print("   ", x)
+    if args.write and report.get("kollision"):
+        sys.exit("nicht geschrieben: Einträge teilen sich Ordner (Restore würde den anderen überschreiben)")
     if args.write:
         db = json.loads(DB_PATH.read_text(encoding="utf-8"))
         out = merge(db, entries, args.stand)

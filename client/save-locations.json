@@ -310,8 +310,26 @@
    "id": "earth-2150",
    "title": "Earth 2150",
    "exe": "Earth2150.exe",
-   "processes": ["Earth2150.exe", "LostSouls.exe", "TheMoonProject.exe"],
+   "processes": ["Earth2150.exe"],
    "install": ["C:\\Games\\Earth 2150"],
+   "saves": ["{install}\\Players"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "earth-2150-lost-souls",
+   "title": "Earth 2150 (Earth 2150 Lost Souls)",
+   "exe": "LostSouls.exe",
+   "processes": ["LostSouls.exe"],
+   "install": ["C:\\Games\\Earth 2150 Lost Souls"],
+   "saves": ["{install}\\Players"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "earth-2150-the-moon-project",
+   "title": "Earth 2150 (Earth 2150 The Moon Project)",
+   "exe": "TheMoonProject.exe",
+   "processes": ["TheMoonProject.exe"],
+   "install": ["C:\\Games\\Earth 2150 The Moon Project"],
    "saves": ["{install}\\Players"],
    "source": "ludusavi-manifest 313f952"
   },
@@ -767,6 +785,15 @@
    "saves": ["{install}\\Saved Games"],
    "source": "ludusavi-manifest 313f952",
    "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "rollercoaster-tycoon-3",
+   "title": "RollerCoaster Tycoon 3",
+   "exe": "RCT3.exe",
+   "processes": ["RCT3.exe"],
+   "install": ["C:\\Games\\RollerCoaster Tycoon 3"],
+   "saves": ["{personal}\\RCT3"],
+   "source": "ludusavi-manifest 313f952"
   },
   {
    "id": "sacred",
