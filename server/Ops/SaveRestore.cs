@@ -73,7 +73,7 @@ namespace XpServer.Ops
                 var s = new Stand { Name = name, Path = f, Size = new FileInfo(f).Length };
                 string st = name.Substring(g.Id.Length + 1, 19);            // JJJJ-MM-TT_hh-mm-ss
                 s.When = st.Substring(0, 10) + " " + st.Substring(11).Replace('-', ':');
-                try { s.Files = Zip.List(File.ReadAllBytes(f)).FindAll(e => e.Name != Restore.InfoName && !e.Name.EndsWith("/")).Count; } catch { }
+                try { s.Files = Zip.List(Zip.ReadFile(f)).FindAll(e => e.Name != Restore.InfoName && !e.Name.EndsWith("/")).Count; } catch { }
                 l.Add(s);
             }
             l.Sort((a, b) => string.CompareOrdinal(b.Name, a.Name));
@@ -118,7 +118,7 @@ namespace XpServer.Ops
             // Zip lesen und prüfen, bevor irgendetwas angefasst wird
             List<Restore.File1> files;
             byte[] infoBytes;
-            try { files = Restore.Load(File.ReadAllBytes(stand.Path), out infoBytes); }
+            try { files = Restore.Load(Zip.ReadFile(stand.Path), out infoBytes); }
             catch (IOException e) { throw new OpError(stand.Name + ": " + e.Message + ". Nichts geändert."); }
             if (infoBytes == null) throw new OpError(stand.Name + " hat kein info.json (nicht von xpserver gesichert). Nichts geändert.");
             var info = Json.Parse(new UTF8Encoding(false).GetString(infoBytes).TrimStart('﻿')) as J;

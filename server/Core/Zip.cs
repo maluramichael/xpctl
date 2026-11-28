@@ -62,6 +62,35 @@ namespace XpServer
             catch { return new DateTime(1980, 1, 1); }
         }
 
+        /// <summary>Größte Menge pro ReadFile/WriteFile. XP scheitert über SMB an sehr großen Blöcken
+        /// ("Insufficient system resources", ERROR_NO_SYSTEM_RESOURCES, bei SimCity 4 mit 130 MB).</summary>
+        public const int Chunk = 1 << 20;
+
+        /// <summary>Datei ganz lesen wie File.ReadAllBytes, aber in Stücken von <see cref="Chunk"/>.</summary>
+        public static byte[] ReadFile(string path)
+        {
+            using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096))
+            {
+                long len = f.Length;
+                if (len > int.MaxValue) throw new IOException(path + ": größer als 2 GB");
+                var buf = new byte[len];
+                int pos = 0;
+                while (pos < len)
+                {
+                    int n = f.Read(buf, pos, (int)Math.Min(Chunk, len - pos));
+                    if (n <= 0) throw new IOException(path + ": nach " + pos + " von " + len + " Byte zu Ende");
+                    pos += n;
+                }
+                return buf;
+            }
+        }
+
+        /// <summary>In Stücken von <see cref="Chunk"/> schreiben.</summary>
+        public static void WriteChunked(Stream s, byte[] b)
+        {
+            for (int pos = 0; pos < b.Length; pos += Chunk) s.Write(b, pos, Math.Min(Chunk, b.Length - pos));
+        }
+
         static void W16(Stream s, int v) { s.WriteByte((byte)v); s.WriteByte((byte)(v >> 8)); }
         static void W32(Stream s, long v) { W16(s, (int)(v & 0xFFFF)); W16(s, (int)((v >> 16) & 0xFFFF)); }
 
@@ -105,7 +134,7 @@ namespace XpServer
                 return e;
             }
 
-            void Put(byte[] b) { _out.Write(b, 0, b.Length); _pos += b.Length; }
+            void Put(byte[] b) { WriteChunked(_out, b); _pos += b.Length; }
 
             /// <summary>Zentralverzeichnis und Abschluss schreiben.</summary>
             public void Finish()

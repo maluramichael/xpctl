@@ -107,6 +107,26 @@ static class RestoreTest
         Check(SaveZips.ToPrune(names, "nfsu", 50).Count == 0, "anderes Spiel: unter der Grenze, nichts weg");
         Check(SaveZips.Of(names, "d2").Count == 53 && !SaveZips.Is("d2_2026-11-27_21-34-30.zip.part", "d2"), ".part und fremde Namen zählen nicht");
 
+        // große Dateien in Stücken (XP über SMB scheitert an einem ReadFile/WriteFile über 130 MB)
+        var large = new byte[Zip.Chunk * 3 + 12345];
+        new Random(7).NextBytes(large);
+        string bigPath = Path.Combine(Path.GetTempPath(), "xpctl-chunk-test.bin");
+        try
+        {
+            using (var fs = new FileStream(bigPath, FileMode.Create)) Zip.WriteChunked(fs, large);
+            var back = Zip.ReadFile(bigPath);
+            Check(back.Length == large.Length && Zip.Crc32(back) == Zip.Crc32(large), "ReadFile/WriteChunked über mehrere Stücke gleich");
+            using (var ms = new MemoryStream())
+            {
+                var w = new Zip.Writer(ms);
+                w.Add("big.bin", large, DateTime.Now);
+                w.Finish();
+                var z = ms.ToArray();
+                Check(Zip.Crc32(Zip.Read(z, Zip.List(z)[0])) == Zip.Crc32(large), "Zip mit Eintrag über mehrere Stücke lesbar");
+            }
+        }
+        finally { if (File.Exists(bigPath)) File.Delete(bigPath); }
+
         Console.WriteLine(_fails == 0 ? "alles gut" : _fails + " Fehler");
         return _fails == 0 ? 0 : 1;
     }

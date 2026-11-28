@@ -348,7 +348,7 @@ namespace XpServer.Ops
             {
                 var b = new byte[f.Length];
                 int off = 0, n;
-                while (off < b.Length && (n = f.Read(b, off, b.Length - off)) > 0) off += n;
+                while (off < b.Length && (n = f.Read(b, off, Math.Min(Zip.Chunk, b.Length - off))) > 0) off += n;
                 if (off != b.Length) throw new IOException(p + ": kürzer als erwartet");
                 return b;
             }
@@ -424,7 +424,7 @@ namespace XpServer.Ops
             if (prev != null)
             {
                 List<Zip.Entry> old;
-                try { old = Zip.List(File.ReadAllBytes(prev)); }
+                try { old = Zip.List(Zip.ReadFile(prev)); }
                 catch (Exception e) { throw new OpError(prev + " ist kein lesbares Zip (" + e.Message + "). Prüfen und beiseitelegen, dann noch einmal."); }
                 var want = new Dictionary<string, string>(StringComparer.Ordinal);
                 for (int i = 0; i < names.Count; i++) want[names[i]] = Zip.Crc32(datas[i]).ToString("x8") + "/" + datas[i].Length;
@@ -473,7 +473,7 @@ namespace XpServer.Ops
                     w.Finish();
                 }
                 // prüfen: Zentralverzeichnis lesen, jeden Eintrag entpacken (CRC), mit dem Gelesenen vergleichen
-                var bytes = File.ReadAllBytes(part);
+                var bytes = Zip.ReadFile(part);
                 var entries = Zip.List(bytes);
                 if (entries.Count != names.Count + 1) throw new IOException("Zip hat " + entries.Count + " Einträge statt " + (names.Count + 1));
                 for (int i = 0; i < names.Count; i++)
