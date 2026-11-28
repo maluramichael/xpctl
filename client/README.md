@@ -186,9 +186,14 @@ Tested in game: NFSU loads a `.cfg` changed by `set` (light streaks on). `Speed.
 - at most 50 zips per game (xpserver v22): after writing a new zip, older ones beyond 50 are deleted, oldest first. Only zips with the exact name pattern count, `.part` and other files are never touched. The zip being restored right now is never deleted. There is no schedule: a backup runs when someone presses the button or calls `saves backup`.
 - the backup also works for unknown exe versions. If the game is running, the zip is still written with a warning.
 - restore (`saves restore`, or "Zurückholen ..." in the "Sicherung" tab): refused while the game runs. The current state is backed up first, then the save folder gets exactly the files of the zip: changed files are replaced, files added later (a new Diablo II character, for example) are deleted, and the folder is compared byte by byte with the zip afterwards. The time stamp may be shortened as long as it matches one zip.
-- where the games keep their saves: `client/save-locations.json` (embedded in xpserver when building; a newer file next to `xpserver.exe` wins). `tests/test_save_locations.py` checks that it finds the same folders as the classes in `savegames/`.
+- where the games keep their saves: `client/save-locations.json` (embedded in xpserver when building; a newer file next to `xpserver.exe` wins). `tests/test_save_locations.py` checks that it finds the same folders as the classes in `savegames/`. Diablo II and NFSU are kept by hand, the other entries (`source: ludusavi-manifest <commit>`) come from the [Ludusavi manifest](https://github.com/mtkennerly/ludusavi-manifest) (save paths from PCGamingWiki), matched against the games installed on the XP machine:
 
-Not there yet: restore, removing old zips (keep daily/weekly/monthly), registry values as `.reg`, automatic runs.
+      ./xpctl.py games --json games.json
+      uv run --no-project --with pyyaml python ludusavi_import.py manifest.yaml games.json --commit <manifest commit> --probe --write
+
+  The import only takes whole folders the backup can zip safely, checked on the XP machine (`--probe`): never the install folder or anything above it, never a folder holding `.exe`/`.dll` or game archives, a glob such as `<base>/Saves/GAME*.BIN` only if the folder holds nothing else. A game with several save folders (Medal of Honor: main, mainta, maintt) gets one entry per folder. Games that save single files next to the game (Caesar III, Quake, Hitman: Codename 47) are left out and listed in the report. `checked` marks entries whose folder had files on the XP machine. Local fixes (German folder names and the like) go into `OVERRIDES` and `ALIASES` in the script; `tests/test_ludusavi_import.py` covers the rules.
+
+Not there yet: removing old zips by keep daily/weekly/monthly, registry values as `.reg`, automatic runs, saves that are single files next to the game.
 
 **New game or new version.** The code lives in `client/savegames/`:
 

@@ -729,7 +729,8 @@ def _saves_backup(sock, ids, args):
         elif st == "unverändert":
             print(f"  {gid:<6} unverändert seit {g['zip']}")
         elif st == "leer":
-            print(f"  {gid:<6} keine Dateien in {g.get('save_dir')}, kein Zip")
+            print(f"  {gid:<6} " + (f"keine Dateien in {g['save_dir']}" if g.get("save_dir")
+                                     else "noch kein Spielstand-Ordner") + ", kein Zip")
         elif st == "fehler":
             print(f"  {gid:<6} Fehler: {g.get('error')}", file=sys.stderr)
             rc = 1

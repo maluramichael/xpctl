@@ -1,6 +1,6 @@
 {
- "_doc": "Wo Spiele ihre Spielstände ablegen, für die Sicherung auf dem XP-Rechner (xpserver, Op savebackup). Ein Eintrag pro Spiel: id (wie in client/savegames), title, exe (im Installationsordner, ihre md5 bestimmt die Version aus game-versions.json), processes (laufen sie, warnt die Sicherung), install (Liste 'SCHLÜSSEL|Wert' mit dem Installationsordner, der erste vorhandene gilt; ohne Treffer gilt das Spiel als nicht installiert), saves (Kandidaten für den Spielstand-Ordner, der erste, den es gibt, wird mit allen Unterordnern gesichert). Kandidat: 'reg:SCHLÜSSEL|Wert' (absolut, '\\x' auf dem Laufwerk der Installation, sonst relativ zum Installationsordner) oder ein Pfad mit {install}, {common_appdata} (All Users\\Application Data), {appdata}, {personal} (Eigene Dateien). Reihenfolge zählt: bei Diablo II 1.14d kommt NewSavePath vor dem alten Save Path. xpserver bettet die Datei beim Bauen ein; eine Datei neben xpserver.exe gilt nur, wenn ihr stand neuer ist.",
- "stand": "2026-11-27",
+ "_doc": "Wo Spiele ihre Spielstände ablegen, für die Sicherung auf dem XP-Rechner (xpserver, Op savebackup). Ein Eintrag pro Spiel: id (Name der Zips), title, exe (im Installationsordner, ihre md5 bestimmt die Version aus game-versions.json), processes (laufen sie, warnt die Sicherung und verweigert das Zurückholen), install (Liste, der erste vorhandene gilt: 'SCHLÜSSEL|Wert' aus der Registry oder ein fester Ordner; ohne Treffer gilt das Spiel als nicht installiert), saves (Kandidaten für den Spielstand-Ordner, der erste, den es gibt, wird mit allen Unterordnern gesichert; der Installationsordner selbst oder ein Ordner darüber zählt nie). Kandidat: 'reg:SCHLÜSSEL|Wert' (absolut, '\\x' auf dem Laufwerk der Installation, sonst relativ zum Installationsordner) oder ein Pfad mit {install}, {appdata}, {local_appdata} (Local Settings\\Application Data), {personal} (Eigene Dateien), {common_appdata} (All Users\\Application Data), {common_documents} (All Users\\Dokumente), {profile} (Benutzerordner), {windows}. Reihenfolge zählt: bei Diablo II 1.14d kommt NewSavePath vor dem alten Save Path. Einträge mit source 'ludusavi-manifest <commit>' erzeugt client/ludusavi_import.py aus dem Ludusavi-Manifest (PCGamingWiki) für die Spiele auf usagi und schreibt sie bei jedem Lauf neu; checked: Ordner mit Dateien dort gefunden (Rechner, Datum). Einträge ohne source sind handgepflegt. xpserver bettet die Datei beim Bauen ein; eine Datei neben xpserver.exe gilt nur, wenn ihr stand neuer ist.",
+ "stand": "2026-11-28",
  "games": [
   {
    "id": "d2",
@@ -28,9 +28,1282 @@
     "HKLM\\Software\\EA GAMES\\NFS Underground|Install Dir",
     "HKLM\\Software\\Electronic Arts\\EA GAMES\\NFS Underground|Install Dir"
    ],
-   "saves": [
-    "{common_appdata}\\NFS Underground"
-   ]
+   "saves": ["{common_appdata}\\NFS Underground"]
+  },
+  {
+   "id": "age-of-empires",
+   "title": "Age of Empires",
+   "exe": "EMPIRESX.EXE",
+   "processes": ["EMPIRESX.EXE"],
+   "install": ["C:\\Games\\Age of Empires"],
+   "saves": ["{install}\\savegame"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "age-of-empires-ii-the-age-of-kings",
+   "title": "Age of Empires II: The Age of Kings",
+   "exe": "EMPIRES2.EXE",
+   "processes": ["EMPIRES2.EXE", "age2_x1.Exe"],
+   "install": ["C:\\Games\\Age of Empires II"],
+   "saves": ["{install}\\SaveGame"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "age-of-wonders",
+   "title": "Age of Wonders",
+   "exe": "Launcher.exe",
+   "processes": ["Launcher.exe"],
+   "install": ["C:\\Games\\Age of Wonders"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "airline-tycoon-deluxe-myplanes",
+   "title": "Airline Tycoon Deluxe (Myplanes)",
+   "exe": "At.exe",
+   "processes": ["At.exe"],
+   "install": ["C:\\Games\\Airline Tycoon Deluxe"],
+   "saves": ["{install}\\Myplanes"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "airline-tycoon-deluxe-savegame",
+   "title": "Airline Tycoon Deluxe (Savegame)",
+   "exe": "At.exe",
+   "processes": ["At.exe"],
+   "install": ["C:\\Games\\Airline Tycoon Deluxe"],
+   "saves": ["{install}\\Savegame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "aliens-versus-predator",
+   "title": "Aliens versus Predator",
+   "exe": "AvP_Classic.exe",
+   "processes": ["AvP_Classic.exe"],
+   "install": ["C:\\Games\\Aliens versus Predator Classic"],
+   "saves": ["{local_appdata}\\Rebellion\\AvP Classic\\User_Profiles"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "anno-1503",
+   "title": "Anno 1503",
+   "exe": "1503Startup.exe",
+   "processes": ["1503Startup.exe"],
+   "install": ["C:\\Games\\Anno 1503"],
+   "saves": ["{install}\\SaveGame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "anno-1602-creation-of-a-new-world",
+   "title": "Anno 1602: Creation of a New World",
+   "exe": "1602.exe",
+   "processes": ["1602.exe"],
+   "install": ["C:\\Games\\Anno 1602"],
+   "saves": ["{install}\\SAVEGAME"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "anno-1701-savegames",
+   "title": "Anno 1701 (Savegames)",
+   "exe": "Anno1701AddOn.exe",
+   "processes": ["Anno1701AddOn.exe", "Anno1701.exe"],
+   "install": ["C:\\Games\\Anno 1701"],
+   "saves": ["{install}\\Savegames"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "anno-1701-savegames-mp",
+   "title": "Anno 1701 (Savegames_mp)",
+   "exe": "Anno1701AddOn.exe",
+   "processes": ["Anno1701AddOn.exe", "Anno1701.exe"],
+   "install": ["C:\\Games\\Anno 1701"],
+   "saves": ["{install}\\Savegames_mp"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "arx-fatalis",
+   "title": "Arx Fatalis",
+   "exe": "arx.exe",
+   "processes": ["arx.exe"],
+   "install": ["C:\\Games\\Arx Fatalis"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "baldur-s-gate",
+   "title": "Baldur's Gate",
+   "exe": "BGMain.exe",
+   "processes": ["BGMain.exe"],
+   "install": ["C:\\Games\\Baldurs Gate"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "battle-realms",
+   "title": "Battle Realms",
+   "exe": "Battle_Realms_F.exe",
+   "processes": ["Battle_Realms_F.exe"],
+   "install": ["C:\\Games\\Battle Realms"],
+   "saves": ["{install}\\Saved Games"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "black-white",
+   "title": "Black & White",
+   "exe": "runblack.exe",
+   "processes": ["runblack.exe"],
+   "install": ["C:\\Games\\Black & White"],
+   "saves": ["{install}\\Profiles\\_M_i_c_h_a_e_l"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "caesar",
+   "title": "Caesar",
+   "exe": "DOSBOX\\DOSBox.exe",
+   "processes": ["DOSBox.exe"],
+   "install": ["C:\\Games\\Caesar"],
+   "saves": ["{install}\\cloud_saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "caesar-iv",
+   "title": "Caesar IV",
+   "exe": "CaesarIV.exe",
+   "processes": ["CaesarIV.exe"],
+   "install": ["C:\\Games\\Caesar IV"],
+   "saves": ["{install}\\Data\\Saved Games"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "commandos-behind-enemy-output",
+   "title": "Commandos: Behind Enemy Lines (OUTPUT)",
+   "exe": "comandos.exe",
+   "processes": ["comandos.exe"],
+   "install": ["C:\\Games\\Commandos"],
+   "saves": ["{install}\\OUTPUT"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "commandos-behind-enemy-pyro-studios-output",
+   "title": "Commandos: Behind Enemy Lines (Pyro Studios\\Commandos\\OUTPUT)",
+   "exe": "comandos.exe",
+   "processes": ["comandos.exe"],
+   "install": ["C:\\Games\\Commandos"],
+   "saves": ["{personal}\\Pyro Studios\\Commandos\\OUTPUT"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "cultures-2-the-gates-of-asgard",
+   "title": "Cultures 2: The Gates of Asgard",
+   "exe": "Cultures2.exe",
+   "processes": ["Cultures2.exe"],
+   "install": ["C:\\Games\\Cultures 2"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "cultures-the-discovery-of-vinland",
+   "title": "Cultures: The Discovery of Vinland",
+   "exe": "Cultures.exe",
+   "processes": ["Cultures.exe"],
+   "install": ["C:\\Games\\Cultures"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "daikatana",
+   "title": "Daikatana",
+   "exe": "daikatana.exe",
+   "processes": ["daikatana.exe"],
+   "install": ["C:\\Games\\Daikatana"],
+   "saves": ["{install}\\data\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "deus-ex",
+   "title": "Deus Ex",
+   "exe": "System\\DeusEx.exe",
+   "processes": ["DeusEx.exe"],
+   "install": ["C:\\Games\\Deus Ex"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "divine-divinity",
+   "title": "Divine Divinity",
+   "exe": "div.exe",
+   "processes": ["div.exe"],
+   "install": ["C:\\Games\\Divine Divinity"],
+   "saves": ["{install}\\savegames"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "doom-3-d3xp",
+   "title": "Doom 3 (d3xp)",
+   "exe": "Doom3.exe",
+   "processes": ["Doom3.exe"],
+   "install": ["C:\\Games\\Doom 3"],
+   "saves": ["{install}\\base\\d3xp"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "doom-3-savegames",
+   "title": "Doom 3 (savegames)",
+   "exe": "Doom3.exe",
+   "processes": ["Doom3.exe"],
+   "install": ["C:\\Games\\Doom 3"],
+   "saves": ["{install}\\base\\savegames"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "driver",
+   "title": "Driver",
+   "exe": "Game.exe",
+   "processes": ["Game.exe"],
+   "install": ["C:\\Games\\Driver"],
+   "saves": ["{install}\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "dungeon-keeper-2",
+   "title": "Dungeon Keeper 2",
+   "exe": "DKII-DX.exe",
+   "processes": ["DKII-DX.exe"],
+   "install": ["C:\\Games\\Dungeon Keeper 2"],
+   "saves": ["{install}\\Data\\Save"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "dungeon-siege",
+   "title": "Dungeon Siege",
+   "exe": "DungeonSiege.exe",
+   "processes": ["DungeonSiege.exe"],
+   "install": ["C:\\Games\\Dungeon Siege"],
+   "saves": ["{personal}\\Dungeon Siege\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "dungeon-siege-ii-2",
+   "title": "Dungeon Siege II (Dungeon Siege 2)",
+   "exe": "DungeonSiege2.exe",
+   "processes": ["DungeonSiege2.exe"],
+   "install": ["C:\\Games\\Dungeon Siege II"],
+   "saves": ["{personal}\\My Games\\Dungeon Siege 2\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "dungeon-siege-ii-2-broken-world",
+   "title": "Dungeon Siege II (Dungeon Siege 2 Broken World)",
+   "exe": "DungeonSiege2.exe",
+   "processes": ["DungeonSiege2.exe"],
+   "install": ["C:\\Games\\Dungeon Siege II"],
+   "saves": ["{personal}\\My Games\\Dungeon Siege 2 Broken World\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "earth-2150",
+   "title": "Earth 2150",
+   "exe": "Earth2150.exe",
+   "processes": ["Earth2150.exe", "LostSouls.exe", "TheMoonProject.exe"],
+   "install": ["C:\\Games\\Earth 2150"],
+   "saves": ["{install}\\Players"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "emperor-battle-for-dune",
+   "title": "Emperor: Battle for Dune",
+   "exe": "EMPEROR.EXE",
+   "processes": ["EMPEROR.EXE"],
+   "install": ["C:\\Games\\Emperor Schlacht um Dune"],
+   "saves": ["{install}\\DATA\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "emperor-rise-of-the-middle-kingdom",
+   "title": "Emperor: Rise of the Middle Kingdom",
+   "exe": "Emperor.exe",
+   "processes": ["Emperor.exe"],
+   "install": ["C:\\Games\\Emperor Rise of the Middle Kingdom"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "empire-earth",
+   "title": "Empire Earth",
+   "exe": "Empire Earth\\Empire Earth.exe",
+   "processes": ["Empire Earth.exe"],
+   "install": ["C:\\Games\\Empire Earth"],
+   "saves": ["{install}\\Data\\Saved Games"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "europa-1400-the-guild",
+   "title": "Europa 1400: The Guild",
+   "exe": "GildeGold.exe",
+   "processes": ["GildeGold.exe", "GildeGold_TL.exe"],
+   "install": ["C:\\Games\\The Guild Gold"],
+   "saves": ["{install}\\resources\\gamedata\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "far-cry",
+   "title": "Far Cry",
+   "exe": "Bin32\\FarCry.exe",
+   "processes": ["FarCry.exe"],
+   "install": ["C:\\Games\\Far Cry"],
+   "saves": ["{install}\\Profiles\\player"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "fast-food-tycoon-2",
+   "title": "Fast Food Tycoon 2",
+   "exe": "fastfood2.exe",
+   "processes": ["fastfood2.exe"],
+   "install": ["C:\\Games\\Pizza Connection 2"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "final-doom",
+   "title": "Final Doom",
+   "exe": "DOSBOX\\DOSBox.exe",
+   "processes": ["DOSBox.exe"],
+   "install": ["C:\\Games\\Final Doom"],
+   "saves": ["{install}\\Final Doom for Windows 95"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "flatout",
+   "title": "FlatOut",
+   "exe": "flatout.exe",
+   "processes": ["flatout.exe"],
+   "install": ["C:\\Games\\FlatOut"],
+   "saves": ["{install}\\Savegame"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "flatout-2",
+   "title": "FlatOut 2",
+   "exe": "FlatOut2.exe",
+   "processes": ["FlatOut2.exe"],
+   "install": ["C:\\Games\\FlatOut 2"],
+   "saves": ["{install}\\Savegame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "freespace-2",
+   "title": "FreeSpace 2",
+   "exe": "FS2.exe",
+   "processes": ["FS2.exe"],
+   "install": ["C:\\Games\\Freespace 2"],
+   "saves": ["{install}\\data\\players"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "freight-tycoon-inc",
+   "title": "Freight Tycoon Inc.",
+   "exe": "Tycoon.exe",
+   "processes": ["Tycoon.exe"],
+   "install": ["C:\\Games\\Freight Tycoon Inc"],
+   "saves": ["{personal}\\nikita\\tracktycoon"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "gangsters-organized-multiplayer-saved-games",
+   "title": "Gangsters: Organized Crime (Multiplayer Saved Games)",
+   "exe": "GOGLauncher.exe",
+   "processes": ["GOGLauncher.exe"],
+   "install": ["C:\\Games\\Gangsters"],
+   "saves": ["{install}\\Multiplayer Saved Games"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "gangsters-organized-saved-games",
+   "title": "Gangsters: Organized Crime (Saved Games)",
+   "exe": "GOGLauncher.exe",
+   "processes": ["GOGLauncher.exe"],
+   "install": ["C:\\Games\\Gangsters"],
+   "saves": ["{install}\\Saved Games"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "gothic",
+   "title": "Gothic",
+   "exe": "system\\GOTHIC.EXE",
+   "processes": ["GOTHIC.EXE"],
+   "install": ["C:\\Games\\Gothic"],
+   "saves": ["{install}\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "gothic-ii",
+   "title": "Gothic II",
+   "exe": "system\\Gothic2.exe",
+   "processes": ["Gothic2.exe"],
+   "install": ["C:\\Games\\Gothic 2 Gold"],
+   "saves": ["{install}\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "grand-theft-auto-iii",
+   "title": "Grand Theft Auto III",
+   "exe": "gta3.exe",
+   "processes": ["gta3.exe"],
+   "install": ["C:\\Games\\GTA III"],
+   "saves": ["{personal}\\GTA3 User Files"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "grand-theft-auto-san-andreas",
+   "title": "Grand Theft Auto: San Andreas",
+   "exe": "Grand Theft Auto San Andreas\\gta_sa.exe",
+   "processes": ["gta_sa.exe"],
+   "install": ["C:\\Games\\GTA San Andreas"],
+   "saves": ["{personal}\\GTA San Andreas User Files"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "grand-theft-auto-vice-city",
+   "title": "Grand Theft Auto: Vice City",
+   "exe": "gta-vc.exe",
+   "processes": ["gta-vc.exe"],
+   "install": ["C:\\Games\\GTA Vice City"],
+   "saves": ["{personal}\\GTA Vice City User Files"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "hitman-2-silent-assassin",
+   "title": "Hitman 2: Silent Assassin",
+   "exe": "hitman2.exe",
+   "processes": ["hitman2.exe"],
+   "install": ["C:\\Games\\Hitman 2"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "hitman-blood-money",
+   "title": "Hitman: Blood Money",
+   "exe": "HitmanBloodMoney.exe",
+   "processes": ["HitmanBloodMoney.exe"],
+   "install": ["C:\\Games\\Hitman Blood Money"],
+   "saves": ["{personal}\\Hitman Blood Money\\Profiles"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "hitman-contracts",
+   "title": "Hitman: Contracts",
+   "exe": "HitmanContracts.exe",
+   "processes": ["HitmanContracts.exe"],
+   "install": ["C:\\Games\\Hitman Contracts"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "hotel-giant",
+   "title": "Hotel Giant",
+   "exe": "hotel.exe",
+   "processes": ["hotel.exe"],
+   "install": ["C:\\Games\\Hotel Giant"],
+   "saves": ["{install}\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "industry-giant",
+   "title": "Industry Giant",
+   "exe": "giant.exe",
+   "processes": ["giant.exe"],
+   "install": ["C:\\Games\\Industrie-Gigant"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "industry-giant-2",
+   "title": "Industry Giant 2",
+   "exe": "ig2_AddOn.exe",
+   "processes": ["ig2_AddOn.exe"],
+   "install": ["C:\\Games\\Industrie-Gigant 2"],
+   "saves": ["{install}\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "mafia",
+   "title": "Mafia",
+   "exe": "Game.exe",
+   "processes": ["Game.exe"],
+   "install": ["C:\\Games\\Mafia"],
+   "saves": ["{install}\\savegame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "max-payne",
+   "title": "Max Payne",
+   "exe": "MaxPayne.exe",
+   "processes": ["MaxPayne.exe"],
+   "install": ["C:\\Games\\Max Payne"],
+   "saves": ["{personal}\\Max Payne Savegames"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "medal-of-honor-allied-main",
+   "title": "Medal of Honor: Allied Assault (main)",
+   "exe": "MOHAA.exe",
+   "processes": ["MOHAA.exe", "moh_breakthrough.exe", "moh_spearhead.exe"],
+   "install": ["C:\\Games\\Medal of Honor Allied Assault"],
+   "saves": ["{install}\\main\\save"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "medal-of-honor-allied-mainta",
+   "title": "Medal of Honor: Allied Assault (mainta)",
+   "exe": "MOHAA.exe",
+   "processes": ["MOHAA.exe", "moh_breakthrough.exe", "moh_spearhead.exe"],
+   "install": ["C:\\Games\\Medal of Honor Allied Assault"],
+   "saves": ["{install}\\mainta\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "medal-of-honor-allied-maintt",
+   "title": "Medal of Honor: Allied Assault (maintt)",
+   "exe": "MOHAA.exe",
+   "processes": ["MOHAA.exe", "moh_breakthrough.exe", "moh_spearhead.exe"],
+   "install": ["C:\\Games\\Medal of Honor Allied Assault"],
+   "saves": ["{install}\\maintt\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "midnight-club-ii",
+   "title": "Midnight Club II",
+   "exe": "mc2.exe",
+   "processes": ["mc2.exe"],
+   "install": ["C:\\Games\\Midnight Club II"],
+   "saves": ["{install}\\userdata"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "need-for-speed-underground-2",
+   "title": "Need for Speed: Underground 2",
+   "exe": "speed2.exe",
+   "processes": ["speed2.exe"],
+   "install": ["C:\\Games\\Need for Speed Underground 2"],
+   "saves": ["{local_appdata}\\NFS Underground 2"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "neverwinter-nights",
+   "title": "Neverwinter Nights",
+   "exe": "nwmain.exe",
+   "processes": ["nwmain.exe"],
+   "install": ["C:\\Games\\Neverwinter Nights"],
+   "saves": ["{install}\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "neverwinter-nights-2",
+   "title": "Neverwinter Nights 2",
+   "exe": "nwn2.exe",
+   "processes": ["nwn2.exe"],
+   "install": ["C:\\Games\\Neverwinter Nights 2"],
+   "saves": ["{personal}\\Neverwinter Nights 2\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "nox",
+   "title": "Nox",
+   "exe": "Game.exe",
+   "processes": ["Game.exe"],
+   "install": ["C:\\Games\\Nox"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "painkiller",
+   "title": "Painkiller",
+   "exe": "Bin\\Painkiller.exe",
+   "processes": ["Painkiller.exe"],
+   "install": ["C:\\Games\\Painkiller"],
+   "saves": ["{install}\\SaveGames"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "patrician-ii-quest-for-power",
+   "title": "Patrician II: Quest for Power",
+   "exe": "Patrician 2.exe",
+   "processes": ["Patrician 2.exe"],
+   "install": ["C:\\Games\\Patrizier 2"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "patrician-iii-rise-of-the-hanse",
+   "title": "Patrician III: Rise of the Hanse",
+   "exe": "Patrician3.exe",
+   "processes": ["Patrician3.exe"],
+   "install": ["C:\\Games\\Patrizier III"],
+   "saves": ["{install}\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "pharaoh",
+   "title": "Pharaoh",
+   "exe": "Pharaoh.exe",
+   "processes": ["Pharaoh.exe"],
+   "install": ["C:\\Games\\Pharao"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "pizza-tycoon",
+   "title": "Pizza Tycoon",
+   "exe": "DOSBOX\\DOSBox.exe",
+   "processes": ["DOSBox.exe"],
+   "install": ["C:\\Games\\Pizza Connection"],
+   "saves": ["{install}\\game"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "port-royale-2",
+   "title": "Port Royale 2",
+   "exe": "PR2.exe",
+   "processes": ["PR2.exe"],
+   "install": ["C:\\Games\\Port Royale 2"],
+   "saves": ["{personal}\\Ascaron Entertainment\\Port Royale 2"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "port-royale-gold-power-and-pirates",
+   "title": "Port Royale: Gold, Power and Pirates",
+   "exe": "PortRoyale.exe",
+   "processes": ["PortRoyale.exe"],
+   "install": ["C:\\Games\\Port Royale"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "quake-4",
+   "title": "Quake 4",
+   "exe": "Quake4.exe",
+   "processes": ["Quake4.exe"],
+   "install": ["C:\\Games\\Quake 4"],
+   "saves": ["{install}\\q4base\\savegames"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "quake-ii",
+   "title": "Quake II",
+   "exe": "Q2Launcher.exe",
+   "processes": ["Q2Launcher.exe"],
+   "install": ["C:\\Games\\Quake II"],
+   "saves": ["{install}\\baseq2\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "rayman-2-the-great-escape",
+   "title": "Rayman 2: The Great Escape",
+   "exe": "Rayman2.exe",
+   "processes": ["Rayman2.exe"],
+   "install": ["C:\\Games\\Rayman 2"],
+   "saves": ["{install}\\Data\\SaveGame"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "red-faction",
+   "title": "Red Faction",
+   "exe": "RedFaction.exe",
+   "processes": ["RedFaction.exe"],
+   "install": ["C:\\Games\\Red Faction"],
+   "saves": ["{install}\\savegame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "return-to-castle-main",
+   "title": "Return to Castle Wolfenstein (Main)",
+   "exe": "WolfSP.exe",
+   "processes": ["WolfSP.exe"],
+   "install": ["C:\\Games\\Return to Castle Wolfenstein"],
+   "saves": ["{install}\\Main\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "return-to-castle-rtcw-main",
+   "title": "Return to Castle Wolfenstein (RTCW\\main)",
+   "exe": "WolfSP.exe",
+   "processes": ["WolfSP.exe"],
+   "install": ["C:\\Games\\Return to Castle Wolfenstein"],
+   "saves": ["{personal}\\RTCW\\main\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "rollercoaster-tycoon",
+   "title": "RollerCoaster Tycoon",
+   "exe": "RCT.EXE",
+   "processes": ["RCT.EXE"],
+   "install": ["C:\\Games\\RollerCoaster Tycoon Deluxe"],
+   "saves": ["{install}\\Saved Games"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "rollercoaster-tycoon-2",
+   "title": "RollerCoaster Tycoon 2",
+   "exe": "rct2.exe",
+   "processes": ["rct2.exe"],
+   "install": ["C:\\Games\\RollerCoaster Tycoon 2 Triple Thrill Pack"],
+   "saves": ["{install}\\Saved Games"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "sacred",
+   "title": "Sacred",
+   "exe": "Sacred.exe",
+   "processes": ["Sacred.exe"],
+   "install": ["C:\\Games\\Sacred Gold"],
+   "saves": ["{install}\\save"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "screamer",
+   "title": "Screamer",
+   "exe": "DOSBOX\\DOSBox.exe",
+   "processes": ["DOSBox.exe"],
+   "install": ["C:\\Games\\Screamer"],
+   "saves": ["{install}\\REPLAYS"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "screamer-4x4",
+   "title": "Screamer 4x4",
+   "exe": "Bleifuss_Off-road_gl.exe",
+   "processes": ["Bleifuss_Off-road_gl.exe"],
+   "install": ["C:\\Games\\Screamer 4x4"],
+   "saves": ["{install}\\Saved"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "serious-sam-the-first-encounter",
+   "title": "Serious Sam: The First Encounter",
+   "exe": "Bin\\SeriousSam.exe",
+   "processes": ["SeriousSam.exe"],
+   "install": ["C:\\Games\\Serious Sam TFE"],
+   "saves": ["{install}\\SaveGame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "serious-sam-the-second-encounter",
+   "title": "Serious Sam: The Second Encounter",
+   "exe": "Bin\\SeriousSam.exe",
+   "processes": ["SeriousSam.exe"],
+   "install": ["C:\\Games\\Serious Sam TSE"],
+   "saves": ["{install}\\SaveGame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "sid-meier-s-civilization-beyond-the-sword",
+   "title": "Sid Meier's Civilization IV (Beyond the Sword)",
+   "exe": "Civ4\\Civilization4.exe",
+   "processes": ["Civilization4.exe", "Civ4BeyondSword.exe", "Civ4Warlords.exe"],
+   "install": ["C:\\Games\\Civilization IV"],
+   "saves": ["{personal}\\My Games\\Beyond the Sword\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "sid-meier-s-civilization-civ4",
+   "title": "Sid Meier's Civilization IV (Civ4)",
+   "exe": "Civ4\\Civilization4.exe",
+   "processes": ["Civilization4.exe", "Civ4BeyondSword.exe", "Civ4Warlords.exe"],
+   "install": ["C:\\Games\\Civilization IV"],
+   "saves": ["{personal}\\My Games\\Civ4\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "sid-meier-s-civilization-iv-colonization",
+   "title": "Sid Meier's Civilization IV: Colonization",
+   "exe": "Civ4Colonization\\Colonization.exe",
+   "processes": ["Colonization.exe"],
+   "install": ["C:\\Games\\Civilization IV"],
+   "saves": ["{personal}\\My Games\\Civ4Colonization\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "sid-meier-s-civilization-sid-meier-s",
+   "title": "Sid Meier's Civilization IV (Sid Meier's Civilization IV)",
+   "exe": "Civ4\\Civilization4.exe",
+   "processes": ["Civilization4.exe", "Civ4BeyondSword.exe", "Civ4Warlords.exe"],
+   "install": ["C:\\Games\\Civilization IV"],
+   "saves": ["{personal}\\My Games\\Sid Meier's Civilization IV\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "sid-meier-s-civilization-warlords",
+   "title": "Sid Meier's Civilization IV (Warlords)",
+   "exe": "Civ4\\Civilization4.exe",
+   "processes": ["Civilization4.exe", "Civ4BeyondSword.exe", "Civ4Warlords.exe"],
+   "install": ["C:\\Games\\Civilization IV"],
+   "saves": ["{personal}\\My Games\\Warlords\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "sid-meier-s-pirates",
+   "title": "Sid Meier's Pirates!",
+   "exe": "Pirates!.exe",
+   "processes": ["Pirates!.exe"],
+   "install": ["C:\\Games\\Sid Meiers Pirates"],
+   "saves": ["{install}\\disks"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "simcity-3000",
+   "title": "SimCity 3000",
+   "exe": "Apps\\SC3U.exe",
+   "processes": ["SC3U.exe"],
+   "install": ["C:\\Games\\SimCity 3000 Unlimited"],
+   "saves": ["{install}\\Cities"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "simcity-4",
+   "title": "SimCity 4",
+   "exe": "Apps\\SimCity 4.exe",
+   "processes": ["SimCity 4.exe"],
+   "install": ["C:\\Games\\SimCity 4 Deluxe"],
+   "saves": ["{personal}\\SimCity 4\\Regions"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "slave-zero",
+   "title": "Slave Zero",
+   "exe": "SlaveZero.exe",
+   "processes": ["SlaveZero.exe"],
+   "install": ["C:\\Games\\Slave Zero"],
+   "saves": ["{install}\\savegame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "space-colony",
+   "title": "Space Colony",
+   "exe": "Space Colony.exe",
+   "processes": ["Space Colony.exe"],
+   "install": ["C:\\Games\\Space Colony HD"],
+   "saves": ["{personal}\\Space Colony\\users"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-battlefront",
+   "title": "Star Wars: Battlefront",
+   "exe": "GameData\\Battlefront.exe",
+   "processes": ["Battlefront.exe"],
+   "install": ["C:\\Games\\Star Wars Battlefront"],
+   "saves": ["{install}\\GameData\\SaveGames"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-battlefront-ii",
+   "title": "Star Wars: Battlefront II",
+   "exe": "SWB2Launcher.exe",
+   "processes": ["SWB2Launcher.exe"],
+   "install": ["C:\\Games\\Star Wars Battlefront II"],
+   "saves": ["{install}\\GameData\\SaveGames"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-jedi-knight-dark-forces-ii",
+   "title": "Star Wars: Jedi Knight - Dark Forces II",
+   "exe": "JKStart.exe",
+   "processes": ["JKStart.exe"],
+   "install": ["C:\\Games\\Jedi Knight"],
+   "saves": ["{install}\\player"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "star-wars-jedi-knight-ii-jedi-outcast",
+   "title": "Star Wars: Jedi Knight II - Jedi Outcast",
+   "exe": "GameData\\jk2sp.exe",
+   "processes": ["jk2sp.exe"],
+   "install": ["C:\\Games\\Jedi Outcast"],
+   "saves": ["{install}\\GameData\\base\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-jedi-knight-jedi-academy",
+   "title": "Star Wars: Jedi Knight - Jedi Academy",
+   "exe": "GameData\\jasp.exe",
+   "processes": ["jasp.exe", "jamp.exe"],
+   "install": ["C:\\Games\\Jedi Academy"],
+   "saves": ["{install}\\GameData\\base\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-jedi-knight-mysteries-of-the-sith",
+   "title": "Star Wars: Jedi Knight - Mysteries of the Sith",
+   "exe": "JKMStart.exe",
+   "processes": ["JKMStart.exe"],
+   "install": ["C:\\Games\\Mysteries of the Sith"],
+   "saves": ["{install}\\player"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-knights-of-the-lucasarts-kotor-saves",
+   "title": "Star Wars: Knights of the Old Republic (LucasArts\\kotor\\saves)",
+   "exe": "swkotor.exe",
+   "processes": ["swkotor.exe"],
+   "install": ["C:\\Games\\KOTOR"],
+   "saves": ["{appdata}\\LucasArts\\kotor\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-knights-of-the-old-republic-ii-the",
+   "title": "Star Wars: Knights of the Old Republic II - The Sith Lords",
+   "exe": "swkotor2.exe",
+   "processes": ["swkotor2.exe"],
+   "install": ["C:\\Games\\KOTOR 2"],
+   "saves": ["{install}\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "star-wars-knights-of-the-saves",
+   "title": "Star Wars: Knights of the Old Republic (saves)",
+   "exe": "swkotor.exe",
+   "processes": ["swkotor.exe"],
+   "install": ["C:\\Games\\KOTOR"],
+   "saves": ["{install}\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "starcraft-characters",
+   "title": "StarCraft (Characters)",
+   "exe": "StarCraft.exe",
+   "processes": ["StarCraft.exe"],
+   "install": ["C:\\Games\\StarCraft"],
+   "saves": ["{personal}\\Starcraft\\Characters"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "starcraft-maps-replays",
+   "title": "StarCraft (maps\\replays)",
+   "exe": "StarCraft.exe",
+   "processes": ["StarCraft.exe"],
+   "install": ["C:\\Games\\StarCraft"],
+   "saves": ["{personal}\\Starcraft\\maps\\replays"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "starcraft-save",
+   "title": "StarCraft (Save)",
+   "exe": "StarCraft.exe",
+   "processes": ["StarCraft.exe"],
+   "install": ["C:\\Games\\StarCraft"],
+   "saves": ["{personal}\\Starcraft\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "starship-troopers",
+   "title": "Starship Troopers",
+   "exe": "stta\\StarshipTroopers.exe",
+   "processes": ["StarshipTroopers.exe"],
+   "install": ["C:\\Games\\Starship Troopers"],
+   "saves": ["{personal}\\Empire Interactive\\SST\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "startopia",
+   "title": "Startopia",
+   "exe": "startopia.exe",
+   "processes": ["startopia.exe"],
+   "install": ["C:\\Games\\StarTopia"],
+   "saves": ["{install}\\Profiles"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "stronghold",
+   "title": "Stronghold",
+   "exe": "Stronghold.exe",
+   "processes": ["Stronghold.exe"],
+   "install": ["C:\\Games\\Stronghold HD"],
+   "saves": ["{personal}\\Stronghold\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "stronghold-crusader-extreme",
+   "title": "Stronghold Crusader (Stronghold Crusader Extreme)",
+   "exe": "Stronghold_Crusader_Extreme.exe",
+   "processes": ["Stronghold_Crusader_Extreme.exe"],
+   "install": ["C:\\Games\\Stronghold Crusader Extreme HD"],
+   "saves": ["{personal}\\Stronghold Crusader Extreme\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "stronghold-crusader-stronghold-crusader",
+   "title": "Stronghold Crusader (Stronghold Crusader)",
+   "exe": "Stronghold_Crusader_Extreme.exe",
+   "processes": ["Stronghold_Crusader_Extreme.exe"],
+   "install": ["C:\\Games\\Stronghold Crusader Extreme HD"],
+   "saves": ["{personal}\\Stronghold Crusader\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "the-lord-of-the-rings-my-rise-witch-king",
+   "title": "The Lord of the Rings: The Battle for Middle-earth II (My The Lord of the Rings, The Rise of the Witch-king Files)",
+   "exe": "lotrbfme2.exe",
+   "processes": ["lotrbfme2.exe"],
+   "install": ["C:\\Games\\Die Schlacht um Mittelerde II"],
+   "saves": ["{appdata}\\My The Lord of the Rings, The Rise of the Witch-king Files\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "the-lord-of-the-rings-my-tm-files",
+   "title": "The Lord of the Rings: The Battle for Middle-earth II (My Battle for Middle-earth(tm) II Files)",
+   "exe": "lotrbfme2.exe",
+   "processes": ["lotrbfme2.exe"],
+   "install": ["C:\\Games\\Die Schlacht um Mittelerde II"],
+   "saves": ["{appdata}\\My Battle for Middle-earth(tm) II Files\\save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "the-lord-of-the-rings-the-battle-for-middle",
+   "title": "The Lord of the Rings: The Battle for Middle-earth",
+   "exe": "lotrbfme.exe",
+   "processes": ["lotrbfme.exe"],
+   "install": ["C:\\Games\\Die Schlacht um Mittelerde"],
+   "saves": ["{appdata}\\Meine Die Schlacht um Mittelerde-Dateien"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "the-lord-of-the-rings-war-of-the-ring",
+   "title": "The Lord of the Rings: War of the Ring",
+   "exe": "Rings.exe",
+   "processes": ["Rings.exe"],
+   "install": ["C:\\Games\\DER RINGKRIEG"],
+   "saves": ["{install}\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "the-patrician",
+   "title": "The Patrician",
+   "exe": "DOSBOX\\DOSBox.exe",
+   "processes": ["DOSBox.exe"],
+   "install": ["C:\\Games\\Patrizier"],
+   "saves": ["{install}\\SPIELE.SAV"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "the-settlers-ii-veni-vidi-vici",
+   "title": "The Settlers II: Veni, Vidi, Vici",
+   "exe": "DOSBOX\\DOSBox.exe",
+   "processes": ["DOSBox.exe"],
+   "install": ["C:\\Games\\Die Siedler 2 Gold"],
+   "saves": ["{install}\\SAVE"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "the-settlers-iii",
+   "title": "The Settlers III",
+   "exe": "S3.EXE",
+   "processes": ["S3.EXE"],
+   "install": ["C:\\Games\\Die Siedler 3"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "the-settlers-iv",
+   "title": "The Settlers IV",
+   "exe": "Exe\\S4_Main.exe",
+   "processes": ["S4_Main.exe"],
+   "install": ["C:\\Games\\Die Siedler 4"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "theme-hospital",
+   "title": "Theme Hospital",
+   "exe": "DOSBOX\\DOSBox.exe",
+   "processes": ["DOSBox.exe"],
+   "install": ["C:\\Games\\Theme Hospital"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "thief-ii-the-metal-age",
+   "title": "Thief II: The Metal Age",
+   "exe": "Thief2.exe",
+   "processes": ["Thief2.exe"],
+   "install": ["C:\\Games\\Thief 2"],
+   "saves": ["{install}\\SAVES"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "thief-the-dark-project",
+   "title": "Thief: The Dark Project",
+   "exe": "Launcher.exe",
+   "processes": ["Launcher.exe"],
+   "install": ["C:\\Games\\Thief Gold"],
+   "saves": ["{install}\\SAVES"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "tom-clancy-s-splinter-cell",
+   "title": "Tom Clancy's Splinter Cell",
+   "exe": "system\\SplinterCell.exe",
+   "processes": ["SplinterCell.exe"],
+   "install": ["C:\\Games\\Splinter Cell"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "tonic-trouble",
+   "title": "Tonic Trouble",
+   "exe": "TonicTrouble.exe",
+   "processes": ["TonicTrouble.exe"],
+   "install": ["C:\\Games\\Tonic Trouble"],
+   "saves": ["{install}\\GAMEDATA\\SaveGame"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "tony-hawk-s-pro-skater-3",
+   "title": "Tony Hawk's Pro Skater 3",
+   "exe": "Skate3.exe",
+   "processes": ["Skate3.exe"],
+   "install": ["C:\\Games\\Tony Hawks Pro Skater 3"],
+   "saves": ["{install}\\Data\\Settings"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "trackmania-nations-profiles",
+   "title": "TrackMania Nations (Profiles)",
+   "exe": "TmNationsESWCLauncher.exe",
+   "processes": ["TmNationsESWCLauncher.exe"],
+   "install": ["C:\\Games\\TrackMania Nations ESWC"],
+   "saves": ["{install}\\GameData\\Profiles"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "trackmania-nations-scores",
+   "title": "TrackMania Nations (Scores)",
+   "exe": "TmNationsESWCLauncher.exe",
+   "processes": ["TmNationsESWCLauncher.exe"],
+   "install": ["C:\\Games\\TrackMania Nations ESWC"],
+   "saves": ["{install}\\GameData\\Scores"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "trackmania-nations-tracks",
+   "title": "TrackMania Nations (Tracks)",
+   "exe": "TmNationsESWCLauncher.exe",
+   "processes": ["TmNationsESWCLauncher.exe"],
+   "install": ["C:\\Games\\TrackMania Nations ESWC"],
+   "saves": ["{install}\\GameData\\Tracks"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "tropico",
+   "title": "Tropico",
+   "exe": "Tropico.EXE",
+   "processes": ["Tropico.EXE"],
+   "install": ["C:\\Games\\Tropico"],
+   "saves": ["{install}\\Games"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "tropico-2-pirate-cove",
+   "title": "Tropico 2: Pirate Cove",
+   "exe": "Tropico2.exe",
+   "processes": ["Tropico2.exe"],
+   "install": ["C:\\Games\\Tropico 2"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "tux-racer",
+   "title": "Tux Racer",
+   "exe": "tuxracer.exe",
+   "processes": ["tuxracer.exe"],
+   "install": ["C:\\Games\\Tux Racer"],
+   "saves": ["{install}\\config"],
+   "source": "ludusavi-manifest 313f952",
+   "checked": "usagi 2026-11-28"
+  },
+  {
+   "id": "unreal",
+   "title": "Unreal",
+   "exe": "System\\Unreal.exe",
+   "processes": ["Unreal.exe"],
+   "install": ["C:\\Games\\Unreal Gold"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "unreal-tournament-2004",
+   "title": "Unreal Tournament 2004",
+   "exe": "System\\UT2004.exe",
+   "processes": ["UT2004.exe"],
+   "install": ["C:\\Games\\UT2004"],
+   "saves": ["{install}\\Saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "urban-chaos",
+   "title": "Urban Chaos",
+   "exe": "fallen.exe",
+   "processes": ["fallen.exe"],
+   "install": ["C:\\Games\\Urban Chaos"],
+   "saves": ["{install}\\saves"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "warcraft-iii-reign-of-chaos",
+   "title": "Warcraft III: Reign of Chaos",
+   "exe": "Warcraft III.exe",
+   "processes": ["Warcraft III.exe", "Frozen Throne.exe"],
+   "install": ["C:\\Games\\Warcraft III"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "zeus-master-of-olympus",
+   "title": "Zeus: Master of Olympus",
+   "exe": "Zeus.exe",
+   "processes": ["Zeus.exe"],
+   "install": ["C:\\Games\\Zeus und Poseidon"],
+   "saves": ["{install}\\Save"],
+   "source": "ludusavi-manifest 313f952"
+  },
+  {
+   "id": "zoo-tycoon",
+   "title": "Zoo Tycoon",
+   "exe": "zoo.exe",
+   "processes": ["zoo.exe"],
+   "install": ["C:\\Games\\Zoo Tycoon"],
+   "saves": ["{install}\\Saved Games"],
+   "source": "ludusavi-manifest 313f952"
   }
  ]
 }

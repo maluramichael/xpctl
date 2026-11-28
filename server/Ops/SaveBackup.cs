@@ -156,13 +156,24 @@ namespace XpServer.Ops
             return Path.Combine(install, v);
         }
 
+        /// <summary>true, wenn <paramref name="dir"/> der Installationsordner ist oder ihn enthält.</summary>
+        public static bool ContainsInstall(string dir, string install)
+        {
+            string d, i;
+            try { d = Path.GetFullPath(dir).TrimEnd('\\'); i = Path.GetFullPath(install).TrimEnd('\\'); }
+            catch { return true; }                                 // unlesbarer Pfad: lieber nicht sichern
+            return string.Equals(d, i, StringComparison.OrdinalIgnoreCase)
+                || i.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>Installations- und Spielstand-Ordner; install null = nicht installiert, save null = kein Ordner gefunden.</summary>
         public static void Locate(Loc g, out string install, out string save)
         {
             install = null; save = null;
             foreach (var spec in g.Install)
             {
-                var v = RegValue(spec);
+                // 'SCHLÜSSEL|Wert' aus der Registry, sonst ein fester Ordner (Spiele ohne Registry-Eintrag)
+                var v = spec.IndexOf('|') >= 0 ? RegValue(spec) : (Directory.Exists(spec) ? spec : null);
                 if (v != null) { install = v.TrimEnd('\\'); break; }
             }
             if (install == null) return;
@@ -180,8 +191,13 @@ namespace XpServer.Ops
                     p = cand.Replace("{install}", install)
                             .Replace("{common_appdata}", Common.FolderPath(0x23))
                             .Replace("{appdata}", Common.FolderPath(0x1A))
-                            .Replace("{personal}", Common.FolderPath(0x05));
+                            .Replace("{personal}", Common.FolderPath(0x05))
+                            .Replace("{local_appdata}", Common.FolderPath(0x1C))
+                            .Replace("{common_documents}", Common.FolderPath(0x2E))
+                            .Replace("{windows}", Common.FolderPath(0x24))
+                            .Replace("{profile}", Common.FolderPath(0x28));
                 }
+                if (ContainsInstall(p, install)) continue;     // nie den ganzen Spielordner oder mehr
                 if (Directory.Exists(p)) { save = p; return; }
             }
         }

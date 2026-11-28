@@ -112,7 +112,7 @@ namespace XpServer.Ops
 
             string install, save;
             Locate(g, out install, out save);
-            if (install == null) throw new OpError(g.Title + " ist nicht installiert (Registry kennt keinen Installationsordner)");
+            if (install == null) throw new OpError(g.Title + " ist nicht installiert (kein Installationsordner gefunden)");
             if (save == null) throw new OpError("kein Spielstand-Ordner von " + g.Title + " gefunden. Spiel einmal starten, dann noch einmal.");
 
             // Zip lesen und prüfen, bevor irgendetwas angefasst wird

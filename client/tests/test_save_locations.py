@@ -44,7 +44,8 @@ def _from_reg_value(v: str, install: str) -> str:
 
 def locate(remote, entry):
     """(Installationsordner, Spielstand-Ordner) wie xpserver; None, wenn nicht installiert."""
-    install = next((v.rstrip("\\") for v in (_reg(remote, s) for s in entry["install"]) if v), None)
+    install = next((v.rstrip("\\") for v in ((_reg(remote, s) if "|" in s else (s if _exists(remote, s) else None))
+                                               for s in entry["install"]) if v), None)
     if install is None:
         return None
     folders = {"{install}": install, "{common_appdata}": remote.reg(SHELL_FOLDERS, "Common AppData") or ""}
