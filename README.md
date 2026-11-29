@@ -15,6 +15,12 @@ Remote control for Windows XP machines from your terminal. Built for retro PCs: 
 
 The games tab checks every game the built-in version database knows (found via the GOG registry, registry hints and desktop shortcuts), matches it by file size first and confirms with an MD5 in the background. On the XP test machine (156 executables) the first run takes 2 s, every further run about 0.3 s. Same list in the terminal: `./xpctl.py gamecheck`.
 
+**In-game FPS counter**, a small Fraps replacement built into the server: a yellow FPS number in a corner of the game, a chart of the last 100 frame times below it (spikes in red), F12 moves it to the next corner or hides it, F10 saves a JPEG without the counter. Works with Direct3D 9, Direct3D 8, DirectDraw (also Direct3D 7 and older) and OpenGL. Nothing is logged to disk except the screenshots. Details in [`server/README.md`](server/README.md#fps-counter-and-screenshots).
+
+| Need for Speed Underground (Direct3D 9, 1920x1080) | Test program: Direct3D 9, Direct3D 8, DirectDraw, OpenGL |
+|---|---|
+| ![FPS counter in NFS Underground](docs/img/fps-nfsu.jpg) | ![FPS counter with all four APIs](docs/img/fps-apis.png) |
+
 Note: the program itself speaks German for now. The tray UI, CLI help, command output and the screenshots are in German, the docs are in English.
 
 Two parts:
@@ -55,7 +61,7 @@ The server runs arbitrary commands on request. Anyone who knows the password and
 | Path | Contents |
 |---|---|
 | `client/` | `xpctl.py`, save game formats (`savegames/`) with tests, game version and copy protection databases, example for desktop groups |
-| `server/` | Source of `xpserver.exe` (C#), `build.sh`, example config, tests, the old Python server under `legacy-python/` |
+| `server/` | Source of `xpserver.exe` (C#), `build.sh`, example config, tests, the old Python server under `legacy-python/`, the native DLL of the FPS counter under `native/` (C++, built on Windows, checked in as `native/xpfps.dll`) |
 | `docs/` | [Protocol](docs/protocol.md) |
 | `tools/` | `wpchanger.pyw`: small wallpaper changer for the XP machine (`pythonw wpchanger.pyw FOLDER`, a random BMP every 30 minutes) |
 

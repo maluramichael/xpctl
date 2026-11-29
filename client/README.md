@@ -57,6 +57,7 @@ The password is the one you chose when you first started `xpserver.exe` on the X
     ./xpctl.py sysinfo                         # Windows, CPU, RAM, drives, IE, DirectX, .NET
     ./xpctl.py temps                           # temperatures: mainboard (ACPI), drives (SMART), NVIDIA GPU, HWiNFO, SpeedFan
     ./xpctl.py temps --source hwinfo --json    # a single source, as JSON
+    ./xpctl.py fps [--once] [--json]           # FPS of the running game, once per second until Ctrl+C (server v25+)
     ./xpctl.py reg 'HKCU\Control Panel\Mouse' [--recurse 2] [--values] [--json]
     ./xpctl.py settings [--only region,users] [--paths]
     ./xpctl.py setupapi [-g TEXT] [--last N]   # recent driver installations

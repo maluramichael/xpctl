@@ -13,7 +13,7 @@ namespace XpServer.Ui
         readonly NotifyIcon _icon = new NotifyIcon();
         readonly Timer _anim = new Timer { Interval = 90 };
         readonly Activity _act = new Activity();
-        readonly ToolStripMenuItem _head, _locked, _notify, _autostart;
+        readonly ToolStripMenuItem _head, _locked, _notify, _autostart, _fps;
         Dashboard _dash;
         IntPtr _hicon;
         float _phase;
@@ -45,6 +45,8 @@ namespace XpServer.Ui
                 Desk.SetFlag("notify", !Desk.GetFlag("notify", false));
             });
             m.Items.Add(_notify);
+            _fps = new ToolStripMenuItem("FPS-Anzeige im Spiel", null, (s, e) => Fps.Enabled = !Fps.Enabled);
+            m.Items.Add(_fps);
             m.Items.Add(new ToolStripSeparator());
             var more = new ToolStripMenuItem("Einrichtung");
             more.DropDown.Renderer = new DarkMenu();
@@ -76,6 +78,7 @@ namespace XpServer.Ui
                 _locked.Checked = Server.Locked;
                 _notify.Checked = Desk.GetFlag("notify", false);
                 _autostart.Checked = Desk.Autostart;
+                _fps.Checked = Fps.Enabled;
             };
 
             _icon.ContextMenuStrip = m;
@@ -99,6 +102,9 @@ namespace XpServer.Ui
                 new BackupDialog(job, remote).Show();
             });
 
+            // FPS-Anzeige: der systemweite Hook gehört zu diesem (UI-)Thread
+            if (!Program.Opt.Demo) Fps.Start();
+
             if (Program.Opt.Demo) Post(ShowDash);   // Demo: Fenster gleich zeigen
             else if (!Program.Opt.AfterUpdate && Program.Opt.CrashCount == 0 && !Desk.GetFlag("welcomed", false))
             {
@@ -108,6 +114,9 @@ namespace XpServer.Ui
         }
 
         void Post(Action a) { _ui.Post(_ => a(), null); }
+
+        /// <summary>Auf dem UI-Thread ausführen (aus beliebigem Thread).</summary>
+        public static void OnUiThread(Action a) { if (_inst != null) _inst.Post(a); }
 
         /// <summary>Hinweisblase, aber nie über einem Vollbildprogramm (Spiel).</summary>
         void Balloon(string title, string text, ToolTipIcon ic)

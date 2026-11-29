@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gemeinsame Einstellungen, Teil 1: vor Microsoft.Cpp.props importieren.
+  Legt Toolset und Konfiguration fest. v141_xp bringt SDK 7.1A, _USING_V110_SDK71_
+  und MinimumRequiredVersion 5.01 selbst mit (Toolset.props im VS-Ordner).
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RepoRoot>
+    <PlatformToolset>v141_xp</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <!-- MSB8051 "XP wird nicht mehr unterstützt": hier gewollt, nur Rauschen im Build-Log. -->
+    <XPDeprecationWarning>false</XPDeprecationWarning>
+  </PropertyGroup>
+</Project>

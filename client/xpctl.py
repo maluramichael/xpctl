@@ -575,6 +575,28 @@ def _mb(n):
 TEMP_SOURCES = ["acpi", "smart", "nvidia", "hwinfo", "speedfan"]
 
 
+def cmd_fps(sock, args):
+    """FPS des laufenden Spiels (gemessen von der FPS-Anzeige in xpserver), live bis Strg+C. Speichert nichts."""
+    try:
+        while True:
+            r = rpc(sock, {"op": "fps"})
+            if r is None:
+                return 1
+            if args.json:
+                print(json.dumps(r, ensure_ascii=False))
+            elif not r["enabled"]:
+                print("FPS-Anzeige ist aus (xpserver: Tray-Menü oder Reiter FPS)")
+            elif r.get("game") is None:
+                print("kein Spiel misst gerade" + ("" if r["hooked"] else " (Hook nicht gesetzt, siehe Log)"))
+            else:
+                print(f"{r['fps']:4d} FPS  {r['game']}  {r['api']}  {r['frames']} Bilder", flush=True)
+            if args.once:
+                return 0
+            time.sleep(1)
+    except KeyboardInterrupt:
+        return 0
+
+
 def cmd_temps(sock, args):
     """Temperaturen aller Quellen, die der Rechner hergibt. Quellen ohne Sensor erscheinen als Hinweis."""
     req = {"op": "temps"}
@@ -2270,6 +2292,11 @@ def main() -> int:
                    help="nur diese Quelle(n), kommagetrennt oder mehrfach: " + ", ".join(TEMP_SOURCES))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_temps)
+
+    p = sub.add_parser("fps", help="FPS des laufenden Spiels live anzeigen (FPS-Anzeige von xpserver, ab v25)")
+    p.add_argument("--once", action="store_true", help="nur einmal abfragen")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_fps)
 
     p = sub.add_parser("saves", help="Spielstände und Profile lesen und ändern (pro Spiel und Exe-Version)")
     p.add_argument("game", nargs="?", help="Spiel-Id (z. B. nfsu), 'formats', 'backup', 'restore' oder 'target'; ohne: Übersicht")

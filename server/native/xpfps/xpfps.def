@@ -1,0 +1,5 @@
+LIBRARY xpfps
+EXPORTS
+    XpfpsMsgProc
+    XpfpsCbtProc
+    Probe

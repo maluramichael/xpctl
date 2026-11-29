@@ -9,8 +9,9 @@ namespace XpServer.Ui
 {
     /// <summary>Hauptfenster mit drei Reitern: Übersicht (Status, Zahlen, Aktivität, Live-Log),
     /// Spiele (bekannte Spiele, installierte und neueste Version, siehe <see cref="GameScan"/>) und
-    /// Sicherung (Zielordner und Knopf für die Spielstand-Sicherung, siehe <see cref="Ops.SaveBackup"/>).</summary>
-    public class Dashboard : Form
+    /// Sicherung (Zielordner und Knopf für die Spielstand-Sicherung, siehe <see cref="Ops.SaveBackup"/>) und
+    /// FPS (Anzeige im Spiel und Screenshots, siehe DashboardFps.cs und <see cref="Fps"/>).</summary>
+    public partial class Dashboard : Form
     {
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
@@ -25,8 +26,8 @@ namespace XpServer.Ui
         Color _saveTone = Theme.Faint;
         volatile bool _saveLoading;
         readonly GamesView _games = new GamesView();
-        int _tab;                                   // 0 Übersicht, 1 Spiele, 2 Sicherung
-        readonly string[] _filters = { "", "", "" };    // Filtertext je Reiter
+        int _tab;                                   // 0 Übersicht, 1 Spiele, 2 Sicherung, 3 FPS
+        readonly string[] _filters = { "", "", "", "" };    // Filtertext je Reiter
         volatile bool _scanning;
         GameScanResult _scan;
         const int TabW = 92;
@@ -109,16 +110,17 @@ namespace XpServer.Ui
             _dest.Box.Leave += (s, e) => SaveTarget();
             Ops.SaveBackup.Finished += OnBackupFinished;
 
+            InitFps();
             Controls.AddRange(new Control[] { _hint, _log, _games, _filter, _errors, _lock, _clear, _close, _min, _tabMain, _tabGames, _tabSave, _rescan, _dest, _pick, _go, _back });
             _hint.BringToFront();
             _log.SetLines(Log.Snapshot());
             Log.Line += OnLine;
-            _tick.Tick += (s, e) => { _lock.On = Server.Locked; Invalidate(new Rectangle(0, 0, Width, BarY)); };
+            _tick.Tick += (s, e) => { _lock.On = Server.Locked; if (_tab == 3) Invalidate(); else Invalidate(new Rectangle(0, 0, Width, BarY)); };
             _tick.Start();
             Layout2();
         }
 
-        void UpdateHint() { _hint.Visible = _tab != 2 && _filter.Text.Length == 0 && !_filter.Focused; }
+        void UpdateHint() { _hint.Visible = _tab < 2 && _filter.Text.Length == 0 && !_filter.Focused; }
 
         string SubTitle()
         {
@@ -131,13 +133,15 @@ namespace XpServer.Ui
             _tabMain.On = t == 0;
             _tabGames.On = t == 1;
             _tabSave.On = t == 2;
+            _tabFps.On = t == 3;
             if (t == _tab) return;
             _filters[_tab] = _filter.Text;
             _tab = t;
             _log.Visible = _errors.Visible = _lock.Visible = _clear.Visible = t == 0;
             _games.Visible = _rescan.Visible = t == 1;
             _dest.Visible = _pick.Visible = _go.Visible = _back.Visible = t == 2;
-            _filter.Visible = t != 2;
+            ShowFps(t == 3);
+            _filter.Visible = t < 2;
             _filter.Text = _filters[t];
             UpdateHint();
             Layout2();
@@ -267,6 +271,7 @@ namespace XpServer.Ui
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); return; }
             Log.Line -= OnLine;
             Ops.SaveBackup.Finished -= OnBackupFinished;
+            Fps.Changed -= OnFpsChanged;
             base.OnFormClosing(e);
         }
 
@@ -291,6 +296,8 @@ namespace XpServer.Ui
             _tabMain.SetBounds(tx, btnY, TabW, 24);
             _tabGames.SetBounds(tx + TabW + 6, btnY, TabW, 24);
             _tabSave.SetBounds(tx + 2 * (TabW + 6), btnY, TabW, 24);
+            _tabFps.SetBounds(tx + 3 * (TabW + 6), btnY, TabW, 24);
+            if (_tab == 3) { LayoutFps(w, h); Invalidate(); return; }
             if (_tab == 2)
             {
                 _dest.SetBounds(Pad, CardsY, w - 2 * Pad - 110 - 8, 46);
@@ -367,6 +374,7 @@ namespace XpServer.Ui
 
             if (_tab == 1) { PaintGames(g, w, h); Grip(g, w, h); return; }
             if (_tab == 2) { PaintSave(g, w, h); Grip(g, w, h); return; }
+            if (_tab == 3) { PaintFps(g, w, h); Grip(g, w, h); return; }
 
             // Karten
             var up = DateTime.Now - Server.Started;

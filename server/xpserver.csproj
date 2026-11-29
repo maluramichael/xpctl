@@ -20,6 +20,7 @@
   <ItemGroup>
     <!-- Tests sind eigene Projekte (server/tests/restore), nicht Teil der Exe -->
     <Compile Remove="tests\**" />
+    <Compile Remove="native\**" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
@@ -28,5 +29,7 @@
     <EmbeddedResource Include="..\client\game-versions.json" LogicalName="game-versions.json" />
     <!-- Speicherorte der Spielstände für die Sicherung, Quelle bleibt client/save-locations.json -->
     <EmbeddedResource Include="..\client\save-locations.json" LogicalName="save-locations.json" />
+    <!-- FPS-Anzeige: fertig gebaute native DLL (Quelle und Bauweg in native/, gebaut auf Windows mit native/build.ps1) -->
+    <EmbeddedResource Include="native\xpfps.dll" LogicalName="xpfps.dll" />
   </ItemGroup>
 </Project>

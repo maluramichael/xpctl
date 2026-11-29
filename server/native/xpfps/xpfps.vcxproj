@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{28CD24B8-713A-4A36-9E4F-F305FFCE3532}</ProjectGuid>
+    <RootNamespace>xpfps</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="..\msvc\xp.before.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\msvc\xp.after.props" />
+  <ItemDefinitionGroup>
+    <Link>
+      <ModuleDefinitionFile>xpfps.def</ModuleDefinitionFile>
+      <!-- nur der Dateiname der PDB in der DLL, kein Pfad vom Baurechner -->
+      <AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
+      <!-- Nur Systemdateien, die jeder GUI-Prozess ohnehin hat: d3d8/d3d9/ddraw/opengl32 kommen per GetProcAddress -->
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="frame.cpp" />
+    <ClCompile Include="overlay.cpp" />
+    <ClCompile Include="patch.cpp" />
+    <ClCompile Include="d3d9.cpp" />
+    <ClCompile Include="d3d8.cpp" />
+    <ClCompile Include="ddraw.cpp" />
+    <ClCompile Include="gl.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="xpfps.h" />
+    <ClInclude Include="shared.h" />
+    <ClInclude Include="overlay.h" />
+    <ClInclude Include="patch.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -47,10 +47,48 @@ Right-click shows the menu:
 
 - **Verbindungen sperren** (lock connections): new connections are refused, running commands finish. Handy when someone is sitting at the machine.
 - **Hinweis bei jedem Befehl** (notify on every command): a balloon tip per command (off by default).
+- **FPS-Anzeige im Spiel** (in-game FPS counter): on/off, see below (on by default).
 - **Einrichtung** (setup): autostart on/off, firewall rule, configuration, log file, open folder.
 - **Neu starten** (restart), **Beenden** (quit).
 
 The server never steals focus and shows no balloon tips while a program runs fullscreen (games).
+
+## FPS counter and screenshots
+
+A small Fraps replacement: while a game runs, a yellow FPS number sits in the top left corner, below it a chart of the last 100 frame times. Bars are frame times, red bars are spikes (at least 1.5 times and 4 ms above the average). The number changes once per second, like in Fraps. It works with Direct3D 9, Direct3D 8, DirectDraw (which covers Direct3D 7 and older and most 2D games) and OpenGL.
+
+In the game:
+
+- **F12** moves the counter to the next corner: top left, top right, bottom right, bottom left, hidden. The corner is shared by all games until xpserver restarts.
+- **F10** saves the current frame as a JPEG without the counter: `<exe>_YYYY-MM-DD_HH-MM-SS.jpg` (for example `speed_2026-11-29_14-47-53.jpg`), with `_2`, `_3` appended if a name already exists. The counter flashes white for a moment. Copying the frame takes a few milliseconds in the game, encoding happens in xpserver (about 200 ms for 1920x1080).
+- Keys only count while the game window is in the foreground.
+
+The "FPS" tab in the live window sets the screenshot folder, both keys (names like `F10`, `F11`, `Scroll`, `Pause`, or `aus` for off), the exe names that never get a counter (separated by `;`, applies to games started afterwards) and the on/off switch. Below it shows the game currently measured and the last messages. The screenshot folder follows the same rule as the backup folder: it has to exist, xpserver never creates it. Without it there is no screenshot, only an entry in the log.
+
+![FPS tab](../docs/img/fps-reiter.png)
+
+`xpctl fps` shows the same number in the terminal, once per second. Nothing is written to disk except the screenshots: no benchmark log, no CSV.
+
+Settings are stored in `HKCU\Software\xpctl\xpserver`: `fps_enabled` (DWORD, default 1), `shot_dir` (string), `fps_key_shot` and `fps_key_overlay` (virtual key codes, default `0x79` F10 and `0x7B` F12), `fps_blacklist` (string).
+
+### How it gets into the game
+
+The drawing happens in a native DLL inside the game process, `xpfps.dll` (source in [`native/`](native/)). It is embedded in `xpserver.exe` and written next to it at startup as `xpfps-<md5>.dll`. The checksum in the name means a running game that still holds an older version does not block an update; old versions are deleted once nothing uses them.
+
+1. **Probe**: at startup xpserver runs `rundll32 xpfps-<md5>.dll,Probe` once (about 1 s). In that separate process the DLL creates a Direct3D 9, a Direct3D 8 and a DirectDraw object on a hidden window and records where `Present`, `Flip` and `Blt` live inside `d3d9.dll`, `d3d8.dll` and `ddraw.dll`, relative to the DLL, together with the timestamp and size of each file. A crashing driver only takes down that process. The result is in the log ("Probe-Lauf").
+2. **Global hook**: xpserver calls `SetWindowsHookEx` (`WH_GETMESSAGE` and `WH_CBT`, all threads). Windows then loads the DLL into every program with a window. It stays passive there: once per second at most it checks whether the program has one of the graphics DLLs loaded. Because many games load `d3d9.dll` only after creating their window and then pick up few messages, the first check also starts a short watcher thread that looks four times per second for 20 s.
+3. **Redirect**: in a game it redirects `IDirect3DDevice9::Present`, `IDirect3DSwapChain9::Present`, `IDirect3DDevice8::Present`, `IDirectDrawSurface::Flip`, `IDirectDrawSurface::Blt` (only when copying at least half a frame to the primary surface) and `wglSwapBuffers`/`SwapBuffers`. XP system functions start with `mov edi, edi` and five padding bytes; the DLL uses that hot-patch area, so the switch is a single atomic 2-byte write even while the game is drawing. Only the system DLLs from the probe get redirected (full path, timestamp and size must match), a `d3d9.dll` in the game folder (ASI loader, wrapper) does not count; the system DLL it forwards to does. From that moment the DLL stays loaded until the game exits.
+4. **Drawing**: the counter is a list of rectangles. Direct3D fills them with `Clear`, OpenGL with scissor and `glClear`, DirectDraw with a color-fill `Blt` (in 8-bit modes with the nearest palette entry). No textures, no shaders, no state the game has to restore, nothing to release on `Reset`.
+5. **Screenshot**: Direct3D 9 copies the back buffer (`GetRenderTargetData`, multisampling is resolved first), OpenGL reads the back buffer, DirectDraw locks the surface. Direct3D 8 cannot read back its back buffer, so that frame is shown without the counter and the next frame reads the front buffer. The pixels go to xpserver through shared memory, xpserver writes the JPEG.
+
+Fraps 3.5.99 works the same way as far as can be seen from the outside: `fraps32.dll` exports `FrapsProcCBT` and `FrapsProcCALLWND`, so it also comes in through global window hooks (checked statically with `dumpbin` on the installer contents, Fraps was not run). How Fraps finds `Present` in the game was not checked.
+
+Limits:
+
+- A second overlay that redirects the same functions (RivaTuner Statistics Server, an older Fraps) blocks the counter: the log then says "schon von einem anderen Programm umgeleitet" (already redirected by another program). Quit it or exclude the game there.
+- A game in the exclusion list, `xpserver.exe`, `rundll32.exe` and `explorer.exe` never get a counter.
+- Games with copy protection (SafeDisc, SecuROM) are untested so far. If one refuses to start with the counter on, put its exe into the exclusion list.
+- Games that only write into the primary surface with `Lock` (some early DirectDraw games) are not counted.
 
 ## Configuration
 
@@ -80,6 +118,7 @@ More start options: `--port N` (default 5050), `--bind ADDRESS` (default 0.0.0.0
 | `xpserver.log` | log of all commands (UTF-8, grows; can be deleted at any time) |
 | `xpserver-md5.tsv` | md5 cache for the game check (can be deleted, gets rebuilt) |
 | `xpserver.exe.bak` | only briefly during an update |
+| `xpfps-<md5>.dll` | DLL of the FPS counter, written at startup from the exe (see above) |
 
 ## Update, crash, restart
 
@@ -103,6 +142,14 @@ Needs only the [dotnet SDK](https://dotnet.microsoft.com/download) (6 or newer).
 
 Without the script: `dotnet build -c Release`, result in `bin/Release/net35/xpserver.exe`.
 
+The FPS counter DLL is checked in ready-built as `native/xpfps.dll`, so `build.sh` needs no Windows toolchain. To change it you need Windows with Visual Studio 2022 and the components "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support for VS 2017 (v141)" (brings the Windows SDK 7.1A):
+
+    pwsh -File server\native\build.ps1 [-XpDlls FOLDER]
+
+That builds `xpfps.dll`, the test `xpfps_tests.exe` (overlay layout, frame counting, both redirect methods on real machine code) and the test program `xpfps_test.exe`, runs the test, checks every file against the system DLLs of XP SP3 (`check-xp-imports.ps1`: every import must exist there, no static TLS) and copies the DLL to `native/xpfps.dll`. Commit that file together with the source. The XP DLLs are not in the repo, `check-xp-imports.ps1` says where to get them.
+
+`xpfps_test.exe d3d9|d3d8|ddraw|ddflip|gl [seconds]` draws moving color fields with one API (`ddflip`: fullscreen 640x480 with flipping), with a deliberately slow frame every 2 seconds so the chart shows a spike.
+
 ## Layout
 
 | Folder | Contents |
@@ -111,6 +158,7 @@ Without the script: `dotnet build -c Release`, result in `bin/Release/net35/xpse
 | `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
 | `Ui/` | tray icon, menu, live window, dialogs, first-run setup |
 | `tests/` | `parity.py` and test cases |
+| `native/` | FPS counter: `xpfps/` (DLL, C++17 with the `v141_xp` toolset), `xpfps/tests/`, `testapp/`, `build.ps1`, the built `xpfps.dll`. The C# side is `Core/Fps.cs` and `Ui/DashboardFps.cs` |
 | `legacy-python/` | the old Python server (reference for the port, no longer developed) |
 
 A new command is a static method with an attribute, it is found via reflection at startup:
