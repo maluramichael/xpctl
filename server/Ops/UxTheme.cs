@@ -230,6 +230,7 @@ namespace XpServer.Ops
                 // Austausch steht schon an: nur den Inhalt der bereitgelegten Datei auf das neue Ziel setzen
                 string err = Stage(want, wantMd5);
                 if (err != null) return Status(J.O("ok", false, "error", err, "log", log));
+                AllowProtectedRenames();
                 log.Add("system32: Austausch stand schon an, bereitgelegte Datei auf " + wantState + " gesetzt");
                 reboot = true; changed = true;
             }
@@ -243,7 +244,10 @@ namespace XpServer.Ops
                 if (err != null) return Status(J.O("ok", false, "error", err, "log", log));
                 if (!MoveFileExW(StagingPath(), sys.Path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT))
                     return Status(J.O("ok", false, "error", "MoveFileEx fehlgeschlagen (Win32-Fehler " + Marshal.GetLastWin32Error() + ")", "log", log));
-                log.Add("system32: Austausch beim nächsten Start vorgemerkt (" + wantState + ", md5 " + wantMd5 + ")");
+                // Ohne AllowProtectedRenames=1 überspringt smss beim Start den Tausch von WFP-geschützten Dateien
+                // (am 01.12.2026 auf usagi beobachtet: Eintrag verbraucht, Staging leer, system32 unberührt).
+                AllowProtectedRenames();
+                log.Add("system32: Austausch beim nächsten Start vorgemerkt (" + wantState + ", md5 " + wantMd5 + "), AllowProtectedRenames=1");
                 reboot = true; changed = true;
             }
 
@@ -251,6 +255,13 @@ namespace XpServer.Ops
                 : reboot ? (patch ? "gepatcht" : "Original zurück") + ": wirksam nach Neustart (system32 wird beim Start getauscht, kein Neustart ausgelöst)"
                 : (patch ? "gepatcht" : "Original zurück") + " (system32 war schon so)";
             return Status(J.O("action", verb, "changed", changed, "reboot_required", reboot, "message", msg, "log", log));
+        }
+
+        /// <summary>Erlaubt smss, beim nächsten Start WFP-geschützte Dateien umzubenennen (smss löscht den Wert danach).</summary>
+        static void AllowProtectedRenames()
+        {
+            using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager", true))
+                k.SetValue("AllowProtectedRenames", 1, Microsoft.Win32.RegistryValueKind.DWord);
         }
 
         /// <summary>Legt die Zieldatei als X:\xpctl\staging\uxtheme.dll bereit und prüft das md5. null = gut.</summary>

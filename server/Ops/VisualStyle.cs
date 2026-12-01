@@ -118,8 +118,10 @@ namespace XpServer.Ops
         {
             try
             {
-                string v = FileVersionInfo.GetVersionInfo(Uxtheme32()).FileVersion ?? "";
-                return v.StartsWith(UxThemePatch.Version);   // "6.0.2900.5512 (xpsp.080413-2105)"
+                // Exakt die verifizierte Datei (original oder gepatcht). FileVersion ist kein Vergleichsschlüssel:
+                // XP schreibt sie als "6.00.2900.5512 (xpsp...)".
+                string state = UxThemePatch.Classify(UxThemePatch.Md5(File.ReadAllBytes(Uxtheme32())));
+                return state == UxThemePatch.StateOriginal || state == UxThemePatch.StatePatched;
             }
             catch { return false; }
         }
