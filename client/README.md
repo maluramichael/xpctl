@@ -95,6 +95,14 @@ Text first, a screenshot only when nothing else works:
 
 `NAME` is the file name without `.lnk` (a unique prefix is enough) or a full path. Shortcuts are written via IShellLink. `desk group` sorts the shortcuts on the All Users desktop into folders based on a mapping file (format see `desktop-gruppen.example.txt`: `[Folder]`, optionally `icon=File,Index` or `icon=@Shortcut`, then one name prefix per line, the longest match wins).
 
+### Unsigned visual styles (uxtheme patch)
+
+    ./xpctl.py uxtheme status                  # read-only: state of the three uxtheme.dll copies, backup, pending swap
+    ./xpctl.py uxtheme patch                   # back up the original, patch, takes effect after the next reboot
+    ./xpctl.py uxtheme restore                 # put the original back (also after a reboot)
+
+Disables the signature check for visual styles in `uxtheme.dll` 6.0.2900.5512 (XP SP3) so unsigned `.msstyles` load. The op only touches that exact file (md5 `7a2cc371...`) or its already patched version and refuses anything else. The original is saved to `C:\xpctl\backup\`. The copies in `system32\dllcache` and `ServicePackFiles\i386` are replaced right away, the loaded one in `system32` is swapped by the session manager at the next boot (so Windows File Protection does not restore it). It never reboots the machine. Details: [`../server/README.md`](../server/README.md#uxtheme-patch).
+
 ### Drivers
 
     ./xpctl.py driver list [filter]            # connected devices: name, running/problem code, service, hardware ID

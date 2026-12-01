@@ -16,6 +16,7 @@
   xpctl.py programs [--all] [--grep TEXT] [--json]   installierte Programme
   xpctl.py sysinfo [--json]                    Windows, CPU, RAM, Laufwerke, IE, DirectX, .NET
   xpctl.py temps [--source acpi,smart,nvidia,hwinfo,speedfan] [--json]   Temperaturen (xpserver.exe)
+  xpctl.py uxtheme status|patch|restore [--json]   Signaturprüfung für Visual Styles in uxtheme.dll aus-/einschalten (Server v26)
   xpctl.py saves [SPIEL [show|set|repair|backup] [PROFIL] [FELD=WERT ...]] [--json] [--dry-run]
                                                Spielstände und Profile (client/savegames)
   xpctl.py saves backup [SPIEL ...] [--list] [--to ORDNER] [--no-dialog]   Spielstände auf dem XP als Zip sichern (Server v21)
@@ -628,6 +629,36 @@ def cmd_temps(sock, args):
         msg = st.get("note") or st.get("error")
         if msg:
             print(f"  {st['name']}: {msg}")
+    return 0
+
+
+def cmd_uxtheme(sock, args):
+    """uxtheme.dll (XP SP3, 6.0.2900.5512): Signaturprüfung für Visual Styles abschalten (patch), zurücknehmen (restore)
+    oder nur den Zustand zeigen (status). patch/restore tauschen system32 erst beim nächsten Start, ein Neustart wird nie ausgelöst."""
+    send_json(sock, {"op": "uxtheme", "action": args.action})
+    r = recv_json(sock)   # kein rpc(): bei Fehlern kommen trotzdem Zustand und Protokoll mit
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        return 0 if r.get("ok", True) else 1
+    for cp in r.get("copies", []):
+        if cp["exists"]:
+            print(f"{cp['name']:<17} {cp['state']:<9} {cp['md5']}  {cp.get('version') or ''}")
+        else:
+            print(f"{cp['name']:<17} fehlt      {cp['path']}")
+    pend = r.get("pending", {})
+    if pend.get("system32"):
+        print("Austausch von system32\\uxtheme.dll steht an (beim nächsten Start)" + ("" if pend.get("ours") else ", FREMDER Eintrag"))
+    else:
+        print("kein Austausch vorgemerkt")
+    b = r.get("backup", {})
+    print(f"Sicherung: {b.get('path')} " + (("(md5 ok)" if b.get("ok") else "(md5 FALSCH)") if b.get("exists") else "(fehlt)"))
+    for line in r.get("log", []):
+        print("  " + line)
+    if r.get("message"):
+        print(r["message"])
+    if not r.get("ok", True):
+        print("Fehler: " + str(r.get("error")), file=sys.stderr)
+        return 1
     return 0
 
 
@@ -2297,6 +2328,12 @@ def main() -> int:
     p.add_argument("--once", action="store_true", help="nur einmal abfragen")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_fps)
+
+    p = sub.add_parser("uxtheme", help="uxtheme.dll: Signaturprüfung für Visual Styles abschalten (XP SP3, Server v26)")
+    p.add_argument("action", nargs="?", default="status", choices=["status", "patch", "restore"],
+                   help="status (nur lesen, Standard), patch (Original sichern, patchen, wirksam nach Neustart), restore (Original zurück)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_uxtheme)
 
     p = sub.add_parser("saves", help="Spielstände und Profile lesen und ändern (pro Spiel und Exe-Version)")
     p.add_argument("game", nargs="?", help="Spiel-Id (z. B. nfsu), 'formats', 'backup', 'restore' oder 'target'; ohne: Übersicht")

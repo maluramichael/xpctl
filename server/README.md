@@ -201,6 +201,12 @@ public class MySource : TempSource
 
 plus an entry in `Temps.Sources`. In the client, add it to the `TEMP_SOURCES` list (only used for the help text).
 
+### uxtheme patch
+
+`uxtheme` (`Ops/UxTheme.cs`, byte logic in `Core/UxThemePatch.cs`) makes `CheckThemeFileSignature` in `uxtheme.dll` 6.0.2900.5512 return success (8 bytes at file offset `0x19925`: `8B FF 55 8B EC 83 EC 1C` becomes `B8 00 00 00 00 C2 04 00`, then the PE checksum is recalculated). Actions: `status`, `patch`, `restore`; only the known original (md5 `7a2cc3719b255e6b5d74396183b7715b`) and the patched file (md5 `86e76eb58d8ada5fc537c1bb58fb112c`) are accepted.
+
+Replacement order: back up the original to `C:\xpctl\backup\uxtheme-6.0.2900.5512.dll` (md5 checked), stage the new file in `C:\xpctl\staging\`, replace `system32\dllcache` and `ServicePackFiles\i386` immediately (not loaded there, write next to it, verify md5, `File.Replace`), then schedule `system32\uxtheme.dll` with `MoveFileEx(MOVEFILE_DELAY_UNTIL_REBOOT | MOVEFILE_REPLACE_EXISTING)`. The entry in `PendingFileRenameOperations` is processed by smss before winlogon and Windows File Protection start, so the loaded DLL is never renamed or overwritten and WFP never sees a half state. The op never reboots.
+
 ## Tests
 
 `tests/parity.py` sends the same requests to two servers and compares the JSON responses field by field. That is how the port was checked against the old Python server (old server on 5050, new one on a test port):
@@ -210,3 +216,5 @@ plus an entry in `Temps.Sources`. In the client, add it to the `TEMP_SOURCES` li
 The cases are JSON lines, `_ignore` hides fields that may change between two calls (free memory, time).
 
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
+
+`tests/uxtheme` (`dotnet run` in that folder) checks the byte patch and the PE checksum with synthetic data, and with the real file if `~/development/projects/themeloom-fixtures/uxtheme-5512.dll` exists (the Microsoft file is never part of this repo).

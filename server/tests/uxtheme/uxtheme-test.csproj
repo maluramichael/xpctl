@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test für Core/UxThemePatch.cs, läuft mit dem dotnet SDK auf macOS/Linux/Windows:
+       Aufruf: dotnet run, Projekt server/tests/uxtheme -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\UxThemePatch.cs" Link="UxThemePatch.cs" />
+  </ItemGroup>
+</Project>
