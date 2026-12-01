@@ -17,6 +17,7 @@
   xpctl.py sysinfo [--json]                    Windows, CPU, RAM, Laufwerke, IE, DirectX, .NET
   xpctl.py temps [--source acpi,smart,nvidia,hwinfo,speedfan] [--json]   Temperaturen (xpserver.exe)
   xpctl.py uxtheme status|patch|restore [--json]   Signaturprüfung für Visual Styles in uxtheme.dll aus-/einschalten (Server v26)
+  xpctl.py visualstyle status|apply PFAD.msstyles [--color C] [--size S]|restore-previous|classic [--json]   Visual Style anwenden (Server v27)
   xpctl.py saves [SPIEL [show|set|repair|backup] [PROFIL] [FELD=WERT ...]] [--json] [--dry-run]
                                                Spielstände und Profile (client/savegames)
   xpctl.py saves backup [SPIEL ...] [--list] [--to ORDNER] [--no-dialog]   Spielstände auf dem XP als Zip sichern (Server v21)
@@ -654,6 +655,51 @@ def cmd_uxtheme(sock, args):
     print(f"Sicherung: {b.get('path')} " + (("(md5 ok)" if b.get("ok") else "(md5 FALSCH)") if b.get("exists") else "(fehlt)"))
     for line in r.get("log", []):
         print("  " + line)
+    if r.get("message"):
+        print(r["message"])
+    if not r.get("ok", True):
+        print("Fehler: " + str(r.get("error")), file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_visualstyle(sock, args):
+    """Visual Style (.msstyles) in der laufenden Sitzung anwenden (uxtheme SetSystemVisualStyle, Ordinal 65), ohne Abmelden und
+    ohne Neustart. status liest nur. apply PFAD (Pfad auf dem XP-Rechner), restore-previous (Sicherung vor dem letzten Anwenden),
+    classic (Visual Styles aus, Notausgang). Bei einem Fehler bleibt der alte Zustand und das HRESULT wird gemeldet."""
+    req = {"op": "visualstyle", "action": args.action}
+    if args.action == "apply":
+        if not args.path:
+            print("apply braucht den Pfad der .msstyles auf dem XP-Rechner", file=sys.stderr)
+            return 2
+        req["path"] = args.path
+        req["color"] = args.color
+        req["size"] = args.size
+    elif args.path:
+        print(f"{args.action} nimmt keinen Pfad", file=sys.stderr)
+        return 2
+    send_json(sock, req)
+    r = recv_json(sock)   # kein rpc(): bei Fehlern kommen trotzdem Zustand und Details mit
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        return 0 if r.get("ok", True) else 1
+    act = r.get("active", {})
+    print(f"aktiv:    {'ja' if act.get('theme_active') else 'nein (klassisch)'}   IsThemeActive: {r.get('is_theme_active')}")
+    print(f"Style:    {act.get('dll_name')}  ({act.get('color_name')} / {act.get('size_name')})")
+    f = r.get("file")
+    if f:
+        print("Datei:    " + (f"{f['size']} Bytes, md5 {f['md5']}" if f.get("exists") else f"FEHLT ({f['path']})"))
+    ux = r.get("uxtheme", {})
+    print(f"uxtheme:  {ux.get('state')}  {ux.get('version')}  md5 {ux.get('md5')}")
+    prev = r.get("previous", {})
+    if prev.get("exists") and prev.get("state"):
+        ps = prev["state"]
+        print(f"vorher:   {'aktiv' if ps.get('theme_active') else 'klassisch'}  {ps.get('dll_name')}  ({ps.get('color_name')} / {ps.get('size_name')})")
+    else:
+        print("vorher:   keine Sicherung")
+    d = r.get("details")
+    if d:
+        print(f"HRESULT:  {d.get('hresult')}")
     if r.get("message"):
         print(r["message"])
     if not r.get("ok", True):
@@ -2334,6 +2380,15 @@ def main() -> int:
                    help="status (nur lesen, Standard), patch (Original sichern, patchen, wirksam nach Neustart), restore (Original zurück)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_uxtheme)
+
+    p = sub.add_parser("visualstyle", help="Visual Style (.msstyles) anwenden, ohne Abmelden (Server v27)")
+    p.add_argument("action", nargs="?", default="status", choices=["status", "apply", "restore-previous", "classic"],
+                   help="status (nur lesen, Standard), apply PFAD, restore-previous (Stand vor dem letzten Anwenden), classic (Visual Styles aus)")
+    p.add_argument("path", nargs="?", help="apply: Pfad der .msstyles auf dem XP-Rechner")
+    p.add_argument("--color", default="NormalColor", help="Farbschema (Standard NormalColor)")
+    p.add_argument("--size", default="NormalSize", help="Größe (Standard NormalSize)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_visualstyle)
 
     p = sub.add_parser("saves", help="Spielstände und Profile lesen und ändern (pro Spiel und Exe-Version)")
     p.add_argument("game", nargs="?", help="Spiel-Id (z. B. nfsu), 'formats', 'backup', 'restore' oder 'target'; ohne: Übersicht")

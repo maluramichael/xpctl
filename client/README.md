@@ -103,6 +103,15 @@ Text first, a screenshot only when nothing else works:
 
 Disables the signature check for visual styles in `uxtheme.dll` 6.0.2900.5512 (XP SP3) so unsigned `.msstyles` load. The op only touches that exact file (md5 `7a2cc371...`) or its already patched version and refuses anything else. The original is saved to `C:\xpctl\backup\`. The copies in `system32\dllcache` and `ServicePackFiles\i386` are replaced right away, the loaded one in `system32` is swapped by the session manager at the next boot (so Windows File Protection does not restore it). It never reboots the machine. Details: [`../server/README.md`](../server/README.md#uxtheme-patch).
 
+### Apply a visual style
+
+    ./xpctl.py visualstyle status                              # read-only: active style (ThemeManager registry), file md5, uxtheme state, saved previous style
+    ./xpctl.py visualstyle apply 'C:\styles\My.msstyles'       # apply in the running session (--color NormalColor --size NormalSize are the defaults)
+    ./xpctl.py visualstyle restore-previous                    # apply the style that was active before the last apply/classic
+    ./xpctl.py visualstyle classic                             # visual styles off (Windows Classic), the emergency exit
+
+Calls the undocumented `SetSystemVisualStyle` export (ordinal 65) of `uxtheme.dll` 6.0.2900.5512, so no logoff, no reboot and no Display Properties dialog. The current state is saved to `C:\xpctl\state\` first; if the style cannot be loaded (for example an unsigned style while `uxtheme` is not patched) the op reports the HRESULT and keeps the old state. It never reboots and never touches a system file. Details: [`../server/README.md`](../server/README.md#visualstyle).
+
 ### Drivers
 
     ./xpctl.py driver list [filter]            # connected devices: name, running/problem code, service, hardware ID

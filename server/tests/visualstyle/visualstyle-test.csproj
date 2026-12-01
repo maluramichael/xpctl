@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test für Core/VisualStyleState.cs, läuft mit dem dotnet SDK auf macOS/Linux/Windows:
+       Aufruf: dotnet run, Projekt server/tests/visualstyle -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\VisualStyleState.cs" Link="VisualStyleState.cs" />
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+  </ItemGroup>
+</Project>

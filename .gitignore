@@ -12,3 +12,5 @@ server/tests/restore/bin/
 server/tests/restore/obj/
 server/tests/uxtheme/bin/
 server/tests/uxtheme/obj/
+server/tests/visualstyle/bin/
+server/tests/visualstyle/obj/
