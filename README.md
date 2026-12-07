@@ -3,6 +3,7 @@
 <!-- links:start -->
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=xpctl)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=xpctl)
+[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=xpctl)
 <!-- links:end -->
 
 Project page with the backstory and how it works: [malura.de/en/projects/xpctl](https://malura.de/en/projects/xpctl) (German: [malura.de/projekte/xpctl](https://malura.de/projekte/xpctl))
@@ -51,6 +52,8 @@ Two parts:
 All commands: [`client/README.md`](client/README.md). Server, tray icon, configuration, updates: [`server/README.md`](server/README.md).
 
 Still running the old Python server (`xpserver.py` + `xpserver.bat`)? `./xpctl.py migrate` switches the XP machine over to `xpserver.exe` in one step.
+
+Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=xpctl).
 
 ## Security
 
