@@ -5,6 +5,8 @@ using System.Drawing.Text;
 
 namespace XpServer.Ui
 {
+    public enum Mark { None, Up, Ring, Tick, Cross, Dash }
+
     /// <summary>Farben und Schriften. XP hat kein Segoe UI/Consolas: Tahoma und Lucida Console.</summary>
     public static class Theme
     {
@@ -56,6 +58,26 @@ namespace XpServer.Ui
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        }
+
+        /// <summary>A sign of 9x9 pixels, each with a shape of its own, so that the colour is not all there is.</summary>
+        public static void DrawMark(Graphics g, Mark m, int x, int y, Color c)
+        {
+            using (var b = new SolidBrush(c))
+                switch (m)
+                {
+                    case Mark.Up: for (int i = 0; i < 5; i++) g.FillRectangle(b, x + 4 - i, y + 2 + i, 1 + 2 * i, 1); break;
+                    case Mark.Ring:
+                        g.FillRectangle(b, x + 2, y + 1, 5, 1); g.FillRectangle(b, x + 2, y + 7, 5, 1);
+                        g.FillRectangle(b, x + 1, y + 2, 1, 5); g.FillRectangle(b, x + 7, y + 2, 1, 5);
+                        break;
+                    case Mark.Tick:
+                        for (int i = 0; i < 3; i++) g.FillRectangle(b, x + 1 + i, y + 3 + i, 1, 3);
+                        for (int i = 0; i < 4; i++) g.FillRectangle(b, x + 4 + i, y + 4 - i, 1, 3);
+                        break;
+                    case Mark.Cross: for (int i = 0; i < 6; i++) { g.FillRectangle(b, x + 1 + i, y + 1 + i, 2, 1); g.FillRectangle(b, x + 6 - i, y + 1 + i, 2, 1); } break;
+                    case Mark.Dash: g.FillRectangle(b, x + 1, y + 4, 6, 1); break;
+                }
         }
 
         public static Color Mix(Color a, Color b, float t)

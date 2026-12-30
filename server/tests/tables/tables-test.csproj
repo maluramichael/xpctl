@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for the tables of the window, Core/Table.cs, Core/GameTable.cs and Core/SaveTable.cs, runs with the dotnet SDK on macOS/Linux/Windows:
+       dotnet run in the folder server/tests/tables -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Table.cs" Link="Table.cs" />
+    <Compile Include="..\..\Core\GameTable.cs" Link="GameTable.cs" />
+    <Compile Include="..\..\Core\SaveTable.cs" Link="SaveTable.cs" />
+    <Compile Include="..\..\Core\SaveZips.cs" Link="SaveZips.cs" />
+    <Compile Include="..\..\Core\Lang.cs" Link="Lang.cs" />
+    <Compile Include="..\..\Core\LangTexts.cs" Link="LangTexts.cs" />
+  </ItemGroup>
+</Project>

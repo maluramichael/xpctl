@@ -23,6 +23,13 @@ namespace XpServer
             return m.Success && string.Equals(m.Groups[1].Value, id, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Time in the name of a backup as "2026-12-30 20:11:05".</summary>
+        public static string When(string name)
+        {
+            string st = name.Substring(name.Length - 23, 19);            // JJJJ-MM-TT_hh-mm-ss
+            return st.Substring(0, 10) + " " + st.Substring(11).Replace('-', ':');
+        }
+
         /// <summary>Sicherungen des Spiels aus einer Liste von Dateinamen, älteste zuerst (Name = Zeit).</summary>
         public static List<string> Of(IEnumerable<string> names, string id)
         {

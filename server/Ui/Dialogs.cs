@@ -11,22 +11,31 @@ using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
-    /// <summary>Dunkles Dialogfenster ohne Windows-Rahmen.</summary>
+    /// <summary>Dark dialog in the look of the main window: title bar, a line on what it is for, the buttons at the bottom right.</summary>
     public class DarkDialog : Form
     {
         [DllImport("user32.dll")] static extern bool ReleaseCapture();
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
         public string Heading, Sub;
-        public Color HeadColor = Theme.Accent;
-        public const int Top0 = 70;
+        public Color HeadColor = Theme.Text;
+        public const int Cap = 28, FootH = 42, Pad = 14;
+        readonly List<Chip> _buttons = new List<Chip>();
+        readonly Chip _x = new Chip("×", false) { Ghost = true, TabStop = false };
 
-        public DarkDialog(string heading, string sub, int w, int h)
+        /// <summary>First free line below title bar and Sub.</summary>
+        public int Body { get { return BodyOf(Sub); } }
+        public static int BodyOf(string sub) { return Cap + (sub != null ? 29 : 0) + 12; }
+        /// <summary>Between Pad left and right.</summary>
+        public int Inner { get { return ClientSize.Width - 2 * Pad; } }
+
+        /// <summary>body: height between the lines at the top and the buttons.</summary>
+        public DarkDialog(string heading, string sub, int w, int body)
         {
             Heading = heading; Sub = sub;
             Text = "xpserver";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(w, h);
+            ClientSize = new Size(w, BodyOf(sub) + body + 12 + FootH);
             BackColor = Theme.Bg;
             ForeColor = Theme.Text;
             Font = Theme.Ui;
@@ -35,180 +44,146 @@ namespace XpServer.Ui
             ShowInTaskbar = true;
             TopMost = true;
             Icon = Icon.FromHandle(IconMaker.Draw(32, TrayState.Idle, 0).GetHicon());
+            _x.SetBounds(w - 27, 1, 26, Cap - 2);
+            _x.Click += (s, e) => Leave2();
+            Controls.Add(_x);
         }
+
+        void Leave2() { DialogResult = DialogResult.Cancel; Close(); }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Escape) { DialogResult = DialogResult.Cancel; Close(); }
+            if (e.KeyCode == Keys.Escape) Leave2();
             base.OnKeyDown(e);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left && e.Y < Top0) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); }
+            if (e.Button == MouseButtons.Left && e.Y < Cap) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); }
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            Theme.Smooth(g);
+            int w = ClientSize.Width, h = ClientSize.Height;
+            const TextFormatFlags one = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
             g.Clear(Theme.Bg);
-            using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, Width, Top0), Color.FromArgb(28, 33, 42), Theme.Bg, 90f))
-                g.FillRectangle(br, 0, 0, Width, Top0);
-            using (var pen = new Pen(Theme.Border)) g.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
-            using (var pen = new Pen(HeadColor, 2)) g.DrawLine(pen, 1, 1, ClientSize.Width - 2, 1);
-            using (var ico = IconMaker.Draw(32, HeadColor == Theme.Red ? TrayState.Error : TrayState.Idle, 0)) g.DrawImage(ico, 18, 18);
-            TextRenderer.DrawText(g, Heading, Theme.Title, new Point(60, 17), Theme.Text, TextFormatFlags.NoPadding);
-            if (Sub != null)
-                TextRenderer.DrawText(g, Sub, Theme.Ui, new Point(61, 38), Theme.Dim, TextFormatFlags.NoPadding);
+            using (var b = new SolidBrush(Theme.Panel2)) g.FillRectangle(b, 0, 0, w, Cap - 1);
+            using (var ico = IconMaker.Draw(16, HeadColor == Theme.Red ? TrayState.Error : TrayState.Idle, 0)) g.DrawImage(ico, 8, 6, 16, 16);
+            TextRenderer.DrawText(g, Heading, Theme.UiBold, new Rectangle(29, 1, w - 60, Cap - 2), HeadColor == Theme.Red ? Theme.ErrorText : HeadColor, one);
+            if (Sub != null) TextRenderer.DrawText(g, Sub, Theme.Ui, new Rectangle(Pad, Cap, w - 2 * Pad, 28), Theme.Dim, one);
+            using (var pen = new Pen(Theme.Border))
+            {
+                g.DrawLine(pen, 0, Cap - 1, w, Cap - 1);
+                if (Sub != null) g.DrawLine(pen, 0, Cap + 28, w, Cap + 28);
+                g.DrawLine(pen, 0, h - FootH, w, h - FootH);
+                g.DrawRectangle(pen, 0, 0, w - 1, h - 1);
+            }
         }
 
-        /// <summary>Text mit Umbruch ab y, liefert die Höhe.</summary>
+        /// <summary>Text mit Umbruch ab y.</summary>
         public Label AddText(string text, int y, int h, Color c)
         {
-            var l = new Label { Text = text, ForeColor = c, BackColor = Theme.Bg, Font = Theme.Ui, AutoSize = false };
-            l.SetBounds(20, y, ClientSize.Width - 40, h);
+            var l = new Label { Text = text, ForeColor = c, BackColor = Theme.Bg, Font = Theme.Ui, AutoSize = false, UseMnemonic = false };
+            l.SetBounds(Pad - 3, y, Inner + 6, h);
             Controls.Add(l);
             return l;
         }
 
-        public Field AddField(string label, int y, bool password)
+        public static int HeightOf(string text, int w)
         {
-            var f = new Field(label, password);
-            f.SetBounds(20, y, ClientSize.Width - 40, 46);
+            return TextRenderer.MeasureText(text, Theme.Ui, new Size(w - 2 * Pad - 6, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + 4;
+        }
+
+        public Field AddField(string label, int y, bool password, int labelW)
+        {
+            var f = new Field(label, password, labelW);
+            f.SetBounds(Pad, y, Inner, Field.High);
             Controls.Add(f);
             return f;
         }
 
-        public Check AddCheck(string text, string hint, int y, bool on)
+        public Check AddCheck(string text, int x, int y, bool on)
         {
-            var c = new Check(text, hint) { On = on };
-            c.SetBounds(20, y, ClientSize.Width - 40, hint == null ? 22 : 36);
+            var c = new Check(text) { Checked = on };
+            c.SetBounds(x, y, c.Wide, 17);
             Controls.Add(c);
             return c;
         }
 
-        public Chip AddButton(string text, int right, bool primary, DialogResult res)
+        /// <summary>From left to right in this order, the last one ends at the right edge. primary: Enter presses it.</summary>
+        public Chip AddButton(string text, bool primary, DialogResult res)
         {
             var b = new Chip(text, primary) { On = primary };
-            int w = Math.Max(90, TextRenderer.MeasureText(text, Theme.Ui).Width + 30);
-            b.SetBounds(ClientSize.Width - right - w, ClientSize.Height - 46, w, 28);
-            b.Click += (s, e) => { DialogResult = res; if (res != DialogResult.None) Close(); };
+            b.SetBounds(0, ClientSize.Height - FootH + 10, Math.Max(75, TextRenderer.MeasureText(text, Theme.Ui).Width + 18), 23);
+            b.Click += (s, e) => { if (res != DialogResult.None) { DialogResult = res; Close(); } };
+            if (primary) AcceptButton = b;
             Controls.Add(b);
+            _buttons.Add(b);
+            int x = ClientSize.Width - Pad;
+            for (int i = _buttons.Count - 1; i >= 0; i--) { x -= _buttons[i].Width; _buttons[i].Left = x; x -= 7; }
             return b;
-        }
-    }
-
-    /// <summary>Beschriftetes Eingabefeld im dunklen Stil.</summary>
-    public class Field : Control
-    {
-        public readonly TextBox Box = new TextBox();
-        public Field(string label, bool password)
-        {
-            Text = label;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-            BackColor = Theme.Bg;
-            Box.BorderStyle = BorderStyle.None;
-            Box.BackColor = Theme.Panel2;
-            Box.ForeColor = Theme.Text;
-            Box.Font = new Font("Tahoma", 9.75f);
-            Box.UseSystemPasswordChar = password;
-            Box.GotFocus += (s, e) => Invalidate();
-            Box.LostFocus += (s, e) => Invalidate();
-            Controls.Add(Box);
-        }
-
-        protected override void OnResize(EventArgs e) { base.OnResize(e); Box.SetBounds(10, 24, Width - 20, 18); }
-
-        // TAB landet auf dem Rahmen: Fokus ans Textfeld weitergeben, sonst geht die Eingabe ins Leere.
-        protected override void OnEnter(EventArgs e) { base.OnEnter(e); Box.Focus(); }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.Clear(Theme.Bg);
-            Theme.Smooth(g);
-            TextRenderer.DrawText(g, Text, Theme.Small, new Point(1, 1), Theme.Dim, TextFormatFlags.NoPadding);
-            using (var p = Theme.Round(new RectangleF(0.5f, 16.5f, Width - 1.5f, 28), 6))
-            {
-                using (var b = new SolidBrush(Theme.Panel2)) g.FillPath(b, p);
-                using (var pen = new Pen(Box.Focused ? Theme.Accent : Theme.Border)) g.DrawPath(pen, p);
-            }
-        }
-    }
-
-    /// <summary>Schalter mit Text und optionalem Hinweis darunter.</summary>
-    public class Check : Control
-    {
-        public string Hint;
-        bool _on;
-        public bool On { get { return _on; } set { _on = value; Invalidate(); } }
-        public Check(string text, string hint)
-        {
-            Text = text; Hint = hint;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-            BackColor = Theme.Bg;
-            Cursor = Cursors.Hand;
-            TabStop = false;   // TAB springt von Feld zu Feld, die Schalter sind per Maus
-        }
-        protected override void OnClick(EventArgs e) { On = !On; base.OnClick(e); }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.Clear(Theme.Bg);
-            Theme.Smooth(g);
-            var track = new RectangleF(0.5f, 2.5f, 30, 16);
-            using (var p = Theme.Round(track, 8))
-            using (var b = new SolidBrush(_on ? Theme.Accent : Theme.Panel2)) g.FillPath(b, p);
-            using (var b = new SolidBrush(_on ? Theme.Bg : Theme.Dim)) g.FillEllipse(b, _on ? 17 : 3, 5, 11, 11);
-            TextRenderer.DrawText(g, Text, Theme.Ui, new Point(40, 4), Theme.Text, TextFormatFlags.NoPadding);
-            if (Hint != null) TextRenderer.DrawText(g, Hint, Theme.Small, new Point(40, 20), Theme.Faint, TextFormatFlags.NoPadding);
         }
     }
 
     public static class Dialogs
     {
         public static void Error(string msg) { Show(T("Attention"), msg, Theme.Red); }
-        public static void Info(string title, string msg) { Show(title, msg, Theme.Accent); }
+        public static void Info(string title, string msg) { Show(title, msg, Theme.Text); }
 
         static void Show(string title, string msg, Color c)
         {
-            int lines = Math.Max(2, msg.Split('\n').Length + msg.Length / 70);
-            using (var d = new DarkDialog(title, null, 460, DarkDialog.Top0 + lines * 15 + 70) { HeadColor = c })
+            int h = DarkDialog.HeightOf(msg, 440);
+            using (var d = new DarkDialog(title, null, 440, h) { HeadColor = c })
             {
-                d.AddText(msg, DarkDialog.Top0, lines * 15 + 4, Theme.Text);
-                var ok = d.AddButton("OK", 18, true, DialogResult.OK);
-                d.AcceptButton = null;
+                d.AddText(msg, d.Body, h, Theme.Text);
+                var ok = d.AddButton("OK", true, DialogResult.OK);
                 d.Shown += (s, e) => ok.Focus();
-                d.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) d.Close(); };
                 d.ShowDialog();
             }
         }
 
         public static bool Confirm(string title, string msg)
         {
-            using (var d = new DarkDialog(title, null, 420, 160))
+            int h = DarkDialog.HeightOf(msg, 420);
+            using (var d = new DarkDialog(title, null, 420, h))
             {
-                d.AddText(msg, DarkDialog.Top0, 34, Theme.Text);
-                d.AddButton(T("Yes"), 18, true, DialogResult.Yes);
-                d.AddButton(T("Cancel"), 126, false, DialogResult.No);
+                d.AddText(msg, d.Body, h, Theme.Text);
+                var yes = d.AddButton(T("Yes"), true, DialogResult.Yes);
+                d.AddButton(T("Cancel"), false, DialogResult.No);
+                d.Shown += (s, e) => yes.Focus();
                 return d.ShowDialog() == DialogResult.Yes;
+            }
+        }
+
+        /// <summary>Several lines to read and copy.</summary>
+        public static void Read(IWin32Window owner, string title, string text)
+        {
+            using (var d = new DarkDialog(title, null, 560, 150) { TopMost = false, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent })
+            {
+                var box = new DarkText(text);
+                box.SetBounds(DarkDialog.Pad, d.Body, d.Inner, 150);
+                d.Controls.Add(box);
+                var copy = d.AddButton(T("Copy"), false, DialogResult.None);
+                copy.Click += (s, e) => DarkText.ToClipboard(text);
+                var close = d.AddButton(T("Close"), true, DialogResult.OK);
+                d.Shown += (s, e) => close.Focus();
+                d.ShowDialog(owner);
             }
         }
 
         public static string AskPassword(out bool remember)
         {
             remember = false;
-            using (var d = new DarkDialog(T("Password"), T("For the login of xpctl"), 400, 220))
+            using (var d = new DarkDialog(T("Password"), T("For the login of xpctl"), 400, 52))
             {
-                var f = d.AddField(T("PASSWORD"), DarkDialog.Top0 + 2, true);
-                var c = d.AddCheck(T("Remember it (xpctl.key next to xpserver.exe)"), null, DarkDialog.Top0 + 60, true);
-                d.AddButton(T("Start"), 18, true, DialogResult.OK);
-                d.AddButton(T("Cancel"), 128, false, DialogResult.Cancel);
-                d.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { d.DialogResult = DialogResult.OK; d.Close(); } };
+                var f = d.AddField(T("Password:"), d.Body, true, Field.Wide(T("Password:")));
+                var c = d.AddCheck(T("Remember it (xpctl.key next to xpserver.exe)"), DarkDialog.Pad, d.Body + 32, true);
+                d.AddButton(T("Start"), true, DialogResult.OK);
+                d.AddButton(T("Cancel"), false, DialogResult.Cancel);
                 d.Shown += (s, e) => f.Box.Focus();
                 if (d.ShowDialog() != DialogResult.OK) return null;
-                remember = c.On;
+                remember = c.Checked;
                 return f.Box.Text;
             }
         }
@@ -265,24 +240,45 @@ namespace XpServer.Ui
 
         static DialogResult Show(string cfgPath, string keyPath, bool needKey, string[] typed)
         {
-            using (var d = new DarkDialog(T("Welcome to xpserver"), T("Set it up once, then it runs by itself."), 480, needKey ? 432 : 372))
+            string sub = T("This computer ({0}) can then be controlled with xpctl.", Program.Show(MyIp()));
+            using (var d = new DarkDialog(T("Set up xpserver"), sub, 460, needKey ? 178 : 122))
             {
-                int y = DarkDialog.Top0;
-                d.AddText(T("This computer ({0}) can then be controlled remotely with xpctl. Only computers from the allowed network with the right password get in.", Program.Show(MyIp())), y, 32, Theme.Dim);
-                y += 40;
+                int y = d.Body, lw = Field.Wide(T("Password:"), T("Repeat:"), T("Allowed network:"));
                 Field pw = null, pw2 = null;
                 if (needKey)
                 {
-                    pw = d.AddField(T("PASSWORD (use the same one in the client)"), y, true); y += 52;
-                    pw2 = d.AddField(T("REPEAT THE PASSWORD"), y, true); y += 56;
+                    pw = d.AddField(T("Password:"), y, true, lw);
+                    var show = d.AddCheck(T("Show"), 0, y + 2, false);
+                    show.Left = d.ClientSize.Width - DarkDialog.Pad - show.Width;
+                    pw.Width = show.Left - 10 - pw.Left;
+                    pw2 = d.AddField(T("Repeat:"), y + 28, true, lw);
+                    pw2.Width = pw.Width;
+                    show.CheckedChanged += (s, e) => pw.Box.UseSystemPasswordChar = pw2.Box.UseSystemPasswordChar = !show.Checked;
+                    y += 56;
                 }
-                var net = d.AddField(T("ALLOWED NETWORK (CIDR, several with commas)"), y, false); y += 56;
+                var net = d.AddField(T("Allowed network:"), y, false, lw);
                 net.Box.Text = typed[2];
-                var auto = d.AddCheck(T("Start with Windows"), T("entry under HKCU\\...\\Run for this user"), y, true); y += 42;
-                var fw = d.AddCheck(T("Set up the firewall exception"), T("netsh firewall: allow xpserver.exe in the local subnet"), y, true);
-                var err = d.AddText("", d.ClientSize.Height - 72, 16, Theme.Red);
-                var ok = d.AddButton(T("Set up and start"), 18, true, DialogResult.None);
-                d.AddButton(T("Cancel"), 196, false, DialogResult.Cancel);
+                y += 32;
+                var auto = d.AddCheck(T("Start with Windows"), DarkDialog.Pad, y, true);
+                var fw = d.AddCheck(T("Set up the firewall exception"), auto.Right + 14, y, true);
+                y += 27;
+
+                // What to type on the other side, with the values of this machine
+                string line = "xpctl.py " + (Program.ShownPort != Program.DefaultPort ? "--port " + Program.ShownPort + " " : "") + "init " +
+                    Program.Show(Environment.MachineName).ToLowerInvariant() + " " + Program.Show(MyIp());
+                d.AddText(T("Then on your other computer, with the same password:"), y, 15, Theme.Accent);
+                var cmd = d.AddField("", y + 19, false, 0);
+                cmd.Box.Text = line;
+                cmd.Box.ReadOnly = true;
+                cmd.Box.Font = Theme.Mono;
+                var copy = new Chip(T("Copy"), false);
+                copy.SetBounds(d.ClientSize.Width - DarkDialog.Pad - 75, y + 19, 75, Field.High);
+                copy.Click += (s, e) => DarkText.ToClipboard(line);
+                cmd.Width = copy.Left - 7 - cmd.Left;
+                d.Controls.Add(copy);
+                var err = d.AddText("", y + 47, 16, Theme.ErrorText);
+                var ok = d.AddButton(T("Set up and start"), true, DialogResult.None);
+                d.AddButton(T("Cancel"), false, DialogResult.Cancel);
                 ok.Click += (s, e) =>
                 {
                     if (needKey && pw.Box.Text.Trim().Length < 4) { err.Text = T("Password: at least 4 characters."); return; }
@@ -305,8 +301,8 @@ namespace XpServer.Ui
                         }
                         else File.WriteAllText(cfgPath, ConfigJson(nets), new UTF8Encoding(false));
                         if (needKey) File.WriteAllBytes(keyPath, Encoding.UTF8.GetBytes(pw.Box.Text.Trim()));
-                        if (auto.On) Desk.Autostart = true;
-                        if (fw.On) Log.Write("Firewall: " + Desk.AllowFirewall().Replace("\r", " ").Replace("\n", " "), LogKind.System);
+                        if (auto.Checked) Desk.Autostart = true;
+                        if (fw.Checked) Log.Write("Firewall: " + Desk.AllowFirewall().Replace("\r", " ").Replace("\n", " "), LogKind.System);
                     }
                     catch (Exception ex) { err.Text = ex.Message; return; }
                     d.DialogResult = DialogResult.OK;
@@ -317,7 +313,7 @@ namespace XpServer.Ui
                 {
                     string code = Lang.All[i];
                     var b = new Chip(Lang.Names[i], true) { On = Lang.Current == code };
-                    b.SetBounds(d.ClientSize.Width - 20 - (Lang.All.Length - i) * 66 + 4, 14, 62, 22);
+                    b.SetBounds(d.ClientSize.Width - 32 - (Lang.All.Length - i) * 62, 4, 58, 19);
                     b.Click += (s, e) =>
                     {
                         if (Lang.Current == code) return;

@@ -36,9 +36,9 @@ namespace XpServer.Ui
             };
             CopyWanted += CopyRows;
             Activated += ShowDetail;
-            var m = new ContextMenuStrip { Renderer = new DarkMenu(), BackColor = Theme.Panel, Font = Theme.Ui };
-            m.Items.Add(new ToolStripMenuItem(T("Request and answer ..."), null, (s, e) => ShowDetail()) { Font = Theme.UiBold });
-            m.Items.Add(new ToolStripMenuItem(T("Copy"), null, (s, e) => CopyRows()) { ShortcutKeyDisplayString = T("Ctrl+C") });
+            var m = DarkMenu.New();
+            m.Items.Add(DarkMenu.Main(T("Request and answer ..."), ShowDetail));
+            m.Items.Add(DarkMenu.Copy(CopyRows));
             m.Opening += (s, e) => e.Cancel = Selection.Count == 0;
             ContextMenuStrip = m;
             _flush.Tick += (s, e) => { _flush.Stop(); Take(); };
@@ -99,28 +99,8 @@ namespace XpServer.Ui
         void Build(bool toTop)
         {
             _missed = false;
-            var before = _table.Rows;
-            var picked = Selected();
-            int f = FocusedRow, t = Top0;
-            var focus = f >= 0 && f < before.Count ? before[f] : null;
-            var top = !toTop && t > 0 && t < before.Count ? before[t] : null;       // at the very top: stay there, new rows show up
-            _table.Build();
-            var rows = _table.Rows;
-            var sel = new List<int>();
-            if (picked.Count > 0 || focus != null || top != null)
-            {
-                var want = new Dictionary<LogLine, bool>();
-                foreach (var l in picked) want[l] = true;
-                f = t = -1;
-                for (int i = 0; i < rows.Count; i++)
-                {
-                    if (want.ContainsKey(rows[i])) sel.Add(i);
-                    if (rows[i] == focus) f = i;
-                    if (rows[i] == top) t = i;
-                }
-            }
-            SetRows(rows.Count, sel, focus == null ? -1 : f, top == null ? 0 : t);
-            ShowNone(rows.Count > 0 ? null : _table.Count > 0 ? T("No matching entries.") : T("No commands yet. Waiting for xpctl ..."));
+            Rebuild(_table.Rows, () => { _table.Build(); return _table.Rows; }, toTop);
+            ShowNone(_table.Rows.Count > 0 ? null : _table.Count > 0 ? T("No matching entries.") : T("No commands yet. Waiting for xpctl ..."));
         }
 
         public void SetFilter(string text, bool onlyErrors)
@@ -132,23 +112,16 @@ namespace XpServer.Ui
 
         public void ClearView() { _table.Clear(); Build(true); }
 
-        List<LogLine> Selected()
-        {
-            var r = new List<LogLine>();
-            foreach (int i in Selection) if (i < _table.Rows.Count) r.Add(_table.Rows[i]);
-            return r;
-        }
-
         void CopyRows()
         {
-            var rows = Selected();
+            var rows = Picked(_table.Rows);
             if (rows.Count > 0) DarkText.ToClipboard(_table.Copy(rows));
         }
 
         void ShowDetail()
         {
             int f = FocusedRow;
-            var rows = Selected();
+            var rows = Picked(_table.Rows);
             var l = f >= 0 && f < _table.Rows.Count ? _table.Rows[f] : rows.Count > 0 ? rows[0] : null;
             if (l == null) return;
             using (var d = new LogDetail(l, _table)) d.ShowDialog(FindForm());

@@ -13,7 +13,7 @@ namespace XpServer
     /// <summary>Start: Argumente, Konfiguration, Passwort, Server, Wächter, Tray.</summary>
     public static class Program
     {
-        public const int Version = 42;
+        public const int Version = 43;
         public const int DefaultPort = 5050;
         public const int ExitHandover = 42;   // Update übergeben, Wächter beendet sich
 
@@ -198,6 +198,11 @@ namespace XpServer
             s = s.Replace(Here.TrimEnd('\\'), @"C:\xpctl");
             s = System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(Environment.MachineName), "retro-pc",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            // The user, also written as _M_i_k_e_ (a save folder of a game does that)
+            string user = Environment.UserName;
+            if (user.Length > 2)
+                s = System.Text.RegularExpressions.Regex.Replace(s, string.Join("_?", Array.ConvertAll(user.ToCharArray(), c => System.Text.RegularExpressions.Regex.Escape(c.ToString()))),
+                    "user", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             return s.Replace(":" + Opt.Port, ":" + DefaultPort).Replace("Port " + Opt.Port, "Port " + DefaultPort);
         }
 

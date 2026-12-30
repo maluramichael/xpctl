@@ -10,29 +10,6 @@ using System.Threading;
 
 namespace XpServer
 {
-    /// <summary>Eine gefundene Spiele-Exe mit Datenbank-Treffer.</summary>
-    public sealed class GameRow
-    {
-        public string Name, Exe, Source;        // Source: gog | reg | lnk
-        public long Size = -1;
-        public long Ticks;                      // Änderungszeit (UTC-Ticks), Schlüssel für den md5-Cache
-        public string Md5;                      // null, solange nicht gehasht
-        public bool Confirmed;                  // md5 stimmt mit dem Treffer überein
-        public string Problem;                  // Exe fehlt, gesperrt, Exe verändert ...
-        public string GogVer;                   // "ver" aus der GOG-Registry
-        public GameDb.Entry Hit;
-
-        /// <summary>aktuell | patch | unklar | unbekannt | fehlt</summary>
-        public string Status
-        {
-            get
-            {
-                if (Size < 0) return "fehlt";
-                return Hit == null ? "unbekannt" : Hit.Status;
-            }
-        }
-    }
-
     public sealed class GameScanResult
     {
         public readonly List<GameRow> Rows = new List<GameRow>();
@@ -81,7 +58,7 @@ namespace XpServer
                     if (regExe != null && string.Equals(Path.GetFileName(regExe), e.Exe, StringComparison.OrdinalIgnoreCase) && File.Exists(regExe)) exe = regExe;
                     else if (dir != null && File.Exists(Path.Combine(dir, e.Exe))) exe = Path.Combine(dir, e.Exe);
                     if (exe == null) continue;
-                    Add(res, seen, e.Game, exe, "gog", ver);
+                    Add(res, seen, e.Game, exe, "gog", ver, null);
                 }
             }
 
@@ -93,7 +70,7 @@ namespace XpServer
                     string dir = RegDir(hint);
                     if (dir == null) continue;
                     string exe = Path.Combine(dir, e.Exe);
-                    if (File.Exists(exe)) { Add(res, seen, e.Game, exe, "reg", null); break; }
+                    if (File.Exists(exe)) { Add(res, seen, e.Game, exe, "reg", null, null); break; }
                 }
             }
 
@@ -107,18 +84,13 @@ namespace XpServer
                     if (string.IsNullOrEmpty(exe)) continue;
                     string low = exe.ToLowerInvariant();
                     if (!low.EndsWith(".exe") || low.Contains("\\windows\\")) continue;
-                    Add(res, seen, name, exe, "lnk", null);
+                    Add(res, seen, name, exe, "lnk", null, links[name]);
                 }
 
-            res.Rows.Sort((a, b) => Order(a).CompareTo(Order(b)) != 0 ? Order(a).CompareTo(Order(b)) :
-                string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+            Comparison<GameRow> state = (a, b) => Array.IndexOf(GameTable.States, a.Status).CompareTo(Array.IndexOf(GameTable.States, b.Status));
+            res.Rows.Sort((a, b) => state(a, b) != 0 ? state(a, b) : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
             res.FindMs = sw.ElapsedMilliseconds;
             return res;
-        }
-
-        static int Order(GameRow r)
-        {
-            switch (r.Status) { case "patch": return 0; case "unklar": return 1; case "fehlt": return 2; case "aktuell": return 3; default: return 4; }
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -137,16 +109,17 @@ namespace XpServer
             catch { return p; }
         }
 
-        static void Add(GameScanResult res, Dictionary<string, GameRow> seen, string name, string exe, string source, string gogVer)
+        static void Add(GameScanResult res, Dictionary<string, GameRow> seen, string name, string exe, string source, string gogVer, string link)
         {
             exe = LongPath(exe);
             GameRow row;
             if (seen.TryGetValue(exe, out row))
             {
                 if (row.GogVer == null) row.GogVer = gogVer;
+                if (row.Link == null) row.Link = link;
                 return;
             }
-            row = new GameRow { Name = name, Exe = exe, Source = source, GogVer = gogVer };
+            row = new GameRow { Name = name, Exe = exe, Source = source, GogVer = gogVer, Link = link };
             seen[exe] = row;
             Stat(row);
             if (row.Size >= 0)
@@ -162,7 +135,11 @@ namespace XpServer
                     if (hit != null)
                     {
                         GameRow known;
-                        if (seen.TryGetValue(probe, out known)) return;   // schon über die Registry gefunden
+                        if (seen.TryGetValue(probe, out known))   // schon über die Registry gefunden
+                        {
+                            if (known.Link == null) known.Link = link;
+                            return;
+                        }
                         row.Exe = probe; row.Size = tmp.Size; row.Ticks = tmp.Ticks; row.Hit = hit; seen[probe] = row;
                     }
                 }

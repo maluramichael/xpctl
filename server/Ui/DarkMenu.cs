@@ -1,13 +1,34 @@
+using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
-    /// <summary>Dunkles Kontextmenü mit abgerundeter Hervorhebung.</summary>
+    /// <summary>Dark context menu, flat: the selected entry is a filled row.</summary>
     public class DarkMenu : ToolStripProfessionalRenderer
     {
         public DarkMenu() : base(new Colors()) { RoundedEdges = false; }
+
+        public static ContextMenuStrip New() { return new ContextMenuStrip { Renderer = new DarkMenu(), BackColor = Theme.Panel, Font = Theme.Ui }; }
+
+        public static ToolStripMenuItem Item(string text, Action act) { return new ToolStripMenuItem(text, null, (s, e) => act()); }
+
+        /// <summary>The entry that Enter and double click choose as well.</summary>
+        public static ToolStripMenuItem Main(string text, Action act)
+        {
+            var i = Item(text, act);
+            i.Font = Theme.UiBold;
+            i.ShortcutKeyDisplayString = T("Enter");
+            return i;
+        }
+
+        public static ToolStripMenuItem Copy(Action act)
+        {
+            var i = Item(T("Copy"), act);
+            i.ShortcutKeyDisplayString = T("Ctrl+C");
+            return i;
+        }
 
         class Colors : ProfessionalColorTable
         {
@@ -25,12 +46,7 @@ namespace XpServer.Ui
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
             if (!e.Item.Selected || !e.Item.Enabled) return;
-            var g = e.Graphics;
-            Theme.Smooth(g);
-            var r = new RectangleF(3, 1, e.Item.Width - 6, e.Item.Height - 2);
-            using (var p = Theme.Round(r, 4))
-            using (var b = new SolidBrush(Theme.Panel2)) g.FillPath(b, p);
-            using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 4, 5, 2, e.Item.Height - 10);
+            using (var b = new SolidBrush(Theme.Selected)) e.Graphics.FillRectangle(b, 2, 0, e.Item.Width - 4, e.Item.Height);
         }
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
@@ -46,27 +62,20 @@ namespace XpServer.Ui
                 TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, Theme.Amber, e.TextFormat);
                 return;
             }
-            e.TextColor = !e.Item.Enabled ? Theme.Dim : Theme.Text;
+            e.TextColor = !e.Item.Enabled ? Theme.Faint : e.Item.Selected ? Color.White : Theme.Text;
             base.OnRenderItemText(e);
         }
 
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
         {
-            var g = e.Graphics;
-            Theme.Smooth(g);
             var r = e.ImageRectangle;
-            r.Inflate(-1, -1);
-            using (var p = Theme.Round(r, 3))
-            using (var b = new SolidBrush(Theme.Alpha(Theme.Accent, 60))) g.FillPath(b, p);
-            using (var pen = new Pen(Theme.Accent, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                g.DrawLines(pen, new[] { new PointF(r.X + r.Width * 0.25f, r.Y + r.Height * 0.52f),
-                    new PointF(r.X + r.Width * 0.43f, r.Y + r.Height * 0.70f), new PointF(r.X + r.Width * 0.76f, r.Y + r.Height * 0.32f) });
+            Theme.DrawMark(e.Graphics, Mark.Tick, r.X + (r.Width - 9) / 2, r.Y + (r.Height - 9) / 2, Theme.Accent);
         }
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             int y = e.Item.Height / 2;
-            using (var pen = new Pen(Theme.Border)) e.Graphics.DrawLine(pen, 10, y, e.Item.Width - 10, y);
+            using (var pen = new Pen(Theme.Border)) e.Graphics.DrawLine(pen, 3, y, e.Item.Width - 4, y);
         }
 
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)

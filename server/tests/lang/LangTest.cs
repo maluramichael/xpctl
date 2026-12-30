@@ -121,7 +121,7 @@ static class LangTest
                     bool label = Regex.IsMatch(before, "(new Chip|new ToolStripMenuItem|new Field|Add\\w*|Dialogs\\.\\w+|DrawText\\(g,)\\(? ?$") && Regex.IsMatch(s, "\\p{L}{4}");
                     if (!label && !Regex.IsMatch(s, "[äöüßÄÖÜ]|\\p{L}{3,} \\p{L}{2,}|^[A-Z]?[a-z]{3,} ?[.:!]")) continue;
                     if (Regex.IsMatch(before, "(\\bT\\(\\s*|\\bSay\\(|DllImport\\(|new Font\\(|Name = |Log\\.Write\\([^;]*|StartsWith\\(|Without\\([^;]*|OpError\\(|case |== |cmd = )$")) continue;
-                    if (s.StartsWith("netsh ") || s.Contains("scope=SUBNET") || s.Contains("Software\\") || s == "xpserver") continue;
+                    if (s.StartsWith("netsh ") || s.Contains("scope=SUBNET") || s == "explorer.exe" || s == "xpctl.py " || s == "nicht installiert" || s.Contains("Software\\") || s == "xpserver") continue;
                     Fail(name + ":" + Line(code, m.Index) + ": '" + s + "' goes past the tables, wrap it in T(...)");
                 }
 

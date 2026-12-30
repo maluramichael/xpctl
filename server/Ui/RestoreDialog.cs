@@ -5,39 +5,38 @@ using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
-    /// <summary>Reiter Sicherung, Knopf T("Restore ..."): Spiel und Stand wählen, Probelauf zeigt, was sich
-    /// ändert, nach Bestätigung holt <see cref="Ops.SaveBackup.RunRestore"/> den Stand zurück. Gelesen und
-    /// geschrieben wird nur im Hintergrund (Netzlaufwerke können hängen).</summary>
+    /// <summary>Backup tab, "Restore ..." of one game: choose a state, a dry run shows what changes, after a yes
+    /// <see cref="Ops.SaveBackup.RunRestore"/> brings it back. Gelesen und geschrieben wird nur im Hintergrund
+    /// (Netzlaufwerke können hängen).</summary>
     public class RestoreDialog : DarkDialog
     {
-        readonly ComboBox _game = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
-        readonly ListBox _list = new ListBox { BorderStyle = BorderStyle.None, IntegralHeight = false };
+        readonly SaveRow _game;
+        readonly TableList<Ops.SaveBackup.Stand> _list;
         readonly Label _state;
-        readonly Chip _go;
-        readonly List<Ops.SaveBackup.Loc> _games;
-        List<Ops.SaveBackup.Stand> _stands = new List<Ops.SaveBackup.Stand>();
         bool _busy;
+        const int ListH = 190;
 
-        public RestoreDialog() : base(T("Restore a save game"), T("from the zips in the target folder"), 560, 430)
+        public RestoreDialog(SaveRow game) : base(T("Restore a save game"), game.Title + ", " + T("from the zips in the target folder"), 560, ListH + 62)
         {
-            _games = Ops.SaveBackup.Db();
-            foreach (var g in _games) _game.Items.Add(g.Title + "  (" + g.Id + ")");
-            foreach (Control c in new Control[] { _game, _list }) { c.BackColor = Theme.Panel2; c.ForeColor = Theme.Text; c.Font = Theme.Ui; }
-            _game.SetBounds(20, Top0, ClientSize.Width - 40, 22);
-            _list.SetBounds(20, Top0 + 32, ClientSize.Width - 40, 190);
-            Controls.Add(_game);
+            _game = game;
+            StartPosition = FormStartPosition.CenterParent;
+            var t = new Table<Ops.SaveBackup.Stand>(
+                new Column<Ops.SaveBackup.Stand> { Title = T("Time"), Width = 126, Down = true, Text = s => s.When },
+                new Column<Ops.SaveBackup.Stand> { Title = T("Files"), Width = 70, Right = true, Down = true, Text = s => s.Files < 0 ? T("unreadable") : s.Files.ToString(), Order = (a, b) => a.Files.CompareTo(b.Files) },
+                new Column<Ops.SaveBackup.Stand> { Title = T("Size"), Width = 70, Right = true, Down = true, Text = s => SaveTable.Bytes(s.Size), Order = (a, b) => a.Size.CompareTo(b.Size) },
+                new Column<Ops.SaveBackup.Stand> { Title = "Zip", Text = s => s.Name });
+            t.Down = true;
+            _list = new TableList<Ops.SaveBackup.Stand>(t) { CellColor = (r, c) => r < t.Rows.Count && t.Rows[r].Files < 0 ? Theme.ErrorText : c == 0 ? Theme.Text : Theme.Dim };
+            _list.SetBounds(1, Cap + 29, ClientSize.Width - 2, ListH);
             Controls.Add(_list);
-            AddText(T("The current state is backed up first. Afterwards the save folder holds exactly the files of the zip: changed ones are replaced, later ones deleted. The game must not be running."), Top0 + 230, 32, Theme.Dim);
-            _state = AddText("", Top0 + 268, 34, Theme.Faint);
-            _go = AddButton(T("Restore ..."), 18, true, DialogResult.None);
-            _go.Click += (s, e) => Start();
-            AddButton(T("Close"), 160, false, DialogResult.Cancel);
-            _game.SelectedIndexChanged += (s, e) => ReadStands(null);
-            _list.DoubleClick += (s, e) => Start();
-            if (_games.Count > 0) _game.SelectedIndex = 0;
+            int y = _list.Bottom + 8;
+            AddText(T("The current state is backed up first. Afterwards the save folder holds exactly the files of the zip: changed ones are replaced, later ones deleted. The game must not be running."), y, 30, Theme.Dim);
+            _state = AddText("", y + 34, 30, Theme.Dim);
+            AddButton(T("Restore ..."), true, DialogResult.None).Click += (s, e) => Start();
+            AddButton(T("Close"), false, DialogResult.Cancel);
+            _list.Activated += Start;
+            Shown += (s, e) => { _list.TakeFocus(); ReadStands(null); };
         }
-
-        Ops.SaveBackup.Loc Game { get { return _game.SelectedIndex < 0 ? null : _games[_game.SelectedIndex]; } }
 
         void OnUi(Action a) { if (IsDisposed || !IsHandleCreated) return; try { BeginInvoke(a); } catch { } }
 
@@ -47,40 +46,33 @@ namespace XpServer.Ui
 
         void State(string text, System.Drawing.Color c) { _state.Text = text; _state.ForeColor = c; }
 
-        /// <summary>Sicherungen des gewählten Spiels lesen; done: Meldung danach statt der Anzahl.</summary>
+        /// <summary>Read the backups of the game; done: message afterwards in place of their number.</summary>
         void ReadStands(string done)
         {
-            var g = Game;
-            if (g == null) return;
-            _list.Items.Clear();
-            State(T("reading the backups ..."), Theme.Faint);
+            State(T("reading the backups ..."), Theme.Dim);
             Bg(() =>
             {
                 List<Ops.SaveBackup.Stand> l = null; string err = null;
-                try { l = Ops.SaveBackup.Stands(g.Id, null); }
+                try { l = Ops.SaveBackup.Stands(_game.Id, null); }
                 catch (Exception e) { err = e.Message; }
                 OnUi(() =>
                 {
-                    if (Game != g) return;
-                    _list.Items.Clear();
-                    if (err != null) { State(Say(err), Theme.Red); return; }
-                    _stands = l;
-                    foreach (var s in l) _list.Items.Add(s.When + "     " + (s.Files < 0 ? T("unreadable") : N(s.Files)) + "     " + s.Name);
-                    if (l.Count > 0) _list.SelectedIndex = 0;
+                    if (err != null) { State(Say(err), Theme.ErrorText); return; }
+                    _list.SetData(l, true);
+                    if (l.Count > 0) _list.SetRows(l.Count, new[] { 0 }, 0, 0);
                     if (done != null) State(done, Theme.Accent);
-                    else State(l.Count == 0 ? T("No backup of {0} in the target folder.", g.Title) : l.Count == 1 ? T("1 backup.") : T("{0} backups, newest first.", l.Count), Theme.Faint);
+                    else State(l.Count == 0 ? T("No backup of {0} in the target folder.", _game.Title) : l.Count == 1 ? T("1 backup.") : T("{0} backups, newest first.", l.Count), Theme.Dim);
                 });
             });
         }
 
         void Start()
         {
-            var g = Game;
-            int i = _list.SelectedIndex;
-            if (_busy || g == null || i < 0 || i >= _stands.Count) return;
-            var st = _stands[i];
+            var g = _game;
+            var st = _list.Current;
+            if (_busy || st == null) return;
             _busy = true;
-            State(T("dry run ..."), Theme.Faint);
+            State(T("dry run ..."), Theme.Dim);
             Bg(() =>
             {
                 Ops.SaveBackup.RestoreResult dry = null; string err = null;
@@ -88,11 +80,11 @@ namespace XpServer.Ui
                 catch (Exception e) { err = e.Message; }
                 OnUi(() =>
                 {
-                    if (err != null) { _busy = false; State(Say(err), Theme.Red); return; }
+                    if (err != null) { _busy = false; State(Say(err), Theme.ErrorText); return; }
                     int w = dry.Changes.Written.Count, rm = dry.Changes.Removed.Count;
                     if (w == 0 && rm == 0) { _busy = false; State(T("The folder already has this state, nothing to do."), Theme.Accent); return; }
                     string msg = T("Set {0} back to {1}?", g.Title, st.When) + " " + (rm > 0 ? T("Replace {0}, delete {1}.", N(w), N(rm)) : T("Replace {0}.", N(w)));
-                    if (!Dialogs.Confirm(T("Restore"), msg)) { _busy = false; State(T("Cancelled, nothing changed."), Theme.Faint); return; }
+                    if (!Dialogs.Confirm(T("Restore"), msg)) { _busy = false; State(T("Cancelled, nothing changed."), Theme.Dim); return; }
                     State(T("restoring ..."), Theme.Amber);
                     Bg(() =>
                     {
@@ -102,7 +94,7 @@ namespace XpServer.Ui
                         OnUi(() =>
                         {
                             _busy = false;
-                            if (err2 != null) { State(Say(err2), Theme.Red); return; }
+                            if (err2 != null) { State(Say(err2), Theme.ErrorText); return; }
                             ReadStands(T("Restored and compared byte by byte: {0} replaced, {1} deleted.", N(res.Changes.Written.Count), res.Changes.Removed.Count) +
                                 (res.BackupZip != null ? " " + T("State before: {0}", System.IO.Path.GetFileName(res.BackupZip)) : ""));
                         });

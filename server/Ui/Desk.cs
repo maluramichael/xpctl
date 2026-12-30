@@ -53,6 +53,7 @@ namespace XpServer.Ui
 
         public static void SetFlag(string name, bool on)
         {
+            if (Program.Opt.Demo) return;
             try { using (var k = Registry.CurrentUser.CreateSubKey(UiKey)) k.SetValue(name, on ? 1 : 0, RegistryValueKind.DWord); }
             catch { }
         }
@@ -67,6 +68,7 @@ namespace XpServer.Ui
             }
             set
             {
+                if (Program.Opt.Demo) return;
                 try
                 {
                     using (var k = Registry.CurrentUser.CreateSubKey(UiKey))
@@ -106,6 +108,22 @@ namespace XpServer.Ui
         {
             string cmd = "netsh firewall add allowedprogram program=\"" + Program.ExePath + "\" name=xpserver mode=ENABLE scope=SUBNET";
             return Proc.Sh(cmd, 30).Trim();
+        }
+
+        /// <summary>Folder of a file in the Explorer, with the file selected.</summary>
+        public static void Reveal(string file)
+        {
+            if (System.IO.File.Exists(file)) Run("explorer.exe", "/select,\"" + file + "\"", null);
+            else Open(System.IO.Path.GetDirectoryName(file));
+        }
+
+        /// <summary>A program with its own folder as the working folder, or a shortcut.</summary>
+        public static void Start(string file) { Run(file, "", System.IO.Path.GetDirectoryName(file)); }
+
+        static void Run(string file, string args, string dir)
+        {
+            try { Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = true, WorkingDirectory = dir ?? "" }); }
+            catch (Exception e) { Dialogs.Error(T("Cannot be opened: {0}", e.Message)); }
         }
 
         public static void Open(string path)

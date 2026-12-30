@@ -67,7 +67,7 @@ namespace XpServer.Ui
     /// <summary>One command with its full request and answer.</summary>
     public class LogDetail : DarkDialog
     {
-        public LogDetail(LogLine l, LogTable t) : base(t.Cell(l, LogTable.Op), Under(l, t), 620, 440)
+        public LogDetail(LogLine l, LogTable t) : base(t.Cell(l, LogTable.Op), Under(l, t), 620, 330)
         {
             TopMost = false;
             ShowInTaskbar = false;
@@ -76,17 +76,17 @@ namespace XpServer.Ui
             string gone = T("Not kept. Request and answer are there for the newest 500 commands since the start.");
             string ask = l.Request != null ? Read(l.Request) : Program.Show(l.Shown.Trim());
             string got = l.Answer != null ? Read(l.Answer) : l.Request != null && l.Ms < 0 ? T("running ...") : gone;
-            int w = ClientSize.Width - 40, y = Top0;
-            if (l.Kind != LogKind.Op) Add(T("Message"), t.Cell(l, LogTable.Detail), y, ClientSize.Height - 60 - y, w);
+            int y = Body, h = ClientSize.Height - FootH - 12 - y;
+            if (l.Kind != LogKind.Op) Add(T("Message"), t.Cell(l, LogTable.Detail), y, h);
             else
             {
-                Add(T("Request"), ask, y, 100, w);
-                Add(T("Answer"), got, y + 108, ClientSize.Height - 60 - y - 108, w);
+                Add(T("Request"), ask, y, 100);
+                Add(T("Answer"), got, y + 108, h - 108);
             }
-            var close = AddButton(T("Close"), 20, true, DialogResult.OK);
-            Shown += (s, e) => close.Focus();
-            var copy = AddButton(T("Copy"), 130, false, DialogResult.None);
+            var copy = AddButton(T("Copy"), false, DialogResult.None);
             copy.Click += (s, e) => DarkText.ToClipboard(t.Copy(new[] { l }) + "\r\n\r\n" + ask + (l.Kind == LogKind.Op ? "\r\n\r\n" + got : ""));
+            var close = AddButton(T("Close"), true, DialogResult.OK);
+            Shown += (s, e) => close.Focus();
         }
 
         static string Under(LogLine l, LogTable t)
@@ -97,12 +97,12 @@ namespace XpServer.Ui
 
         static string Read(string json) { return Program.Show(LogTable.Pretty(json)); }
 
-        void Add(string label, string text, int y, int h, int w)
+        void Add(string label, string text, int y, int h)
         {
             var l = new Label { Text = label, ForeColor = Theme.Dim, BackColor = Theme.Bg, AutoSize = false };
-            l.SetBounds(19, y, w, 15);
+            l.SetBounds(Pad - 3, y, Inner, 15);
             var box = new DarkText(text);
-            box.SetBounds(20, y + 16, w, h - 16);
+            box.SetBounds(Pad, y + 16, Inner, h - 16);
             Controls.AddRange(new Control[] { l, box });
         }
     }

@@ -71,8 +71,7 @@ namespace XpServer.Ops
                 var name = Path.GetFileName(f);
                 if (!SaveZips.Is(name, g.Id)) continue;
                 var s = new Stand { Name = name, Path = f, Size = new FileInfo(f).Length };
-                string st = name.Substring(g.Id.Length + 1, 19);            // JJJJ-MM-TT_hh-mm-ss
-                s.When = st.Substring(0, 10) + " " + st.Substring(11).Replace('-', ':');
+                s.When = SaveZips.When(name);
                 try { s.Files = Zip.List(Zip.ReadFile(f)).FindAll(e => e.Name != Restore.InfoName && !e.Name.EndsWith("/")).Count; } catch { }
                 l.Add(s);
             }

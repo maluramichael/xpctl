@@ -69,8 +69,7 @@ namespace XpServer.Ui
 
         ContextMenuStrip Menu()
         {
-            var m = new ContextMenuStrip { Renderer = new DarkMenu(), ShowImageMargin = true, Font = Theme.Ui };
-            m.BackColor = Theme.Panel;
+            var m = DarkMenu.New();
             _head = new ToolStripMenuItem("xpserver") { Enabled = false, Tag = "head", Font = Theme.UiBold };
             m.Items.Add(_head);
             _held = new ToolStripMenuItem { Enabled = false, Tag = "held" };
@@ -138,10 +137,10 @@ namespace XpServer.Ui
             Space(lang.DropDown);
             m.Opening += (s, e) =>
             {
-                _head.Text = "xpserver v" + Program.Version + "  ·  Port " + Program.ShownPort;
+                _head.Text = "xpserver v" + Program.Version + ", port " + Program.ShownPort;
                 var h = Holds.Current();
                 _held.Visible = h != null;
-                if (h != null) _held.Text = h.Text(DateTime.UtcNow) + (h.Reason.Length > 0 ? "  ·  " + HoldInfo.Short(h.Reason, 50) : "");
+                if (h != null) _held.Text = h.Text(DateTime.UtcNow) + (h.Reason.Length > 0 ? ", " + HoldInfo.Short(h.Reason, 50) : "");
                 _give.Visible = h != null && h.Local;
                 _locked.Checked = Server.Locked;
                 _notify.Checked = Desk.GetFlag("notify", false);
@@ -248,12 +247,12 @@ namespace XpServer.Ui
             Environment.Exit(code);
         }
 
-        /// <summary>Einheitliche Abstände im Menü: Luft oben/unten, etwas höhere Zeilen.</summary>
+        /// <summary>Einheitliche Abstände im Menü: Luft oben/unten, kaum höhere Zeilen.</summary>
         static void Space(ToolStripDropDown d)
         {
             d.Padding = new Padding(0, 4, 0, 4);
             foreach (ToolStripItem it in d.Items)
-                if (!(it is ToolStripSeparator)) it.Padding = new Padding(0, 3, 0, 3);
+                if (!(it is ToolStripSeparator)) it.Padding = new Padding(0, 1, 0, 1);
         }
     }
 }

@@ -85,6 +85,7 @@ namespace XpServer
 
         static void RegSet(string name, object v, RegistryValueKind kind)
         {
+            if (Program.Opt.Demo) return;
             using (var k = Registry.CurrentUser.CreateSubKey(UiKey))
             {
                 if (v == null || (v is string && ((string)v).Length == 0)) k.DeleteValue(name, false);
@@ -236,7 +237,7 @@ namespace XpServer
 
         static void WriteConfig()
         {
-            if (_view == IntPtr.Zero) return;
+            if (_view == IntPtr.Zero || Program.Opt.Demo) return;
             lock (Sync)
             {
                 Marshal.WriteInt32(_view, OffKeyShot, _armed ? FrameRequest.Key : KeyShot);
@@ -478,10 +479,24 @@ namespace XpServer
 
         public sealed class Live { public string Exe, Api; public int Fps, Pid; public long Frames; public int AgeMs; }
 
+        /// <summary>--demo has no hook of its own, it only reads what the real server beside it measures.</summary>
+        static bool Look()
+        {
+            if (!Program.Opt.Demo) return false;
+            if (_map == IntPtr.Zero) _map = OpenFileMappingA(FILE_MAP_READ, false, MapName);
+            if (_map == IntPtr.Zero) return false;
+            var v = MapViewOfFile(_map, FILE_MAP_READ, 0, 0, new UIntPtr(Size));
+            if (v == IntPtr.Zero) return false;
+            _view = v;
+            string probe = ReadStr(OffProbeLog, 512);
+            if (probe.Length > 0) ProbeText = probe.Trim();
+            return true;
+        }
+
         /// <summary>Zuletzt gemessenes Spiel, null wenn seit 2 s nichts kam.</summary>
         public static Live Current()
         {
-            if (_view == IntPtr.Zero) return null;
+            if (_view == IntPtr.Zero && !Look()) return null;
             int tick = Marshal.ReadInt32(_view, OffLiveTick);
             if (tick == 0) return null;
             int age = Environment.TickCount - tick;

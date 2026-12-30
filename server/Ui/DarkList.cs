@@ -10,13 +10,6 @@ namespace XpServer.Ui
     /// The owner keeps the rows and answers for text and colour of a cell.</summary>
     public class DarkList : Panel
     {
-        public class Column
-        {
-            public string Title;
-            public int Width;       // 0 = takes the rest, one per list
-            public bool Right;
-        }
-
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, ref LVITEM l);
 
@@ -38,9 +31,11 @@ namespace XpServer.Ui
         class Native : ListView
         {
             public event Action Painted;
+            public event Action<ContextMenuStrip> MenuKey;
             public Native() { DoubleBuffered = true; }
             protected override void WndProc(ref Message m)
             {
+                if (m.Msg == 0x7B && m.LParam.ToInt64() == -1 && ContextMenuStrip != null) { MenuKey(ContextMenuStrip); return; }     // WM_CONTEXTMENU from the keyboard
                 base.WndProc(ref m);
                 if (m.Msg == 0x0F && Painted != null) Painted();       // WM_PAINT: every way of scrolling ends here
             }
@@ -54,6 +49,10 @@ namespace XpServer.Ui
 
         public Func<int, int, string> CellText = (r, c) => "";
         public Func<int, int, Color> CellColor = (r, c) => Theme.Text;
+        public Func<int, Mark> RowMark;             // sign before the text of the first column
+        public Func<int, Color> MarkColor;          // null = as the text
+        public Func<string, int, int> Find;         // typed letters, first row to look at: the row to go to, -1 = none
+        public event Action<int> ButtonClick;       // row, for the column that is a button
         public event Action<int> HeaderClick;       // column
         public event Action Activated, CopyWanted;  // Enter or double click, Ctrl+C
         public int SortBy = -1;
@@ -90,6 +89,20 @@ namespace XpServer.Ui
             _list.ColumnWidthChanging += (s, e) => { e.Cancel = true; e.NewWidth = _list.Columns[e.ColumnIndex].Width; };
             _list.ColumnClick += (s, e) => { if (HeaderClick != null) HeaderClick(e.Column); };
             _list.ItemActivate += (s, e) => { if (Activated != null) Activated(); };
+            _list.SearchForVirtualItem += (s, e) => { if (Find != null) e.Index = Find(e.Text, e.StartIndex); };
+            _list.MouseClick += (s, e) =>
+            {
+                int r = e.Button == MouseButtons.Left && ButtonClick != null ? ButtonAt(e.Location) : -1;
+                if (r >= 0) ButtonClick(r);
+            };
+            _list.MouseMove += (s, e) => { if (ButtonClick != null) SetHot(ButtonAt(e.Location)); };
+            _list.MouseLeave += (s, e) => SetHot(-1);
+            _list.MenuKey += m =>
+            {
+                int f = FocusedRow, top = Top0;
+                m.Show(_list, new Point(20, f >= top && f < top + Send(LVM_GETCOUNTPERPAGE) ? _list.GetItemRect(f).Bottom : 24));
+                if (m.Visible && m.Items[0].Enabled) m.Items[0].Select();
+            };
             _list.KeyDown += (s, e) =>
             {
                 if (e.Control && (e.KeyCode == Keys.C || e.KeyCode == Keys.Insert)) { if (CopyWanted != null) CopyWanted(); e.Handled = true; }
@@ -105,6 +118,19 @@ namespace XpServer.Ui
         public void ScrollBy(int rows) { _bar.By(rows); }
         /// <summary>Text in place of the rows, null = none.</summary>
         public void ShowNone(string text) { _none.Text = text; _none.Visible = text != null; }
+
+        int _hot = -1;
+        void SetHot(int row) { if (row != _hot) { _hot = row; _list.Invalidate(); } }
+
+        int ButtonAt(Point p)
+        {
+            var it = _list.GetItemAt(4, p.Y);
+            if (it == null) return -1;
+            int x = 0;
+            for (int c = 0; c < _cols.Length; x += _list.Columns[c++].Width)
+                if (_cols[c].Button && p.X >= x && p.X < x + _list.Columns[c].Width && Cell(it.Index, c).Length > 0) return it.Index;
+            return -1;
+        }
 
         string Cell(int row, int col) { return CellText(row, col) ?? ""; }
         int Send(int msg) { return _list.IsHandleCreated ? (int)SendMessage(_list.Handle, msg, IntPtr.Zero, IntPtr.Zero) : 0; }
@@ -157,15 +183,53 @@ namespace XpServer.Ui
             Repaint();
         }
 
+        /// <summary>Builds the rows anew, the same ones stay selected and in place.</summary>
+        protected void Rebuild<T>(List<T> before, Func<List<T>> build, bool toTop) where T : class
+        {
+            var picked = Picked(before);
+            int f = FocusedRow, t = Top0;
+            var focus = f >= 0 && f < before.Count ? before[f] : null;
+            var top = !toTop && t > 0 && t < before.Count ? before[t] : null;       // at the very top: stay there, new rows show up
+            var rows = build();
+            var sel = new List<int>();
+            if (picked.Count > 0 || focus != null || top != null)
+            {
+                var want = new Dictionary<T, bool>();
+                foreach (var l in picked) want[l] = true;
+                f = t = -1;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    if (want.ContainsKey(rows[i])) sel.Add(i);
+                    if (rows[i] == focus) f = i;
+                    if (rows[i] == top) t = i;
+                }
+            }
+            SetRows(rows.Count, sel, focus == null ? -1 : f, top == null ? 0 : t);
+        }
+
+        protected List<T> Picked<T>(List<T> rows)
+        {
+            var r = new List<T>();
+            foreach (int i in Selection) if (i < rows.Count) r.Add(rows[i]);
+            return r;
+        }
+
         /// <summary>Same rows, other texts.</summary>
         public void Repaint() { _list.Invalidate(); _bar.Look(); }
 
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            int inner = Math.Max(50, Width - DarkScroll.Wide), rest = inner;
-            foreach (var c in _cols) rest -= c.Width;
-            for (int i = 0; i < _cols.Length; i++) if (_cols[i].Width == 0) _list.Columns[i].Width = Math.Max(20, rest);
+            int inner = Math.Max(50, Width - DarkScroll.Wide), rest = inner, shares = 0;
+            foreach (var c in _cols) if (c.Width == 0) shares += c.Share; else rest -= c.Width;
+            for (int i = 0; i < _cols.Length; i++)
+            {
+                if (_cols[i].Width != 0) continue;
+                int part = rest * _cols[i].Share / shares;      // the last one gets what rounding left
+                _list.Columns[i].Width = Math.Max(20, part);
+                rest -= part;
+                shares -= _cols[i].Share;
+            }
             // The native scroll bar ends up under ours or outside the panel
             _list.SetBounds(0, 0, inner + SystemInformation.VerticalScrollBarWidth, Height);
             _bar.SetBounds(inner, 0, DarkScroll.Wide, Height);
@@ -211,8 +275,24 @@ namespace XpServer.Ui
             g.FillRectangle(Brush(sel ? Theme.Selected : e.ItemIndex % 2 == 1 ? Theme.Row2 : Theme.Bg), r);
             g.FillRectangle(Brush(Theme.Grid), r.Right - 1, r.Y, 1, r.Height);
             g.FillRectangle(Brush(_list.Focused && Has(e.ItemIndex, IsFocused) ? Theme.Accent : Theme.Grid), r.X, r.Bottom - 1, r.Width, 1);
-            TextRenderer.DrawText(g, e.SubItem.Text, Theme.Ui, new Rectangle(r.X + 5, r.Y, r.Width - 11, r.Height - 1),
-                sel ? Color.White : CellColor(e.ItemIndex, e.ColumnIndex), Flags | (_cols[e.ColumnIndex].Right ? TextFormatFlags.Right : 0));
+            Color ink = CellColor(e.ItemIndex, e.ColumnIndex);
+            int x = r.X + 5;
+            if (_cols[e.ColumnIndex].Button)
+            {
+                if (e.SubItem.Text.Length == 0) return;
+                bool hot = e.ItemIndex == _hot;
+                var b = new Rectangle(r.X + 2, r.Y + 1, r.Width - 6, r.Height - 4);
+                g.FillRectangle(Brush(hot ? Theme.Edge : Theme.Button), b);
+                using (var pen = new Pen(hot ? Theme.Accent : Theme.Edge)) g.DrawRectangle(pen, b);
+                TextRenderer.DrawText(g, e.SubItem.Text, Theme.Ui, b, Theme.Text, Flags | TextFormatFlags.HorizontalCenter);
+                return;
+            }
+            if (e.ColumnIndex == 0 && RowMark != null)
+            {
+                Theme.DrawMark(g, RowMark(e.ItemIndex), x, r.Y + 4, MarkColor != null ? MarkColor(e.ItemIndex) : ink);
+                x += 14;
+            }
+            TextRenderer.DrawText(g, e.SubItem.Text, Theme.Ui, new Rectangle(x, r.Y, r.Right - 6 - x, r.Height - 1), sel ? Color.White : ink, Flags | (_cols[e.ColumnIndex].Right ? TextFormatFlags.Right : 0));
         }
 
         protected override void Dispose(bool disposing)
@@ -223,6 +303,57 @@ namespace XpServer.Ui
                 _brushes.Clear();
             }
             base.Dispose(disposing);
+        }
+    }
+}
+
+namespace XpServer.Ui
+{
+    /// <summary>A <see cref="Table{T}"/> on the screen: order by click, copy, jump by letters. Selection and place stay when rows change.</summary>
+    public class TableList<T> : DarkList where T : class
+    {
+        public readonly Table<T> Data;
+        /// <summary>Text while there are no rows at all, and while the filter hides all of them.</summary>
+        public string Empty = "", Hidden = "";
+
+        public TableList(Table<T> t) : base(t.Columns.ConvertAll(c => (Column)c).ToArray())
+        {
+            Data = t;
+            CellText = (r, c) => r < Data.Rows.Count ? Data.Cell(Data.Rows[r], c) : "";
+            Find = Data.Find;
+            HeaderClick += c => { Data.SortClick(c); Build(true); };
+            CopyWanted += CopyRows;
+        }
+
+        public void SetData(List<T> rows, bool toTop) { Data.All = rows; Build(toTop); }
+
+        public void Build(bool toTop)
+        {
+            SortBy = Data.SortBy;
+            SortDown = Data.Down;
+            Rebuild(Data.Rows, () => { Data.Build(); return Data.Rows; }, toTop);
+            ShowNone(Data.Rows.Count > 0 ? null : Data.All.Count > 0 ? Hidden : Empty);
+            Invalidate(true);
+        }
+
+        /// <summary>The selected rows, from top to bottom.</summary>
+        public List<T> Picks { get { return Picked(Data.Rows); } }
+
+        /// <summary>The row with the focus if it is selected, otherwise the first selected one. null = none.</summary>
+        public T Current
+        {
+            get
+            {
+                var l = Picks;
+                int f = FocusedRow;
+                return f >= 0 && f < Data.Rows.Count && l.Contains(Data.Rows[f]) ? Data.Rows[f] : l.Count > 0 ? l[0] : null;
+            }
+        }
+
+        public void CopyRows()
+        {
+            var l = Picks;
+            if (l.Count > 0) DarkText.ToClipboard(Program.Show(Data.Copy(l)));
         }
     }
 }

@@ -52,6 +52,7 @@ namespace XpServer.Ops
             }
             set
             {
+                if (Program.Opt.Demo) return;
                 using (var k = Registry.CurrentUser.CreateSubKey(UiKey))
                 {
                     if (string.IsNullOrEmpty(value)) k.DeleteValue(TargetValue, false);
@@ -166,16 +167,35 @@ namespace XpServer.Ops
                 || i.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Installations- und Spielstand-Ordner; install null = nicht installiert, save null = kein Ordner gefunden.</summary>
-        public static void Locate(Loc g, out string install, out string save)
+        static string InstallOf(Loc g)
         {
-            install = null; save = null;
             foreach (var spec in g.Install)
             {
                 // 'SCHLÜSSEL|Wert' aus der Registry, sonst ein fester Ordner (Spiele ohne Registry-Eintrag)
                 var v = spec.IndexOf('|') >= 0 ? RegValue(spec) : (Directory.Exists(spec) ? spec : null);
-                if (v != null) { install = v.TrimEnd('\\'); break; }
+                if (v != null) return v.TrimEnd('\\');
             }
+            return null;
+        }
+
+        /// <summary>The game with known save folder that this exe belongs to, null = none. The deepest install folder wins.</summary>
+        public static Loc ForExe(string exe)
+        {
+            Loc best = null;
+            int deep = 0;
+            foreach (var g in Db())
+            {
+                string dir = InstallOf(g);
+                try { if (dir != null) dir = Path.GetFullPath(dir).TrimEnd('\\'); } catch { continue; }     // unreadable path in the registry
+                if (dir != null && dir.Length > deep && exe.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase)) { best = g; deep = dir.Length; }
+            }
+            return best;
+        }
+
+        /// <summary>Installations- und Spielstand-Ordner; install null = nicht installiert, save null = kein Ordner gefunden.</summary>
+        public static void Locate(Loc g, out string install, out string save)
+        {
+            install = InstallOf(g); save = null;
             if (install == null) return;
             foreach (var cand in g.Saves)
             {
@@ -401,7 +421,7 @@ namespace XpServer.Ops
             {
                 r.Status = "installiert";
                 var last = dir != null && Directory.Exists(dest) ? Latest(dir, g.Id) : null;
-                if (last != null) r.Zip = last;
+                if (last != null) { r.Zip = last; r.ZipSize = new FileInfo(last).Length; }
                 return;
             }
             if (files.Count == 0) { r.Status = "leer"; return; }

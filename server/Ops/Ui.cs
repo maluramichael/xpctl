@@ -86,14 +86,14 @@ namespace XpServer
                 { "ENTER", 0x0D }, { "RETURN", 0x0D }, { "TAB", 0x09 }, { "ESC", 0x1B }, { "ESCAPE", 0x1B },
                 { "SPACE", 0x20 }, { "BACKSPACE", 0x08 }, { "DELETE", 0x2E }, { "DEL", 0x2E }, { "INSERT", 0x2D },
                 { "HOME", 0x24 }, { "END", 0x23 }, { "PGUP", 0x21 }, { "PGDN", 0x22 },
-                { "LEFT", 0x25 }, { "UP", 0x26 }, { "RIGHT", 0x27 }, { "DOWN", 0x28 } };
+                { "LEFT", 0x25 }, { "UP", 0x26 }, { "RIGHT", 0x27 }, { "DOWN", 0x28 }, { "MENU", 0x5D } };
             for (int i = 1; i <= 12; i++) d["F" + i] = 0x6F + i;
             return d;
         }
 
         static bool IsExt(int vk)
         {
-            return (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E;
+            return (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E || vk == 0x5D;
         }
 
         // ---------- Helfer ----------
