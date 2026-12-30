@@ -27,7 +27,7 @@ COMMANDS = """ping | bench | do ping | run dir | ui | wait --window a | shot | c
             | lnk show a | desk list | deskpos list | mount a | unmount | eject | vol | ripiso a | ripcd a b | toc | pesec a
             | driver list | games | gamecheck | gamecheck --push-db | ls a | cat a | ps | kill 1 | hash a | copy a b | rm a
             | disc | setupapi | uninstall a | ver a | nv | ini k f | install a b | lock me | lock --status | unlock me
-            | start a | job j1 | job --list | crash | trial --build HOME --exe file --remote C:\\x | get a FILE | put FILE a""".split("|")
+            | start a | job j1 | job --list | crash | trial --build HOME --exe file --remote C:\\x | compare FILE | get a FILE | put FILE a""".split("|")
 
 
 class Server:
@@ -113,7 +113,7 @@ class ErrorTest(unittest.TestCase):
 
     def test_closed_connection_is_one_line_for_every_command(self):
         local = Path(self.home) / "file"
-        local.write_text("x")
+        local.write_text(json.dumps({"build": ".", "exe": "file", "remote": "C:\\x", "shots": [1], "original": {"dir": "C:\\y", "exe": "x"}}))
         for script in ("close", "half"):
             port = self.server(script)
             todo = COMMANDS if script == "close" else COMMANDS[:3]

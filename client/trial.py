@@ -43,13 +43,19 @@ KEYS = {
     "owner": (str, None),           # name in the lock
     "keep": (bool, False),          # leave the trial folder there, the next sync is faster
     "out": (str, "trials"),         # local folder, every run gets a folder of its own in it
+    "original": (dict, None),       # only for compare.py, trial ignores both
+    "saves": (list, None),
 }
 
 
-def load(x, args):
-    """Settings from the file and the flags. Aborts on everything that is wrong before the XP machine is touched."""
+def bad_setting(x, text):
+    raise x.Abort(x.EXIT_USAGE, f"trial: {text}")
+
+
+def read(x, args):
+    """What the file and the flags say, unchecked: (settings, folder of the file, keys that come from the file)."""
     def bad(text):
-        raise x.Abort(x.EXIT_USAGE, f"trial: {text}")
+        bad_setting(x, text)
     spec, base = {}, Path.cwd()
     if args.file:
         path = Path(args.file)
@@ -69,6 +75,19 @@ def load(x, args):
     wait = {k: v for k in CONDITIONS if (v := getattr(args, "wait_" + k, None)) is not None}
     if wait:
         spec["wait"] = wait
+        from_file.discard("wait")
+    return spec, base, from_file
+
+
+def load(x, args):
+    """Settings from the file and the flags. Aborts on everything that is wrong before the XP machine is touched."""
+    return settle(x, *read(x, args))
+
+
+def settle(x, spec, base, from_file, folder=None):
+    """Checked settings with all defaults. folder: the program is on the XP machine already and {dir} is this folder."""
+    def bad(text):
+        bad_setting(x, text)
     if unknown := sorted(set(spec) - set(KEYS)):
         bad(f"unbekannt: {', '.join(unknown)} (bekannt: {', '.join(KEYS)})")
     out = {}
@@ -79,7 +98,7 @@ def load(x, args):
         if value is not None and not isinstance(value, kind):
             bad(f"{key} hat den falschen Typ")
         out[key] = value
-    for key in ("build", "remote", "exe"):
+    for key in ("remote", "exe") if folder else ("build", "remote", "exe"):
         if not out[key]:
             bad(f"{key} fehlt")
     for key in ("exclude", "args", "fetch"):
@@ -93,13 +112,13 @@ def load(x, args):
         bad(f"wait kennt nicht: {', '.join(unknown)}")
     if ("log" in out["wait"]) != ("grep" in out["wait"]) or "stable" in out["wait"] and "file" not in out["wait"]:
         bad("wait: log und grep gehören zusammen, stable gehört zu file")
-    for key in ("build", "out"):
+    for key in ("out",) if folder else ("build", "out"):
         path = Path(out[key]).expanduser()
         out[key] = path if path.is_absolute() else (base if key in from_file else Path.cwd()) / path
     out["exe"] = out["exe"].replace("/", "\\").lstrip("\\")
     if ".." in out["exe"].split("\\") or ":" in out["exe"]:
         bad("exe ist ein Name im Build-Ordner")
-    if not out["build"].joinpath(*out["exe"].split("\\")).is_file():
+    if not folder and not out["build"].joinpath(*out["exe"].split("\\")).is_file():
         bad(f"{out['exe']} fehlt in {out['build']}")
     out["remote"] = x._remote_root(out["remote"])
     if len(out["remote"].rstrip("\\")) <= 2:
@@ -120,7 +139,7 @@ def load(x, args):
         names.add(name)
         shots.append({"at": float(at), "name": name})
     out["shots"] = sorted(shots, key=lambda s: s["at"])
-    fill = lambda v: v.replace("{dir}", out["remote"]) if isinstance(v, str) else v  # noqa: E731
+    fill = lambda v: v.replace("{dir}", folder or out["remote"]) if isinstance(v, str) else v  # noqa: E731
     out["args"], out["fetch"] = [fill(v) for v in out["args"]], [x._remote_root(fill(v)) for v in out["fetch"]]
     out["wait"] = {k: fill(v) for k, v in out["wait"].items()}
     out["cwd"] = fill(out["cwd"]) if out["cwd"] else None
@@ -133,22 +152,24 @@ def is_crash_code(code):
 
 
 class Trial:
-    def __init__(self, x, sock, args, spec):
+    task = "trial"                      # what the lock says
+
+    def __init__(self, x, sock, args, spec, out=None):
         self.x, self.sock, self.args, self.s = x, sock, args, spec
-        self.exe = f"{spec['remote']}\\{spec['exe']}"
+        self.dir = self.folder()
+        self.exe = f"{self.dir}\\{spec['exe']}"
         self.job, self.pids, self.ended, self.over = None, set(), False, False
         self.owns_folder, self.outside = False, {}
         self.reasons, self.notes, self.left = [], [], []
-        stamp = time.strftime("%Y%m%d-%H%M%S")
-        self.out = spec["out"] / f"{spec['name']}-{stamp}"
-        n = 1
-        while self.out.exists():
-            n += 1
-            self.out = spec["out"] / f"{spec['name']}-{stamp}-{n}"
+        self.out = out or new_folder(spec)
         self.r = {"name": spec["name"], "verdict": "error", "reasons": self.reasons, "notes": self.notes,
                   "started": time.strftime("%Y-%m-%d %H:%M:%S"), "exe": self.exe, "args": spec["args"], "server": None,
                   "job": None, "pid": None, "exit": None, "exit_hex": None, "run_seconds": None, "wait": None, "end": None,
                   "fps": None, "pictures": [], "files": [], "crash": None, "dump": None, "left_behind": self.left}
+
+    def folder(self):
+        """Where the program lies on the XP machine."""
+        return self.s["remote"]
 
     # ---------- small helpers ----------
 
@@ -173,9 +194,22 @@ class Trial:
     def say(self, text):
         print(text, file=self.x.sys.stderr, flush=True)
 
+    def take(self):
+        """The lock for the whole run. True if the caller held it already, then it stays."""
+        holder = self.x._holder(self.sock)
+        held = bool(holder and holder[0] == self.s["owner"])
+        self.held_until = holder[1] + holder[2] * 60 if held else 0
+        self.lock(self.s["minutes"])
+        return held
+
+    def release(self):
+        """What still holds the lock, or None."""
+        rc, _, err = self.quiet(self.x.cmd_unlock, owner=self.s["owner"], force=False)
+        return f"lock: {err}" if rc else None
+
     def lock(self, minutes):
         minutes = max(minutes, (self.held_until - time.time()) / 60)     # never shorten the lock of the caller
-        rc, _, err = self.quiet(self.x.cmd_lock, status=False, owner=self.s["owner"], minutes=minutes, reason="trial " + (self.s.get("name") or ""))
+        rc, _, err = self.quiet(self.x.cmd_lock, status=False, owner=self.s["owner"], minutes=minutes, reason=f"{self.task} {self.s['name']}")
         if rc:
             raise self.x.Abort(self.x.EXIT_LOCKED, err or "belegt")
 
@@ -200,10 +234,11 @@ class Trial:
         if game:
             raise self.x.Abort(self.x.EXIT_LOCKED, f"auf dem XP läuft gerade ein Spiel im Vordergrund: {game}")
         self.fps_on = fps["enabled"]
-        if not self.fps_on:
+        if not self.fps_on and not self.notes:
             self.notes.append("The FPS counter is switched off on the XP machine: no FPS, pictures come from the screen.")
 
-    def sync(self):
+    def claim(self):
+        """Makes the folder on the XP machine ours, or refuses."""
         x, root = self.x, self.s["remote"]
         have = x._manifest(self.sock, root, [], [])
         if have["exists"] and MARKER not in have["files"] and (have["files"] or have["dirs"] or have["links"] or have["errors"]):
@@ -216,12 +251,19 @@ class Trial:
         if error:
             raise x.Abort(x.EXIT_FAILED, f"{root}: {error}")
         self.owns_folder = True
+
+    def bring(self):
+        x, root = self.x, self.s["remote"]
         rc, out, err = self.quiet(x.cmd_sync, local=str(self.s["build"]), remote=root, delete=True, dry_run=False,
                                   exclude=[*self.s["exclude"], MARKER])
         if rc:
             raise x.Abort(x.EXIT_FAILED, f"sync: {err or out}")
         self.say(out.splitlines()[-1])
-        self.before = x._manifest(self.sock, root, [], [])["files"]
+
+    def sync(self):
+        self.claim()
+        self.bring()
+        self.before = self.x._manifest(self.sock, self.dir, [], [])["files"]
         for path in self.s["fetch"]:
             self.outside[path] = self.look(path)
 
@@ -385,14 +427,14 @@ class Trial:
         """What the program wrote: its output, everything new in the trial folder, the extra files."""
         for name, o in self.output.items():
             self.get(o["path"], name + ".txt")
-        for key, f in self.x._manifest(self.sock, self.s["remote"], [], [])["files"].items():
+        for key, f in self.x._manifest(self.sock, self.dir, [], [])["files"].items():
             old = self.before.get(key)
             if key == MARKER or f.get("error") or old and (old.get("size"), old.get("mtime")) == (f["size"], f["mtime"]):
                 continue
             if f["size"] > MAX_FILE:
                 self.notes.append(f"Not fetched, {f['size']} bytes: {f['name']}")
             else:
-                self.get(f"{self.s['remote']}\\{f['name']}", "files\\" + f["name"])
+                self.get(f"{self.dir}\\{f['name']}", "files\\" + f["name"])
         for path, old in self.outside.items():
             now = self.look(path)
             if now is None:
@@ -438,13 +480,11 @@ class Trial:
         self.r["server"] = self.need(op="ping").get("version")
         if not isinstance(self.r["server"], int) or self.r["server"] < NEEDS_SERVER:
             raise x.Abort(x.EXIT_FAILED, f"trial braucht Server v{NEEDS_SERVER} (xpctl.py update)")
-        holder = x._holder(self.sock)
-        held = bool(holder and holder[0] == s["owner"])     # the caller holds the machine already and keeps it
+        held = True                             # nothing to give back before take()
         try:
-            self.held_until = holder[1] + holder[2] * 60 if held else 0
-            self.lock(s["minutes"])
+            held = self.take()
             self.check_free()
-            self.out.mkdir(parents=True)
+            self.out.mkdir(parents=True, exist_ok=True)
             self.sync()
             if self.start():
                 if self.wait():
@@ -459,17 +499,13 @@ class Trial:
         except BaseException as e:              # also Ctrl+C and SIGTERM: clean up first, then go on with it
             failure = e
             self.reasons.append(f"The trial broke off: {str(e) or type(e).__name__}")
-            for name in SIGNALS:                # a second Ctrl+C must not stop the cleanup, run() puts them back
-                with contextlib.suppress(ValueError):
-                    signal.signal(getattr(signal, name), signal.SIG_IGN)
+            ignore_signals()
         try:
             try:
                 self.cleanup(failure is not None)
             finally:
-                if not held:
-                    rc, _, err = self.quiet(x.cmd_unlock, owner=s["owner"], force=False)
-                    if rc and self.may_run:
-                        self.left.append(f"lock: {err}")
+                if not held and (still := self.release()) and self.may_run:
+                    self.left.append(still)
         except (x.Abort, OSError, KeyError, ValueError) as e:
             self.left.append(f"cleanup failed: {e}. The server ends the program at its limit and drops the lock when its time is up.")
         if self.out.is_dir():
@@ -489,9 +525,30 @@ class Trial:
         return 0 if self.r["verdict"] == "passed" and not self.left else x.EXIT_FAILED
 
 
+def new_folder(spec):
+    """A folder for one run that does not exist yet."""
+    first = out = spec["out"] / f"{spec['name']}-{time.strftime('%Y%m%d-%H%M%S')}"
+    n = 1
+    while out.exists():
+        n += 1
+        out = first.with_name(f"{first.name}-{n}")
+    return out
+
+
 def run(x, sock, args):
     spec = load(x, args)
+    return with_signals(x, lambda: Trial(x, sock, args, spec).run())
 
+
+def ignore_signals():
+    """A second Ctrl+C must not stop the cleanup, with_signals() puts them back."""
+    for name in SIGNALS:
+        with contextlib.suppress(ValueError):
+            signal.signal(getattr(signal, name), signal.SIG_IGN)
+
+
+def with_signals(x, fn):
+    """fn(), a signal becomes an Abort in it, so that it can clean up."""
     def stop(number, _):
         raise x.Abort(x.EXIT_FAILED, f"signal {number}")
     old = {}
@@ -499,7 +556,7 @@ def run(x, sock, args):
         with contextlib.suppress(ValueError):           # not in the main thread
             old[name] = signal.signal(getattr(signal, name), stop)
     try:
-        return Trial(x, sock, args, spec).run()
+        return fn()
     finally:
         for name, handler in old.items():
             signal.signal(getattr(signal, name), handler)
@@ -507,6 +564,7 @@ def run(x, sock, args):
 
 # ---------- index.html ----------
 
+LINES = ("#2a78d6", "#c2510a")       # one per run in the FPS chart
 COLORS = {"passed": "#0a7a2f", "failed": "#b3261e", "crashed": "#b3261e", "hung": "#a35200", "error": "#5b2a86"}
 STYLE = """
 body{margin:0;background:#dfe7f1;color:#16202c;font:14px/1.45 "Segoe UI",Tahoma,Verdana,sans-serif}
@@ -524,20 +582,26 @@ svg{display:block;width:100%;height:auto}svg text{font:16px "Segoe UI",Tahoma,sa
 """
 
 
-def fps_chart(fps):
-    """One line over time, from zero. Every sample has its value as a tooltip."""
-    pts, w, h, left, top, bottom = fps["samples"], 800, 240, 48, 16, 30
-    peak, span, t0 = max(fps["max"], 1), max(pts[-1][0] - pts[0][0], 1), pts[0][0]
-    xy = [(left + (t - t0) / span * (w - left - 12), h - bottom - v / peak * (h - top - bottom)) for t, v in pts]
+def fps_chart(*runs):
+    """A line over time per run, from zero, all on one scale. Every sample has its value as a tooltip."""
+    w, h, left, top, bottom = 800, 240, 48, 16, 30
+    peak = max(1, *(r["max"] for r in runs))
+    t0, end = min(r["samples"][0][0] for r in runs), max(r["samples"][-1][0] for r in runs)
+    span = max(end - t0, 1)
     lines = "".join(f'<line x1="{left}" x2="{w - 12}" y1="{y:.1f}" y2="{y:.1f}" stroke="#d5dde8"/><text x="{left - 6}" y="{y + 4:.1f}" '
                     f'text-anchor="end">{v:g}</text>' for v, y in ((0, h - bottom), (peak, top)))
-    dots = "".join(f'<circle cx="{a:.1f}" cy="{b:.1f}" r="8" fill="transparent"><title>{t:g} s: {v} FPS</title></circle>'
-                   for (a, b), (t, v) in zip(xy, pts))
-    marks = "".join(f'<circle cx="{a:.1f}" cy="{b:.1f}" r="4" fill="#2a78d6"/>' for a, b in xy) if len(xy) < 3 else ""
-    path = " ".join(f"{a:.1f},{b:.1f}" for a, b in xy)
+    body = ""
+    for r, color in zip(runs, LINES):
+        pts = r["samples"]
+        xy = [(left + (t - t0) / span * (w - left - 12), h - bottom - v / peak * (h - top - bottom)) for t, v in pts]
+        path = " ".join(f"{a:.1f},{b:.1f}" for a, b in xy)
+        body += f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round"/>'
+        body += "".join(f'<circle cx="{a:.1f}" cy="{b:.1f}" r="4" fill="{color}"/>' for a, b in xy) if len(xy) < 3 else ""
+        body += "".join(f'<circle cx="{a:.1f}" cy="{b:.1f}" r="8" fill="transparent"><title>{t:g} s: {v} FPS</title></circle>'
+                        for (a, b), (t, v) in zip(xy, pts))
     return (f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Frames per second over time">{lines}'
-            f'<polyline points="{path}" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>{marks}{dots}'
-            f'<text x="{left}" y="{h - 6}">{t0:g} s</text><text x="{w - 12}" y="{h - 6}" text-anchor="end">{pts[-1][0]:g} s</text></svg>')
+            f'{body}'
+            f'<text x="{left}" y="{h - 6}">{t0:g} s</text><text x="{w - 12}" y="{h - 6}" text-anchor="end">{end:g} s</text></svg>')
 
 
 def crash_lines(c):

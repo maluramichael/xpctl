@@ -16,6 +16,7 @@
   xpctl.py get REMOTE LOKAL
   xpctl.py sync ORDNER REMOTE [--delete] [--dry-run] [--exclude MUSTER]   Ordner auf den XP, nur was sich geändert hat (Server v34)
   xpctl.py fetch REMOTE ORDNER [--dry-run] [--exclude MUSTER]             dasselbe zurück, z. B. Logs und Bilder
+  xpctl.py compare trial.json [--out ORDNER] [--json]   Original und Rebuild nacheinander, Bilder nebeneinander, Seite compare/index.html
   xpctl.py trial trial.json [--out ORDNER] [--json]   Build hinbringen, starten, Bilder, FPS, Logs, Absturz holen, aufräumen (Server v37)
   xpctl.py ui [--hwnd H] [--all]          Fenster + Controls als Text mit Klick-Koordinaten (zuerst)
   xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full] [--jpeg 90] [--game|--gdi]
@@ -2147,12 +2148,14 @@ def cmd_wait(sock, args):
 
 
 def cmd_trial(sock, args):
+    """trial and compare live in files of their own beside this one."""
+    import importlib
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
-        import trial
+        module = importlib.import_module(args.cmd)
     except ImportError:
-        raise Abort(EXIT_USAGE, "trial braucht trial.py neben xpctl.py (aus dem Repo, client/trial.py)")
-    return trial.run(sys.modules[__name__], sock, args)
+        raise Abort(EXIT_USAGE, f"{args.cmd} braucht trial.py und compare.py neben xpctl.py (aus dem Repo, client/)")
+    return module.run(sys.modules[__name__], sock, args)
 
 
 def cmd_click(sock, args):
@@ -3063,7 +3066,7 @@ def json_answer(cmd, answers, rc, out, err, failure):
         refused = r if r.get("ok") is False else None
     else:
         r = {"ok": rc == 0}
-        if cmd in ("saves", "trial", "bench") and out[:1] in ("{", "["):
+        if cmd in ("saves", "trial", "compare", "bench") and out[:1] in ("{", "["):
             r["result"] = json.loads(out)
         else:
             r.update(text=out, answers=answers)
@@ -3094,7 +3097,7 @@ def run_command(sock, args, extra=None):
             failure = explain(e)
             print("Fehler: " + failure[1], file=sys.stderr)
             return failure[0], False
-    if args.cmd in ("saves", "trial", "bench"):
+    if args.cmd in ("saves", "trial", "compare", "bench"):
         args.json = True                        # the client decodes the files, their raw bytes say nothing
     if args.cmd == "fps":
         args.once = True
@@ -3337,6 +3340,16 @@ def build_parser():
     for name, kind in (("window", str), ("no-window", str), ("process", str), ("file", str), ("stable", float), ("log", str),
                        ("grep", str), ("fps-above", float)):
         p.add_argument("--wait-" + name, type=kind, help="wie wait --" + name)
+    p.add_argument("--json", action="store_true", help="result.json auch ausgeben")
+    p.set_defaults(fn=cmd_trial)
+
+    p = sub.add_parser("compare", help="Original und Rebuild nacheinander, gleiche Bilder nebeneinander (Server v37). Exit 0 nur bei complete",
+                       description="trial.json mit \"original\" und \"saves\", siehe client/README.md. Das Original läuft aus einer Kopie.")
+    p.add_argument("file", metavar="trial.json")
+    for name, text in (("owner", "Name in der Sperre"), ("out", "lokaler Ordner für die Ergebnisse (Standard: trials)")):
+        p.add_argument("--" + name, help=text)
+    p.add_argument("--minutes", type=float, help="Minuten der Sperre zusätzlich zum Lauf")
+    p.add_argument("--keep", action="store_true", help="beide Ordner auf dem XP liegen lassen")
     p.add_argument("--json", action="store_true", help="result.json auch ausgeben")
     p.set_defaults(fn=cmd_trial)
 
