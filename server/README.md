@@ -252,7 +252,7 @@ The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 
 `tests/uxtheme` (`dotnet run` in that folder) checks the byte patch and the PE checksum with synthetic data, and with the real file if `~/development/projects/themeloom-fixtures/uxtheme-5512.dll` exists (the Microsoft file is never part of this repo).
 
-`tests/crash` (`dotnet run` in that folder) checks the Dr. Watson parser and the import check of `crash`. `dotnet run -- --write DIR` writes two test programs for the XP machine: `null.exe` writes to address 0, `nodll.exe` needs a DLL that does not exist.
+`tests/crash` (`dotnet run` in that folder) checks the Dr. Watson parser and the import check of `crash`. `dotnet run -- --write DIR` writes three test programs for the XP machine: `null.exe` writes to address 0, `nodll.exe` needs a DLL that does not exist, `gdip.exe` needs `gdiplus.dll` without a manifest and has to end with 0.
 
 `tests/jobs` (`dotnet run` in that folder) checks the job folder logic: ids, state file, output tail, argument quoting.
 

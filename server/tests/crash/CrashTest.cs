@@ -5,8 +5,8 @@ using System.Text;
 using XpServer;
 
 /// <summary>Dr. Watson log, event strings and import check of the op crash. Exit 0 = all good.
-/// dotnet run -- --write DIR writes the two test programs for the XP machine: null.exe (writes to address 0) and
-/// nodll.exe (linked against a DLL that does not exist).</summary>
+/// dotnet run -- --write DIR writes the test programs for the XP machine: null.exe (writes to address 0) and
+/// nodll.exe (linked against a DLL that does not exist), gdip.exe (gdiplus.dll without a manifest, has to end with 0).</summary>
 static class CrashTest
 {
     static int _fails;
@@ -85,6 +85,7 @@ static class CrashTest
         {
             File.WriteAllBytes(Path.Combine(args[1], "null.exe"), crash);
             File.WriteAllBytes(Path.Combine(args[1], "nodll.exe"), nodll);
+            File.WriteAllBytes(Path.Combine(args[1], "gdip.exe"), Pe(ExitZero, new[] { "KERNEL32.dll:ExitProcess", "gdiplus.dll:GdiplusShutdown" }));
             return 0;
         }
 

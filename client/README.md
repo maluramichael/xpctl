@@ -73,7 +73,7 @@ The client waits 30 s for an answer. Ops that take longer have their own limit (
 
 `--since` takes `30s`, `10m`, `2h`, `1d` (default) or a time on the XP machine's clock. `--get DIR` fetches the dump as `<exe>-<pid>.dmp`. There is one dump file on the XP machine and every crash overwrites it, so fetch it before the next one.
 
-`crash --setup` makes Dr. Watson the debugger without any window, with dump and log in `C:\xpctl\dumps`. The old registry values go to `C:\xpctl\state\crash-previous.json`, `crash --undo` writes them back byte by byte and checks them. Without `--setup` the command reads whatever Dr. Watson is set to; its default of 10 crashes per machine for the event log is usually used up.
+`crash --setup` makes Dr. Watson the debugger without any window, with dump and log in `C:\xpctl\dumps`. The old registry values go to `C:\xpctl\state\crash-previous.json`, `crash --undo` writes them back byte by byte and checks them (`NumberOfCrashes`, the counter Dr. Watson keeps itself, goes on counting). Without `--setup` the command reads whatever Dr. Watson is set to; its default of 10 crashes per machine for the event log is usually used up.
 
 While Windows shows the message box about a missing DLL, the program still counts as running (`ui` shows the box). `crash --exe` names the DLL anyway.
 

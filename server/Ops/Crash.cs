@@ -66,6 +66,7 @@ namespace XpServer
                 DateTime end = DateTime.ParseExact((string)j["started"], "yyyy-MM-dd HH:mm:ss", null).AddSeconds((double)j["seconds"] + 1);
                 bool bad = (string)j["state"] == "lost" || (string)j["state"] == "exited" && j["exit"] != null && (long)j["exit"] != 0;
                 if (end < since || !CrashInfo.IsExe((string)j["exe"], want) || want == null && !bad) continue;
+                j.Remove("ok");
                 uint code = j["exit"] == null ? 0 : (uint)(long)j["exit"];
                 j["code"] = j["exit"] == null ? null : CrashInfo.Hex(code);
                 j["name"] = CrashInfo.StatusName(code);
@@ -164,23 +165,28 @@ namespace XpServer
             string[] sxs = Directory.Exists(Path.Combine(root, "WinSxS")) ? Directory.GetDirectories(Path.Combine(root, "WinSxS")) : new string[0];
             Array.Sort(sxs, StringComparer.OrdinalIgnoreCase);
 
+            Func<string, string, string> shared = (assembly, dll) =>
+            {
+                for (int i = sxs.Length - 1; i >= 0; i--)   // highest version first
+                    if (Path.GetFileName(sxs[i]).StartsWith("x86_" + assembly + "_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string s = Join(sxs[i], dll);
+                        if (s != null) return s;
+                    }
+                return null;
+            };
             ImportCheck.Finder find = (dll, assemblies) =>
             {
                 if (dll.IndexOf('.') < 0) dll += ".dll";
                 foreach (var a in assemblies)
                 {
-                    string near = Join(Path.Combine(own, a), dll);
-                    if (near != null) return near;
-                    for (int i = sxs.Length - 1; i >= 0; i--)   // highest version first
-                        if (Path.GetFileName(sxs[i]).StartsWith("x86_" + a + "_", StringComparison.OrdinalIgnoreCase))
-                        {
-                            string s = Join(sxs[i], dll);
-                            if (s != null) return s;
-                        }
+                    string s = Join(Path.Combine(own, a), dll) ?? shared(a, dll);
+                    if (s != null) return s;
                 }
                 if (known.ContainsKey(dll)) return Join(sys, dll);
                 foreach (var d in dirs) { string p = Join(d, dll); if (p != null) return p; }
-                return null;
+                // XP hands this one out without a manifest too (checked with tests/crash gdip.exe)
+                return dll.Equals("gdiplus.dll", StringComparison.OrdinalIgnoreCase) ? shared("Microsoft.Windows.GdiPlus", dll) : null;
             };
             return new ImportCheck(find, p => { using (var f = FilesOps.OpenRead(p)) return FilesOps.ReadAll(f); }).Run(exe);
         }

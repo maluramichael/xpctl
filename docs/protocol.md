@@ -49,7 +49,7 @@ Answer: `exists` (`false` and empty lists if the folder is missing), `files` wit
 
 - `crashes` from `drwtsn32.log`, oldest first: `exe`, `pid`, `time`, `code` (`"0xC0000005"`), `name` (NTSTATUS name or `null`), `address`, `module`, `module_path`, `offset` (relative to the module), `function` (nearest symbol), `fault` (instruction), `stack` (at most 20 lines of the thread that crashed). `module` and `offset` are `null` if the address is in no module.
 - `events`: `time`, `log`, `source`, `id`, `text`, and where the event has them `exe`, `module`, `offset`, `code`, `name`, `address`, `function`, `dll` (missing DLL of an Application Popup).
-- `jobs`: rows as in `job` without `id`, plus `code` and `name`. Without `exe` only jobs with an exit code other than 0 or a lost one.
+- `jobs`: rows as in the list of `job`, plus `code` and `name`. Without `exe` only jobs with an exit code other than 0 or a lost one.
 - `dump`: `path`, `size`, `time`, `exe`, `pid`, or `null`. `exe` and `pid` are `null` if the dump fits no crash in the log. With `exe` in the request only a dump of that program is returned. Fetch it with `get`.
 - `imports`: `exe`, `modules` (files read), `dlls` (`dll`, `by`), `functions` (`dll`, `function`, by ordinal `"#12"`, `by`), `broken` (`path`, `why`), or `null` if no exe is known.
 - `since`, `log` (path of `drwtsn32.log`), `setup` (is `setup` active) and `notes` (what could not be read).
