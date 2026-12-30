@@ -1,0 +1,183 @@
+<!doctype html>
+<!-- Drawn mock of the xpserver window, not the real program.
+     mock.html?v=A|B|C&s=overview|games|setup|tray&w=840&h=560
+     A: system tool, 2003. B: A with a black instrument band. C: today's dark look, denser, no pills. -->
+<html lang="en"><head><meta charset="utf-8"><title>xpserver look</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:transparent}
+body{font:11px/13px Tahoma,Verdana,sans-serif;color:#000;cursor:default}
+svg{display:block;flex:none}
+.win{position:relative;display:flex;flex-direction:column;overflow:hidden}
+.row{display:flex;align-items:center}
+.sp{flex:1}
+.cut{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* ---- Luna (A, B) ---- */
+.luna{background:#ece9d8;border-radius:8px 8px 0 0;padding:0 4px 4px;box-shadow:inset 0 0 0 1px #0831d9,inset 0 0 0 3px #166aee,inset 0 0 0 4px #0855dd}
+.luna>.cap{margin:0 -4px;height:30px;padding:2px 5px 0 7px;color:#fff;font:bold 13px "Trebuchet MS",Tahoma;text-shadow:1px 1px #0f1089;gap:5px;flex:none;
+ background:linear-gradient(#0997ff,#0053ee 8%,#0050ee 40%,#06f 88%,#06f 93%,#005bff 95%,#003dd7 96%,#003dd7)}
+.cb{width:21px;height:21px;border:1px solid #fff;border-radius:3px;background:radial-gradient(circle at 90% 90%,#0054e9,#2263d5 55%,#4479e4 70%,#a3bbec);display:grid;place-items:center;margin-left:2px}
+.cb.x{background:radial-gradient(circle at 90% 90%,#cc4600,#dc6527 55%,#cd7546 70%,#ffccb2)}
+.tool{height:30px;padding:0 4px;gap:1px;flex:none;border-bottom:1px solid #d0ccbb}
+.tb{display:flex;align-items:center;gap:4px;height:24px;padding:0 6px;white-space:nowrap}
+.tb.on{background:#fff;border:1px solid #98b5e2;border-radius:3px;padding:0 5px}
+.vsep{width:1px;height:20px;background:#c5c2b2;margin:0 3px}
+.edit{background:#fff;border:1px solid #7f9db9;height:21px;padding:3px 4px;white-space:nowrap;overflow:hidden}
+.tabs{display:flex;height:22px;padding-left:4px;margin-top:5px;align-items:flex-end;flex:none;position:relative;z-index:1}
+.tab{height:19px;padding:3px 9px 0;border:1px solid #919b9c;border-bottom:0;border-radius:3px 3px 0 0;background:linear-gradient(#fff,#f3f1e7 60%,#ebe8dc);margin-right:1px}
+.tab.on{height:22px;padding:3px 11px 0;margin:0 -1px -1px -2px;background:#fcfcfe;border-top:3px solid #ffc83c;box-shadow:0 -1px #e68b2c;z-index:2}
+.page{flex:1;min-height:0;border:1px solid #919b9c;background:#fcfcfe;padding:7px;display:flex;flex-direction:column;gap:6px;margin:0 2px}
+.grp{position:relative;border:1px solid #d0d0bf;border-radius:4px;padding:11px 8px 7px;margin-top:6px}
+.grp>b{position:absolute;top:-7px;left:7px;background:#fcfcfe;padding:0 3px;font-weight:normal;color:#0046d5;white-space:nowrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;white-space:nowrap}
+.kv i{font-style:normal;color:#666}
+.list{flex:1;min-height:0;border:1px solid #7f9db9;background:#fff;overflow:hidden;position:relative;display:flex}
+.list table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%}
+.list .in{flex:1;min-width:0;overflow:hidden}
+.list th{height:19px;background:linear-gradient(#ebeadb 84%,#e2dece 85%,#d6d2c2 92%,#cbc7b8);font-weight:normal;text-align:left;padding:0 6px 2px;box-shadow:inset -1px 0 #c7c5b2,inset 1px 0 #fff;white-space:nowrap;overflow:hidden}
+.list td{height:17px;padding:0 5px;border-right:1px solid #ece9d8;border-bottom:1px solid #ece9d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list td svg{display:inline-block;vertical-align:-3px}
+.list td:has(>svg){text-overflow:clip;padding:0 0 0 4px}
+.num{text-align:right!important}
+tr.err td{color:#c00000}
+tr.sel td{background:#316ac5;color:#fff;border-color:#316ac5}
+.sb{width:17px;flex:none;background:#f3f3ec;display:flex;flex-direction:column}
+.sb i{display:grid;place-items:center;height:17px;margin:1px;border:1px solid #fff;outline:1px solid #b4c8f6;outline-offset:-1px;border-radius:2px;background:linear-gradient(90deg,#e1eafe,#c3d3fd 50%,#bccdfb)}
+.sb i.t{height:auto;flex:var(--t,1)}
+.stat{height:21px;gap:2px;padding-top:3px;flex:none}
+.stat span{height:18px;border:1px solid;border-color:#aca899 #fff #fff #aca899;padding:2px 6px;white-space:nowrap;overflow:hidden}
+.btn{height:23px;padding:0 10px;border:1px solid #003c74;border-radius:3px;background:linear-gradient(#fff,#ecebe5 86%,#d8d0c4);display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.btn.def{box-shadow:inset 0 0 0 2px #a9c4f0}
+.opt{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.radio{width:13px;height:13px;border:1px solid #1d5281;border-radius:50%;background:linear-gradient(135deg,#dcdcd7,#fff);display:grid;place-items:center}
+.radio.on:after{content:"";width:5px;height:5px;border-radius:50%;background:#21a121}
+.chk{width:13px;height:13px;border:1px solid #1d5281;background:linear-gradient(135deg,#dcdcd7,#fff);display:grid;place-items:center}
+
+/* ---- instrument band (B) ---- */
+.band{background:#000;color:#00d060;margin:0;height:70px;display:flex;gap:10px;padding:6px 8px;flex:none;border-bottom:1px solid #808080}
+.band .g{flex:1;min-width:0;border:1px solid #006030}
+.led{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end}
+.led small{font:10px Tahoma;color:#6fcf97;white-space:nowrap}
+.lamp{width:9px;height:9px;border-radius:50%;background:#00ff66;border:1px solid #007a33;flex:none}
+
+/* ---- dark (C) ---- */
+.dark{background:#14161b;border:1px solid #3a404d;color:#dee2e9}
+.dark>.cap{height:27px;padding:0 4px 0 7px;gap:6px;background:#22262f;border-bottom:1px solid #3a404d;flex:none}
+.dark .dt{height:27px;padding:7px 12px 0;color:#a3adbd;border-left:1px solid #3a404d;margin-left:-1px;border-right:1px solid #3a404d}
+.dark .dt.on{background:#14161b;color:#fff;font-weight:bold;box-shadow:inset 0 2px #3ddc97}
+.dark .dc{width:22px;height:20px;display:grid;place-items:center;color:#a3adbd}
+.dark .nums{display:flex;height:24px;background:#1a1d24;border-bottom:1px solid #3a404d;flex:none}
+.dark .nums span{padding:5px 10px 0;border-right:1px solid #3a404d;color:#a3adbd;white-space:nowrap}
+.dark .nums b{color:#fff}
+.dark .bar{height:28px;padding:0 6px;gap:5px;flex:none}
+.dark .edit{background:#0d0f13;border-color:#4a5162;color:#a3adbd}
+.dark .btn{height:21px;border:1px solid #4a5162;border-radius:0;background:#2a2f3a;color:#dee2e9;padding:0 8px}
+.dark .btn.def{border-color:#3ddc97;box-shadow:none;color:#fff}
+.dark .list{border:0;border-top:1px solid #3a404d;background:#14161b}
+.dark .list th{background:#22262f;box-shadow:inset -1px 0 #3a404d;color:#a3adbd;padding:0 6px}
+.dark .list td{border-color:#262b35}
+.dark .list tr:nth-child(even) td{background:#191c23}
+.dark tr.err td{color:#ff7a7a}
+.dark .list tr.sel td{background:#24503f;color:#fff}
+.dark .sb{background:#1a1d24}
+.dark .sb i{background:#3a404d;border:0;outline:0;border-radius:0}
+.dark .foot{height:20px;padding:0 8px;gap:14px;background:#22262f;border-top:1px solid #3a404d;color:#a3adbd;flex:none;white-space:nowrap}
+.dark .chk,.dark .radio{border-color:#5b6478;background:#0d0f13}
+.dark .radio.on:after{background:#3ddc97}
+
+/* ---- setup ---- */
+.wiz{background:#fff;height:58px;padding:5px 12px;gap:12px;border-bottom:1px solid #aca899;flex:none}
+.wiz b{font-size:13px;line-height:18px;display:block}
+.form{padding:12px 14px;display:grid;grid-template-columns:96px 1fr;gap:7px 8px;align-items:center;flex:1;align-content:start}
+.form .full{grid-column:1/3}
+.setup .grp>b{background:#ece9d8}
+.dark.setup .grp{border-color:#3a404d;border-radius:0}.dark.setup .grp>b{background:#14161b;color:#3ddc97}
+.foot2{padding:9px 14px;gap:7px;border-top:1px solid #d0ccbb;flex:none}
+.dark .foot2{border-color:#3a404d}
+
+/* ---- tray ---- */
+.desk{position:relative;background:#3a6ea5;overflow:hidden}
+.task{position:absolute;left:0;right:0;bottom:0;height:30px;background:linear-gradient(#1f2f86,#3165c4 3%,#3682e5 6%,#4490e6 10%,#3883e5 12%,#2b71e0 15%,#2663da 18%,#235bd6 60%,#2661dc 86%,#1941a5)}
+.nt{position:absolute;right:0;top:0;bottom:0;padding:0 11px;gap:5px;color:#fff;border-left:1px solid #1042af;background:linear-gradient(#0c59b9,#139ee9 6%,#18b5f2 10%,#139beb 14%,#1290e8 19%,#0d8dea 81%,#0d9ff1 88%,#0f9eed 91%,#095bc9)}
+.menu{position:absolute;left:14px;bottom:33px;width:214px;background:#fff;border:1px solid #aca899;padding:2px;box-shadow:3px 3px 3px #0006}
+.mi{height:19px;padding:0 8px 0 24px;display:flex;align-items:center;position:relative}
+.mi.h{background:#316ac5;color:#fff}
+.mi svg{position:absolute;left:5px}.mi svg.ar{left:auto;right:6px}
+.ms{height:1px;background:#aca899;margin:4px 1px}
+.menu.d{background:#1a1d24;border-color:#4a5162;color:#dee2e9}
+.menu.d .mi.h{background:#24503f}.menu.d .ms{background:#3a404d}
+.mh{height:24px;margin:-2px -2px 2px;padding:0 7px;gap:6px;background:#000;color:#00d060}
+</style></head><body><script>
+const q=new URLSearchParams(location.search),V=q.get('v')||'A',S=q.get('s')||'overview',W=+q.get('w')||840,H=+q.get('h')||560
+const narrow=W<760, dark=V=='C'
+const svg=(w,h,b,c='')=>`<svg class="${c}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${b}</svg>`
+// 16 px icons
+const I={
+ app:n=>`<svg width="${n}" height="${n}" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="6" fill="#20252f" stroke="#3ddc97" stroke-width="2"/><path d="M8 10l7 6-7 6M18 23h8" fill="none" stroke="#3ddc97" stroke-width="4"/></svg>`,
+ lock:svg(16,16,'<path d="M5 7V5a3 3 0 016 0v2" fill="none" stroke="#777" stroke-width="2"/><rect x="2.5" y="7.5" width="11" height="7" fill="#ffd34d" stroke="#9a6b00"/><path d="M8 10v2" stroke="#6b4a00" stroke-width="2"/>'),
+ clear:svg(16,16,'<path d="M3.500.5h6l3 3v11h-9z" fill="#fff" stroke="#6b7f9e"/><path d="M6 6l5 6M11 6l-5 6" stroke="#d33" stroke-width="2"/>'.replace('3.500.5','3.5 .5')),
+ err:svg(16,16,'<circle cx="8" cy="8" r="6.500" fill="#e23a2e" stroke="#8f150c"/><path d="M5.500 5.500l5 5M10.500 5.500l-5 5" stroke="#fff" stroke-width="2"/>'),
+ log:svg(16,16,'<rect x="2.500" y="2.500" width="11" height="12" fill="#fff" stroke="#3b6ea5"/><rect x="2" y="1" width="12" height="3" fill="#5b9bd5"/><path d="M5 7h6M5 9.500h6M5 12h4" stroke="#7c8ea6"/>'),
+ setup:svg(16,16,'<rect x="1.500" y="2.500" width="13" height="9" fill="#cfe2ff" stroke="#3a5f95"/><path d="M5 14h6" stroke="#3a5f95" stroke-width="2"/><path d="M4 5.500h8M4 8.500h8" stroke="#3a5f95"/><path d="M6 4v3M10 7v3" stroke="#e08a00" stroke-width="2"/>'),
+ ref:svg(16,16,'<path d="M3 8a5 5 0 018.500-3.500M13 8a5 5 0 01-8.500 3.500" fill="none" stroke="#1d9a35" stroke-width="2"/><path d="M13.500 1.500v5h-5zM2.500 14.500v-5h5z" fill="#1d9a35"/>'),
+ warn:svg(14,14,'<path d="M7 1l6.500 12h-13z" fill="#ffd21f" stroke="#a87900"/><path d="M7 5v4M7 10.500v1.500" stroke="#000" stroke-width="1.500"/>'),
+ ask:svg(14,14,'<circle cx="7" cy="7" r="6" fill="#3f86e8" stroke="#1c4f9e"/><path d="M5 5.500a2 2 0 113 1.700q-1 .6-1 1.500M7 10v1.300" fill="none" stroke="#fff" stroke-width="1.500"/>'),
+ ok:svg(14,14,'<circle cx="7" cy="7" r="6" fill="#35b24a" stroke="#17702a"/><path d="M4 7l2.300 2.500L10.200 4.800" fill="none" stroke="#fff" stroke-width="1.800"/>'),
+}
+const arrow=(d,c)=>svg(9,9,`<path d="${{u:'M1.5 6l3-3 3 3',d:'M1.500 3l3 3 3-3',r:'M3 1.500l3 3-3 3'}[d]}" fill="none" stroke="${c}" stroke-width="2"/>`,d=='r'?'ar':'')
+const check=c=>svg(11,11,`<path d="M2 5l2.500 3L9 2.500" fill="none" stroke="${c}" stroke-width="2"/>`)
+const tick=on=>`<span class="chk">${on?check(dark?'#3ddc97':'#21a121'):''}</span>`
+// seven segment digits
+function led(t,h=26,c='#00ff66'){const w=h*.55,s=h*.11,on={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};let x=0,o=''
+ const m=h/2,seg={a:[s,0,w-2*s,s],g:[s,m-s/2,w-2*s,s],d:[s,h-s,w-2*s,s],f:[0,s,s,m-1.5*s],b:[w-s,s,s,m-1.5*s],e:[0,m+s/2,s,m-1.5*s],c:[w-s,m+s/2,s,m-1.5*s]}
+ for(const ch of t){if(ch==':'){o+=`<rect x="${x}" y="${h*.28}" width="${s}" height="${s}" fill="${c}"/><rect x="${x}" y="${h*.62}" width="${s}" height="${s}" fill="${c}"/>`;x+=s+4;continue}
+  for(const k in seg){const r=seg[k];o+=`<rect x="${x+r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" fill="${(on[ch]||'').includes(k)?c:'#0b2a17'}"/>`}x+=w+4}
+ return svg(Math.ceil(x-3),h,o)}
+// commands per minute, last 30 minutes, Task Manager style
+const act=[0,0,1,3,2,0,0,4,9,6,2,1,0,0,0,2,5,12,16,11,7,3,0,0,1,4,8,14,10,6]
+function graph(h,o={}){const n=act.length,u=20,w=n*u,max=16;let g=''
+ for(let x=0;x<=w;x+=u*2)g+=`<path d="M${x} 0V${h}" stroke="${o.grid||'#006030'}" vector-effect="non-scaling-stroke"/>`
+ for(let y=0;y<h;y+=12)g+=`<path d="M0 ${y+.5}H${w}" stroke="${o.grid||'#006030'}" vector-effect="non-scaling-stroke"/>`
+ act.forEach((v,i)=>{const b=v/max*(h-4);g+=`<rect x="${i*u+3}" y="${h-b}" width="${u-6}" height="${b}" fill="${o.bar||'#00e05a'}"/>`})
+ return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges" style="background:${o.bg||'#000'}">${g}</svg>`}
+// demo data, neutral like --demo
+const from='192.168.1.17'
+const log=[['17:51:41','ls','C:\\Games\\Diablo II',12],['17:51:40','hash','StarCraft.exe (md5)',188],['17:51:40','run','exit 1: dir Z:\\',40,1],['17:51:38','put','C:\\Games\\Demo\\game.exe, 2.4 MB',611],['17:51:36','start','game.exe -window, job j3',23],['17:51:35','wait','window "Demo Game", met after 1.8 s',1840],['17:51:33','shot','960x540, png 412 KB',96],['17:51:31','ui','14 windows',9],['17:51:30','ver','C:\\Games\\Diablo II\\Game.exe',7],['17:51:28','gamescan','156 exes, 129 known',2012],['17:51:25','sysinfo','',31],['17:51:24','temps','4 sensors',18],['17:51:24','ping','',2],['17:51:20','get','C:\\Games\\Demo\\debug.log, 38 KB',15],['17:51:19','job','j2, exit 0 after 41 s',3],['17:51:17','cat','C:\\Games\\Demo\\settings.ini',4],['17:51:15','kill','launcher.exe (1 process)',52],['17:51:12','ls','C:\\Games, 156 entries',21],['17:51:11','reg','HKLM\\Software\\Demo Game',5],['17:51:09','mount','no image at D:\\iso\\demo.mds',14,1],['17:51:06','vol','4 drives',33],['17:51:04','ps','31 processes',11],['17:51:02','sysinfo','',30],['17:51:01','temps','4 sensors',17],['17:51:00','ping','',2],['17:50:58','ping','',2],['17:50:57','ls','C:\\Games\\Demo',6],['17:50:55','ver','C:\\Games\\Demo\\game.exe',8],['17:50:53','ping','',2]]
+const G=[['warn','Battle Realms','1.0 German retail','1.0 DEU patch','Desktop'],['warn','GTA III','1.0 (unpatched, retail CD)','1.1 (official)','Desktop'],['warn','GTA San Andreas','1.0 (retail DVD)','1.01 (Rockstar)','Desktop'],['warn','Neverwinter Nights Diamond','1.68','1.69 (last official)','Desktop'],['warn','StarCraft + Brood War','1.15.2','1.16.1 (last classic)','Registry'],['warn','Starship Troopers','1.0 (disc)','Full Patch 1.1','Desktop'],['ask','Civilization IV: Colonization','Vanilla 1.74','1.74, BtS 3.19','Desktop'],['ask','Gruntz','1.00','1.01 (English only)','Desktop'],['ask','GTA Vice City','1.1 (assumed)','1.1 (official)','Desktop'],['ask','NFS Underground','Patch 4 (probable)','Patch 4 (v1.4)','Registry'],['ask','Play UT2004','Patch 3369 (assumed)','Patch 3369','Desktop'],['ask','Quake III Arena','1.32 (Gold)','1.32 (last official)','Desktop'],['ask','TmNations','ESWC edition 1.0','unknown','Desktop'],['ask','Tonic Trouble','retail','1.0.0','Desktop'],['ask','Unreal Gold','2.0.0.6','227k (OldUnreal)','Desktop'],['ask','Zoo Tycoon','Complete Collection','1.0.1.2','Desktop'],['ok','3D Ultra MiniGolf Deluxe','2.0.0.7','2.0.0.7','Desktop'],['ok','3D Ultra RC Racers Deluxe','2.0.0.0','no patches known','Desktop'],['ok','Age of Empires Expansion','Rise of Rome 1.0a','1.0a','Desktop'],['ok','Age of Empires II','Age of Kings 2.0a','2.0a','Desktop'],['ok','Age of Mythology','1.10','1.10','Desktop'],['ok','Anno 1602','1.05','1.05','Desktop'],['ok','Black & White','1.20','1.20','Desktop'],['ok','Caesar III','1.0.1.0','1.0.1.0','Registry'],['ok','Commandos 2','1.41','1.41','Desktop'],['ok','Deus Ex','1.112fm','1.112fm','Desktop'],['ok','Diablo II','1.14d','1.14d','Registry'],['ok','Dungeon Keeper 2','1.7','1.7','Desktop']]
+const word={warn:'patch',ask:'unclear',ok:'current'},col={warn:'#f5a524',ask:'#5aa9ff',ok:'#3ddc97'}
+const opc=o=>/run|start|job|kill/.test(o)?'#f5a524':/put|get|ls|cat|hash|ver/.test(o)?'#5aa9ff':/shot|ui|wait/.test(o)?'#b48cff':/mount|vol/.test(o)?'#ff79c6':'#3ddc97'
+const scroll=t=>{const c=dark?'#a3adbd':'#4d6185';return `<div class="sb" style="--t:${t}"><i>${arrow('u',c)}</i><i class="t"></i><div style="flex:1"></div><i>${arrow('d',c)}</i></div>`}
+const table=(cols,rows,t)=>`<div class="list"><div class="in"><table><colgroup>${cols.map(c=>`<col${c[1]?` style="width:${c[1]}px"`:''}>`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th class="${c[2]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>${scroll(t)}</div>`
+const logTable=()=>table([['Time',56],['Op',62],['Detail',0],['From',82],['ms',42,'num']],log.map((r,i)=>`<tr class="${r[4]?'err':''} ${i==1?'sel':''}"><td>${r[0]}</td><td${dark&&!r[4]&&i!=1?` style="color:${opc(r[1])}"`:''}>${r[1]}</td><td>${r[2]}</td><td>${from}</td><td class="num">${r[3]}</td></tr>`),1.6)
+const gameTable=()=>table([dark?['Status',52]:['',24],['Game '+(dark?'':'&#9652;'),narrow?168:206],['Installed',0],['Latest',0],['Found',56],['MD5',34]],G.map((r,i)=>`<tr class="${i==4?'sel':''}"><td${dark&&i!=4?` style="color:${col[r[0]]}"`:''}>${dark?word[r[0]]:I[r[0]]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>ok</td></tr>`),.25)
+const caption=(t,btn=2)=>`<div class="cap row">${I.app(16)}<span class="cut">${t}</span><span class="sp"></span>${btn>1?`<span class="cb">${svg(11,11,'<path d="M1 9h6" stroke="#fff" stroke-width="3"/>')}</span><span class="cb">${svg(11,11,'<path d="M1.500 2h8v7.500h-8z" fill="none" stroke="#fff"/><path d="M1 2h9" stroke="#fff" stroke-width="2"/>')}</span>`:''}<span class="cb x">${svg(11,11,'<path d="M1.500 1.500l8 8M9.500 1.500l-8 8" stroke="#fff" stroke-width="2"/>')}</span></div>`
+const names=['Overview','Games','Backup','FPS'],cur=S=='games'?1:0
+const radios=()=>['All','Patch','Unclear','Unknown'].map((t,i)=>`<span class="opt"><span class="radio ${i?'':'on'}"></span>${t}</span>`).join('')
+const band=()=>`<div class="band"><div class="g">${graph(56)}</div>${[['commands',led('0214')],['errors',led('02',26,'#ff4030')],['up',led('00:37')]].map(x=>`<div class="led"><small>${x[0]}</small>${x[1]}<small>${x[0]=='commands'?'max 16/min':x[0]=='errors'?'since start':'h:min'}</small></div>`).join('')}<div style="width:${narrow?112:138}px;white-space:nowrap;line-height:18px;color:#c8f7da"><div class="row" style="gap:5px"><i class="lamp"></i>Listening :5050</div>Held by re-nfsu, 7 min<br>1 client</div></div>`
+function classic(){
+ const tools=`<div class="tool row"><span class="tb">${I.lock}Lock</span><span class="tb">${I.clear}Clear</span><span class="tb">${I.err}Errors only</span><i class="vsep"></i><span class="tb">${I.log}Open log</span><span class="tb">${I.setup}Setup...</span><span class="sp"></span><span style="margin-right:5px">Find:</span><div class="edit" style="width:${narrow?120:170}px"></div></div>`
+ const over=(V=='A'?`<div class="row" style="gap:8px;align-items:stretch;flex:none"><div class="grp sp" style="min-width:0"><b>Activity, last 30 minutes</b><div style="border:1px solid #808080">${graph(60)}</div></div><div class="grp" style="width:${narrow?216:250}px"><b>Now</b><div class="kv"><i>State</i><span>listening on :5050</span><i>Held by</i><span>re-nfsu, 7 min left</span><i>Clients</i><span>1</span><i>Errors</i><span style="color:#c00000">2</span></div></div></div>`:'')+logTable()
+ const games=`<div class="row" style="gap:${narrow?9:14}px;flex:none">${radios()}<span class="sp"></span><span class="btn">${I.ref}Check again</span></div>`+gameTable()
+ const st=cur?['6 patch, 10 unclear, 113 current, 27 unknown','','database 2026-11-23']:['Listening :5050','214 commands','2 errors','up 0:37','','192.168.1.0/24']
+ return `<div class="win luna" style="width:${W}px;height:${H}px">${caption('xpserver on RETRO-PC')}${V=='B'?band():''}${tools}<div class="tabs">${names.map((n,i)=>`<div class="tab ${i==cur?'on':''}">${n}</div>`).join('')}</div><div class="page">${cur?games:over}</div><div class="stat row">${st.map(t=>`<span${t?'':' class="sp"'}>${t}</span>`).join('')}</div></div>`}
+const dcap=tabs=>`<div class="cap row">${I.app(16)}<b>xpserver</b>${tabs?`<span style="color:#a3adbd">retro-pc</span><span style="width:8px"></span><div class="row" style="align-self:stretch">${names.map((n,i)=>`<div class="dt ${i==cur?'on':''}">${n}</div>`).join('')}</div>`:''}<span class="sp"></span>${tabs?`<span style="color:#3ddc97">Listening :5050</span><span class="dc">${svg(10,10,'<path d="M1 8h8" stroke="#a3adbd" stroke-width="2"/>')}</span>`:''}<span class="dc">${svg(10,10,'<path d="M1 1l8 8M9 1l-8 8" stroke="#a3adbd" stroke-width="2"/>')}</span></div>`
+function darkWin(){
+ const over=`<div class="nums"><span><b>214</b> commands</span><span><b style="color:#ff7a7a">2</b> errors</span><span><b>1</b> client</span><span>up <b>0:37</b></span><span style="border:0">held by <b>re-nfsu</b>, 7 min</span></div><div style="flex:none;border-bottom:1px solid #3a404d">${graph(46,{bg:'#0d0f13',grid:'#1f2530',bar:'#3ddc97'})}</div><div class="bar row"><div class="edit" style="width:${narrow?170:236}px">Filter (Ctrl+F)</div><span class="btn">Errors only</span><span class="sp"></span><span class="btn">Lock</span><span class="btn">Clear</span></div>${logTable()}<div class="foot row"><span>C:\\xpctl\\xpserver.log</span><span class="sp"></span><span>allowed 192.168.1.0/24</span></div>`
+ const games=`<div class="bar row"><div class="edit" style="width:${narrow?120:236}px">Filter (Ctrl+F)</div><span class="row" style="gap:${narrow?8:12}px;margin-left:6px">${radios()}</span><span class="sp"></span><span class="btn">Check again</span></div>${gameTable()}<div class="foot row"><span><b style="color:${col.warn}">6</b> patch</span><span><b style="color:${col.ask}">10</b> unclear</span><span><b style="color:${col.ok}">113</b> current</span><span><b>27</b> unknown</span><span class="sp"></span><span>database 2026-11-23</span></div>`
+ return `<div class="win dark" style="width:${W}px;height:${H}px">${dcap(1)}${cur?games:over}</div>`}
+function setup(){
+ const c=dark?'#a3adbd':'#444'
+ const head=V=='A'?`<div class="wiz row">${I.app(48)}<div><b>Set up xpserver</b>This PC (192.168.1.20) can then be controlled by xpctl.</div></div>`
+  :V=='B'?`<div class="wiz row" style="background:#000;color:#c8f7da;border-color:#808080">${I.app(48)}<div><b style="color:#00ff66">Set up xpserver</b>This PC (192.168.1.20) can then be controlled by xpctl.</div></div>`
+  :`<div class="row" style="padding:9px 14px;border-bottom:1px solid #3a404d;color:${c};flex:none">This PC (192.168.1.20) can then be controlled by xpctl.</div>`
+ return `<div class="win setup ${dark?'dark':'luna'}" style="width:440px;height:${dark?292:334}px">${dark?dcap(0).replace('<b>xpserver</b>','<b>Set up xpserver</b>'):caption('xpserver Setup',1)}${head}<div class="form"><span>Password:</span><div class="row" style="gap:10px"><div class="edit sp" style="${dark?'color:#fff':''}">&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;</div><span class="opt">${tick(0)}Show</span></div><span>Repeat:</span><div class="edit" style="${dark?'color:#fff':''}">&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;</div><span>Allowed network:</span><div class="edit" style="${dark?'color:#fff':''}">192.168.1.0/24</div><div class="full row" style="gap:18px;margin-top:3px"><span class="opt">${tick(1)}Start with Windows</span><span class="opt">${tick(1)}Open port 5050 in the firewall</span></div><div class="full grp row" style="gap:8px"><b>On your other computer</b><div class="edit sp" style="font:12px 'Lucida Console',Menlo,monospace;${dark?'color:#fff':''}">xpctl init retro-pc 192.168.1.20</div><span class="btn">Copy</span></div></div><div class="foot2 row"><span class="sp"></span><span class="btn def">Set up and start</span><span class="btn">Cancel</span></div></div>`}
+function tray(){
+ const k=dark?'#3ddc97':'#000',ar=dark?'#a3adbd':'#000'
+ const mi=(t,o={})=>`<div class="mi ${o.h?'h':''}">${o.c?check(k):''}${o.b?`<b>${t}</b>`:t}${o.a?arrow('r',ar):''}</div>`
+ const head=V=='A'?'':V=='B'?`<div class="mh row"><i class="lamp"></i>:5050<span class="sp"></span>214 cmd<span style="color:#ff4030">2 err</span></div>`:`<div class="mi" style="padding-left:8px;color:#3ddc97"><b>xpserver, port 5050</b></div><div class="ms"></div>`
+ return `<div class="desk" style="width:300px;height:232px"><div class="menu ${dark?'d':''}">${head}${mi('Open live window',{b:1,h:1})}${mi('Lock connections')}${mi('Show every command')}${mi('FPS in game',{c:1})}<div class="ms"></div>${mi('Setup',{a:1})}<div class="ms"></div>${mi('Restart')}${mi('Exit')}</div><div class="task"><div class="nt row">${I.app(16)}<span style="margin-left:5px">5:51 PM</span></div></div></div>`}
+document.body.innerHTML=`<div id="m" style="display:inline-block">${S=='setup'?setup():S=='tray'?tray():dark?darkWin():classic()}</div>`
+// rows fully visible, read by shoot.js
+const L=document.querySelector('.list .in');if(L){const b=L.getBoundingClientRect().bottom;document.body.dataset.rows=[...L.querySelectorAll('tbody tr')].filter(r=>r.getBoundingClientRect().bottom<=b+1).length}
+</script></body></html>

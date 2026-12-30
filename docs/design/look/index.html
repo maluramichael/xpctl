@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>xpserver: three looks</title>
+<style>
+body{margin:0;background:#c9d3e0;font:14px/1.45 Tahoma,Verdana,sans-serif;color:#111}
+header{background:#1c3f77;color:#fff;padding:14px 20px}h1{font-size:20px;margin:0 0 4px}
+section{margin:16px 20px;background:#eef2f7;border:1px solid #7d8fa8}
+h2{margin:0;padding:6px 12px;font-size:15px;background:#4a6a9a;color:#fff}
+.g{display:grid;gap:14px;padding:14px;align-items:start}
+.g2{grid-template-columns:repeat(2,minmax(0,862px))}.g3{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+figure{margin:0;background:#fff;border:1px solid #9fb0c6}
+figcaption{padding:5px 10px;font-weight:bold;border-bottom:1px solid #9fb0c6;background:#dfe7f2}
+.A figcaption{background:#ffe08a}.B figcaption{background:#a9e6b9}.C figcaption{background:#cdbdf2}
+figure div{padding:10px;background:#8fa3bd}img{display:block;max-width:100%;height:auto}
+table{border-collapse:collapse;margin:14px;background:#fff}td,th{border:1px solid #9fb0c6;padding:5px 10px;text-align:left;vertical-align:top}th{background:#dfe7f2}
+</style></head><body>
+<header><h1>xpserver: three looks</h1>A, B and C are drawn pictures with demo data, not the running program. "Today" are the pictures from the README. Click a picture for full size.</header>
+<section><h2>In short</h2><table>
+<tr><th></th><th>Today</th><th>A: system tool, 2003</th><th>B: A with instrument band</th><th>C: dark, denser</th></tr>
+<tr><th>Look</th><td>dark, painted, pills</td><td>bright, Windows controls, small activity graph</td><td>like A, black band with graph and LED digits on every tab</td><td>dark, painted, flat tabs, no pills</td></tr>
+<tr><th>Log rows at 840x560</th><td>15</td><td>18</td><td>20</td><td>23</td></tr>
+<tr><th>Game rows at 840x560</th><td>20</td><td>22</td><td>18</td><td>27</td></tr>
+<tr><th>Follows the Windows style</th><td>no</td><td>yes</td><td>yes, except the band</td><td>no</td></tr>
+<tr><th>Work</th><td></td><td>least: Windows draws nearly everything</td><td>A plus the painted band</td><td>most: list, tabs and buttons stay hand painted</td></tr>
+</table></section>
+<script>
+const N={T:'Today',A:'A: system tool, 2003',B:'B: A with instrument band',C:'C: dark, denser'}
+const fig=(k,src)=>`<figure class="${k}"><figcaption>${N[k]}</figcaption><div><a href="${src}"><img src="${src}" alt="${N[k]}"></a></div></figure>`
+const sec=(t,cls,today,s)=>document.write(`<section><h2>${t}</h2><div class="g ${cls}">${today?fig('T','../../img/'+today):''}${['A','B','C'].map(v=>fig(v,`img/${v}-${s}.png`)).join('')}</div></section>`)
+sec('Overview, 840x560','g2','live-fenster.png','overview-840')
+sec('Games, 840x560','g2','spiele.png','games-840')
+sec('Setup dialog','g4','einrichtung.png','setup')
+sec('Tray menu','g4','menue.png','tray')
+sec('Overview, 640x440','g3','','overview-640')
+sec('Games, 640x440','g3','','games-640')
+</script></body></html>
