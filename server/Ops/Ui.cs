@@ -29,6 +29,7 @@ namespace XpServer
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder sb, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr h, StringBuilder sb, int n);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
         [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int idx);
@@ -175,6 +176,23 @@ namespace XpServer
             if (top) EnumWindows(cb, IntPtr.Zero); else EnumChildWindows(parent, cb, IntPtr.Zero);
             GC.KeepAlive(cb);
             return list;
+        }
+
+        /// <summary>Visible top-level windows with a title, for wait. Reads the title without sending a message:
+        /// WText waits up to 300 ms per hung window, too slow for four looks a second.</summary>
+        internal static List<J> TitledWindows()
+        {
+            var r = new List<J>();
+            foreach (IntPtr h in WEnum(IntPtr.Zero, true))
+            {
+                if (!IsWindowVisible(h)) continue;
+                var sb = new StringBuilder(400);
+                if (InternalGetWindowText(h, sb, sb.Capacity) == 0) continue;
+                uint pid;
+                GetWindowThreadProcessId(h, out pid);
+                r.Add(J.O("hwnd", H(h), "text", sb.ToString(), "exe", WExe(pid), "pid", (long)pid));
+            }
+            return r;
         }
 
         // ---------- Ops ----------

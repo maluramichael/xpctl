@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for Core/Wait.cs with stubbed probes, runs with the dotnet SDK on macOS/Linux/Windows:
+       dotnet run in the folder server/tests/wait -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Wait.cs" Link="Wait.cs" />
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+  </ItemGroup>
+</Project>

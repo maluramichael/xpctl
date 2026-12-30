@@ -12,6 +12,9 @@
   xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full]   PNG (nur wenn ui nicht reicht)
   xpctl.py click X Y [--right] [--double] | press HWND | settext HWND TEXT
   xpctl.py type TEXT | key ENTER ALT+F4 ... | focus HWND | close HWND
+  xpctl.py wait --window REGEX | --no-window REGEX | --process NAME | --exit PID|NAME | --file PFAD [--stable 2]
+                | --log DATEI --grep TEXT | --fps-above N  [--timeout 60] [--json]
+                                               blockiert, bis es so weit ist (Exit 0, 124 = Timeout), statt ui/ps/sleep in Schleife (Server v31)
   xpctl.py updates [--grep TEXT] [--json]      Hotfixes/Updates, SP-Stand, POSReady
   xpctl.py programs [--all] [--grep TEXT] [--json]   installierte Programme
   xpctl.py sysinfo [--json]                    Windows, CPU, RAM, Laufwerke, IE, DirectX, .NET
@@ -1222,6 +1225,47 @@ def cmd_shot(sock, args):
     return 0
 
 
+WAIT_CONDITIONS = ("window", "no_window", "process", "exit", "file", "log", "fps_above")
+
+
+def _wait_line(condition, s):
+    """What wait saw, as one line. window: the handle comes first, ready for press, focus or shot."""
+    if condition == "window":
+        return f"{s['hwnd']:#x} \"{one(s['text'], 70)}\" {s['exe']} pid={s['pid']}"
+    if condition == "no_window":
+        return "Fenster ist weg"
+    if condition == "process":
+        return f"{s['name']} läuft, pid={s['pid']}"
+    if condition == "exit":
+        if not s["was_running"]:
+            return f"{s['name'] or s['pid']} lief schon zu Beginn nicht"
+        return f"{s['name']} {s['pid']} beendet, exit={'unbekannt' if s['exit'] is None else s['exit']}"
+    if condition == "file":
+        return f"{s['path']}  {s['size']} Bytes"
+    if condition == "log":
+        return f"{s['line_no']}: {s['line']}" if s["line_no"] else s["line"]
+    return f"{s['fps']} FPS  {s['game']}  {s['api']}"
+
+
+def cmd_wait(sock, args):
+    """Blocks until one of the conditions holds. The server looks four times a second and answers once."""
+    req = {"op": "wait", "timeout": args.timeout}
+    for k in WAIT_CONDITIONS + ("grep", "stable"):
+        if getattr(args, k) is not None:
+            req[k] = getattr(args, k)
+    r = rpc(sock, req)
+    if r is None:
+        return 1
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False))
+    elif r["met"]:
+        print(f"{_wait_line(r['condition'], r['seen'])}  ({r['waited']:g} s)")
+    else:
+        for k, last in r["last"].items():
+            print(f"[Timeout nach {args.timeout:g}s] --{k.replace('_', '-')}: {last}", file=sys.stderr)
+    return 0 if r["met"] else 124
+
+
 def cmd_click(sock, args):
     req = {"op": "click", "x": args.x, "y": args.y,
            "button": "right" if args.right else "left", "double": args.double,
@@ -2085,6 +2129,21 @@ def main() -> int:
     p.add_argument("--out")
     p.set_defaults(fn=cmd_shot)
 
+    p = sub.add_parser("wait", help="blockieren, bis Fenster, Prozess, Datei, Logzeile oder FPS da sind (Server v31); "
+                       "mehrere Bedingungen: die erste, die zutrifft. Exit 0 erfüllt, 124 Timeout")
+    p.add_argument("--window", metavar="REGEX", help="sichtbares Fenster, Titel oder Exe passt (gibt das Handle aus)")
+    p.add_argument("--no-window", metavar="REGEX", help="kein solches Fenster (mehr)")
+    p.add_argument("--process", metavar="NAME", help="Prozess läuft (ganzer Name, .exe darf fehlen)")
+    p.add_argument("--exit", metavar="PID|NAME", help="Prozess ist beendet (gibt den Exit-Code aus)")
+    p.add_argument("--file", metavar="PFAD", help="Datei ist da")
+    p.add_argument("--stable", type=float, metavar="SEK", help="zu --file: und seit so vielen Sekunden unverändert")
+    p.add_argument("--log", metavar="DATEI", help="Textdatei enthält --grep (auch schon vorhandene Zeilen zählen)")
+    p.add_argument("--grep", "-g", metavar="TEXT", help="zu --log: Teilstring (ohne Groß/klein) oder /regex/")
+    p.add_argument("--fps-above", type=float, metavar="N", help="laufendes Spiel schafft mehr als N FPS")
+    p.add_argument("--timeout", type=float, default=60, metavar="SEK")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_wait)
+
     p = sub.add_parser("click", help="Mausklick auf Bildschirmkoordinaten")
     p.add_argument("x", type=int)
     p.add_argument("y", type=int)
@@ -2450,6 +2509,13 @@ def main() -> int:
         ap.error("kein Host: --host oder XPCTL_HOST setzen")
     if args.cmd == "run" and not args.command:
         ap.error("run braucht einen Befehl")
+    if args.cmd == "wait":
+        if all(getattr(args, k) is None for k in WAIT_CONDITIONS):
+            ap.error("wait braucht eine Bedingung, z. B. --window REGEX")
+        if (args.log is None) != (args.grep is None):
+            ap.error("--log und --grep gehören zusammen")
+        if args.stable is not None and args.file is None:
+            ap.error("--stable gehört zu --file")
     key = load_key()
     try:
         sock = connect(args.host, args.port, key)

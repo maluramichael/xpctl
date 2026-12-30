@@ -46,3 +46,11 @@ Answer: `game`, `title`, `zip`, `save_dir`, `dry_run`, `written` and `removed` (
 ## savetarget (v21)
 
 `{"op": "savetarget"}` returns `dest` (target folder or `null`), `exists`, `games` (ids from `save-locations.json`) and `db_stand`. `{"op": "savetarget", "set": "Z:\\saves"}` sets the folder first (absolute path with drive letter or UNC, the folder does not have to exist yet; `""` removes it).
+
+## wait (v31)
+
+`{"op": "wait", "window": "Setup", "timeout": 120}` blocks and answers once. Conditions: `window` and `no_window` (regex on title or exe), `process` (name), `exit` (name or PID), `file` (path, with `stable`: seconds without a change), `log` with `grep` (text or `/regex/`), `fps_above` (number). With several the first one that holds wins. `timeout` in seconds, default 60, 0 looks once.
+
+Met: `{"ok": true, "met": true, "condition": "window", "seen": {...}, "waited": 3.25}`. `seen` depends on the condition: `hwnd`, `text`, `exe`, `pid` (`window`), empty (`no_window`), `name`, `pid` (`process`), `name`, `pid`, `was_running`, `exit` (`exit`; the exit code is `null` if unknown), `path`, `size` (`file`), `line`, `line_no` (`log`; 0 if only the last 4 MB were read), `fps`, `game`, `api`, `pid` (`fps_above`).
+
+Timed out: `{"ok": true, "met": false, "last": {"window": "offen: ..."}, "waited": 120.0}`, `last` says per condition what was there instead. If the client closes the connection, the server stops waiting.

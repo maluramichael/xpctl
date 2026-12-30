@@ -84,6 +84,22 @@ Text first, a screenshot only when nothing else works:
 
 `ui` marks hung windows (`HÄNGT`), disabled controls (`aus`) and checkboxes (`an`/`leer`, checked/empty). If `ui` shows no controls, the window draws itself: take a `shot` and `click` on image coordinates. Fullscreen DirectX games often come out black in screenshots.
 
+### Waiting (server v31)
+
+One call instead of `ui`, `ps` or `sleep` in a loop. The server looks four times a second and answers once:
+
+    ./xpctl.py run --detach D:\setup.exe
+    ./xpctl.py wait --window Setup --timeout 120        # 0x1a2b "My Setup" setup.exe pid=1234  (3.25 s)
+    ./xpctl.py wait --no-window Setup                   # no such window (any more)
+    ./xpctl.py wait --process game.exe                  # is running (whole name, .exe may be left out)
+    ./xpctl.py wait --exit game.exe                     # or a PID: has ended, prints the exit code
+    ./xpctl.py wait --file 'D:\out\shot.bmp' --stable 2  # exists and has not changed for 2 s
+    ./xpctl.py wait --log 'D:\game\game.log' --grep 'level loaded'   # text or /regex/, prints the line
+    ./xpctl.py wait --fps-above 30                      # the running game, measured by the FPS counter
+    ./xpctl.py wait --file shot.bmp --exit game.exe     # several conditions: the first one that holds
+
+Exit code 0: met, 124: timed out (default 60 s, prints what was there instead), 1: error. `--window` and `--no-window` are regular expressions on title or exe without case, like `press --window`. `--exit` also counts as met if the process was not running to begin with, and says so: after `run --detach` wait for `--process` first. `--log` also finds lines that were already there, so delete an old log before the start.
+
 ### Shortcuts and desktop
 
     ./xpctl.py lnk show NAME
