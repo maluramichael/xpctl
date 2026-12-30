@@ -979,4 +979,6 @@ DE = {
     "trial.json with \"original\" and \"saves\", see client/README.md. The original runs from a copy.":
         "trial.json mit \"original\" und \"saves\", siehe client/README.md. Das Original läuft aus einer Kopie.",
     "leave both folders on the XP machine": "beide Ordner auf dem XP liegen lassen",
+    "disabled": "gesperrt",
+    "held": "belegt",
 }

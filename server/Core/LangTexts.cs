@@ -78,7 +78,6 @@ namespace XpServer
             { "none", "keine" },
             { "{0} frames", "{0} Bilder" },
             { "Probe: {0}", "Probe: {0}" },
-            { "In the game: {0} changes the corner (top left, top right, bottom right, bottom left, off), {1} saves a JPEG without the counter: <exe>_YYYY-MM-DD_hh-mm-ss.jpg. Live in the terminal: xpctl.py fps", "Im Spiel: {0} wechselt die Ecke (oben links, oben rechts, unten rechts, unten links, aus), {1} speichert ein JPEG ohne Anzeige: <exe>_JJJJ-MM-TT_hh-mm-ss.jpg. Live im Terminal: xpctl.py fps" },
             { "Not checked yet.", "Noch nicht geprüft." },
             { "patch out", "Patch da" },
             { "exe missing", "Exe fehlt" },
@@ -198,13 +197,13 @@ namespace XpServer
             { "held, no owner", "belegt, ohne Besitzer" },
             { "held by {0}", "belegt von {0}" },
             { "Firewall", "Firewall" },
+            { "In the game: {0} moves the counter to the next corner or hides it, {1} saves a JPEG without it (<exe>_YYYY-MM-DD_hh-mm-ss.jpg). In the terminal: xpctl.py fps", "Im Spiel: {0} schiebt die Anzeige in die nächste Ecke oder blendet sie aus, {1} speichert ein JPEG ohne sie (<exe>_JJJJ-MM-TT_hh-mm-ss.jpg). Im Terminal: xpctl.py fps" },
         };
 
         /// <summary>For Say: German text of the server or of xpfps.dll, English text. Values in the order they appear.</summary>
         public static readonly Dictionary<string, string> English = new Dictionary<string, string>
         {
             { "Fehler: {0}", "Error: {0}" },
-            { "Fehler: ", "Error: " },
             { "ABGELEHNT {0} (nicht im erlaubten Netz)", "REFUSED {0} (not in the allowed network)" },
             { "ABGELEHNT {0} (Server gesperrt)", "REFUSED {0} (server locked)" },
             { "ABGELEHNT {0} (falsches Passwort)", "REFUSED {0} (wrong password)" },

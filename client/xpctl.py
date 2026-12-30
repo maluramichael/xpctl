@@ -1258,11 +1258,11 @@ def cmd_ui(sock, args):
         if w["hung"]:
             extra.append(T("HUNG"))
         if w["minimized"]:
-            extra.append("minimiert")
+            extra.append(T("minimized"))
         if w["owner"]:
             extra.append(f"Owner {w['owner']:#x}")
         if not w["enabled"]:
-            extra.append("gesperrt")
+            extra.append(T("disabled"))
         l, t, rr, b = w["rect"]
         print(f"{flags}{w['hwnd']:#x} \"{one(w['text'], 70)}\" {w['exe']} pid={w['pid']} "
               f"{l},{t}-{rr},{b} {' '.join(extra)}".rstrip())

@@ -544,7 +544,7 @@ namespace XpServer.Ui
                     string last = r.Zip != null ? T("last {0}", System.IO.Path.GetFileName(r.Zip)) : inst ? T("not backed up yet") : Say(r.Status);
                     TextRenderer.DrawText(g, last, Theme.Ui, new Rectangle(w - Pad - Inner - 300, y, 300, 16), r.Zip != null ? Theme.Dim : Theme.Faint,
                         flags | TextFormatFlags.Right);
-                    string sub = inst ? Program.Show(r.SaveDir) + "  ·  " + T("{0} files", r.Files) + (r.Version != null ? "  ·  " + r.Version : "") :
+                    string sub = inst ? Program.Show(r.SaveDir) + "  ·  " + (r.Files == 1 ? T("1 file") : T("{0} files", r.Files)) + (r.Version != null ? "  ·  " + r.Version : "") :
                                  Say(r.Error ?? "");
                     TextRenderer.DrawText(g, sub, Theme.Small, new Rectangle(Pad + Inner + 16, y + 17, inner - 2 * Inner - 16, 13), Theme.Faint,
                         flags | TextFormatFlags.PathEllipsis);

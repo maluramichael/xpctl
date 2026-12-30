@@ -137,6 +137,13 @@ namespace XpServer.Ui
             if (_follow) _top = MaxTop;
         }
 
+        /// <summary>The label in front of the line says it already, in the old log lines of the file also in the other language.</summary>
+        static string Without(string s, params string[] starts)
+        {
+            foreach (var p in starts) if (s.StartsWith(p, StringComparison.Ordinal)) return s.Substring(p.Length);
+            return s;
+        }
+
         static string OpOf(LogLine l)
         {
             string t = l.Text;
@@ -179,8 +186,8 @@ namespace XpServer.Ui
                 switch (l.Kind)
                 {
                     case LogKind.Op: tagText = OpOf(l); tag = Theme.OpColor(tagText); text = text.Substring(tagText.Length).TrimStart(':', ' '); break;
-                    case LogKind.Error: tagText = T("ERROR"); tag = Theme.Red; text = text.Trim(); if (text.StartsWith(Lang.Say("Fehler: "))) text = text.Substring(Lang.Say("Fehler: ").Length); break;
-                    case LogKind.Denied: tagText = T("REFUSED"); tag = Theme.Red; text = text.Replace("ABGELEHNT ", "").Replace("REFUSED ", ""); break;
+                    case LogKind.Error: tagText = T("ERROR"); tag = Theme.Red; text = text.Trim(); text = Without(text, "Fehler: ", "Error: "); break;
+                    case LogKind.Denied: tagText = T("REFUSED"); tag = Theme.Red; text = Without(text, "ABGELEHNT ", "REFUSED "); break;
                     case LogKind.Ok: tagText = "ok"; tag = Theme.Accent; text = text.Trim(); break;
                     case LogKind.System: tagText = "server"; tag = Theme.Accent; break;
                 }

@@ -85,9 +85,9 @@ namespace XpServer
             if (m.StartsWith("  Fehler:") || m.StartsWith("Verbindungsfehler") || m.StartsWith("ABSTURZ") || m.StartsWith("UI-Fehler") ||
                 m.StartsWith("  Error:") || m.StartsWith("Connection error") || m.StartsWith("CRASH") || m.StartsWith("UI error")) return LogKind.Error;
             if (m.StartsWith("  exit=")) return LogKind.Ok;
-            if (m.StartsWith(" ") || m.StartsWith("xpserver v") || m.StartsWith("beendet") || m.StartsWith("Absturz") ||
-                m.StartsWith("Rollback") || m.StartsWith("Strg+C") || m.StartsWith("Neustart") || m.StartsWith("Verbindungen ") ||
-                m.StartsWith("ended.") || m.StartsWith("Crash,") || m.StartsWith("Restart") || m.StartsWith("Connections ")) return LogKind.System;
+            // names of ops are lower case, everything else is a line of the server itself
+            if (m.StartsWith(" ") || m.StartsWith("xpserver v") || m.StartsWith("beendet") || m.StartsWith("ended.") ||
+                m.Length > 0 && !char.IsLower(m[0])) return LogKind.System;
             return LogKind.Op;
         }
 

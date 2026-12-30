@@ -2,15 +2,15 @@
 
 `xpserver.exe` runs on the XP machine as a tray icon and takes commands from `xpctl.py`. A single exe with no installation, built for .NET Framework 3.5. Windows XP does not ship with it: install `dotnetfx35.exe` from Microsoft once if it is missing (it shows up under Add or Remove Programs as "Microsoft .NET Framework 3.5").
 
-The UI is in German for now. Button and menu labels below are quoted as they appear, with a translation.
+The UI is in German on a German Windows and in English on any other. It can be switched at the top right of the setup dialog and later in the tray menu under Setup > Language (**As Windows**, **English**, **Deutsch**), at once and without a restart. The choice is stored in `HKCU\Software\xpctl\xpserver`, value `lang` (`en`, `de`, missing = as Windows); `--lang en` on the command line wins over it. The log file is written in the language of the window. Answers to the client stay as they are in either language: error texts are German, new clients read the `code`.
 
 ## Setup on the XP machine
 
 1. Copy `xpserver.exe` into a folder, for example `C:\xpctl\`.
 2. Double-click it.
-3. The setup dialog asks for a password and the allowed network (prefilled with the machine's network). Autostart and the firewall rule are already ticked. Click "Einrichten und starten" (set up and start).
+3. The setup dialog asks for a password and the allowed network (prefilled with the machine's network). Autostart and the firewall rule are already ticked. Click "Set up and start".
 
-<img src="../docs/img/einrichtung.png" width="480" alt="Setup dialog">
+<img src="../docs/img/setup.png" width="480" alt="Setup dialog">
 
 Done. The server starts by itself at the next login. If you prefer to set it up by hand: put `xpserver.json` and `xpctl.key` next to the exe, then no dialog appears.
 
@@ -25,32 +25,32 @@ Moving from the old Python server: run `./xpctl.py migrate` on the client (see `
 | red | the last command failed (for 8 seconds) |
 | grey | connections locked |
 
-Left-click opens the live window: status, number of commands and errors, open connections, uptime, activity over the last 30 minutes and the log with a filter (Ctrl+F) and "Nur Fehler" (errors only). Esc or × puts it back into the tray.
+Left-click opens the live window: status, number of commands and errors, open connections, uptime, activity over the last 30 minutes and the log with a filter (Ctrl+F) and "Errors only". Esc or × puts it back into the tray.
 
-The "Spiele" (games) tab lists the games the built-in version database knows, with installed and latest version: "Patch da" (patch available) first, then "unklar" (unclear), "aktuell" (up to date) and "unbekannt" (unknown: desktop shortcut without a database entry). The list is there within a fraction of a second, the md5 check then runs in the background at lowest priority and pauses while a program runs fullscreen. Hovering a row shows exe, version, latest version and md5. "Neu prüfen" (check again) searches again. How the search works is described in `client/README.md` under "Game versions" (`xpctl gamecheck` shows the same list).
+The "Games" tab lists the games the built-in version database knows, with installed and latest version: "patch out" first, then "unclear", "current" and "unknown" (desktop shortcut without a database entry). The list is there within a fraction of a second, the md5 check then runs in the background at lowest priority and pauses while a program runs fullscreen. Hovering a row shows exe, version, latest version and md5. "Check again" searches again. How the search works is described in `client/README.md` under "Game versions" (`xpctl gamecheck` shows the same list).
 
-![Games tab](../docs/img/spiele.png)
+![Games tab](../docs/img/games.png)
 
-The "Sicherung" (backup) tab backs up save games. At the top is the target folder ("Zielordner"): a local folder, a mapped network drive or a UNC path (`\\server\share`). It is stored in `HKCU\Software\xpctl\xpserver`, value `backup_dir`. The folder has to exist: if it doesn't (drive not connected, share unreachable), the backup stops and writes nothing. xpserver never creates the target folder, only one subfolder per game inside it. "Spielstände sichern" (back up save games) writes one plain zip per installed game, `<game>\<game>_YYYY-MM-DD_HH-MM-SS.zip`, but only if a file changed since the last zip of that game. At most 50 zips per game are kept, older ones are deleted after a new zip (`SaveZips.Keep` in `Core/SaveZips.cs`). A window shows the progress; closing it does not stop the backup. Below, the tab lists the known games with their save folder, file count, version and newest zip. Where the games keep their saves is in `client/save-locations.json`, embedded when building.
+The "Backup" tab backs up save games. At the top is the target folder: a local folder, a mapped network drive or a UNC path (`\\server\share`). It is stored in `HKCU\Software\xpctl\xpserver`, value `backup_dir`. The folder has to exist: if it doesn't (drive not connected, share unreachable), the backup stops and writes nothing. xpserver never creates the target folder, only one subfolder per game inside it. "Back up save games" writes one plain zip per installed game, `<game>\<game>_YYYY-MM-DD_HH-MM-SS.zip`, but only if a file changed since the last zip of that game. At most 50 zips per game are kept, older ones are deleted after a new zip (`SaveZips.Keep` in `Core/SaveZips.cs`). A window shows the progress; closing it does not stop the backup. Below, the tab lists the known games with their save folder, file count, version and newest zip. Where the games keep their saves is in `client/save-locations.json`, embedded when building.
 
-`xpctl saves backup` starts the same backup. The progress window then shows up in the bottom right corner without taking the focus, not on top of other windows, not at all while a program runs fullscreen, and closes itself 8 seconds after a successful run. Only one backup runs at a time; a second start (button or command) gets "es läuft schon eine Sicherung" (a backup is already running).
+`xpctl saves backup` starts the same backup. The progress window then shows up in the bottom right corner without taking the focus, not on top of other windows, not at all while a program runs fullscreen, and closes itself 8 seconds after a successful run. Only one backup runs at a time; a second start (button or command) is refused because a backup is already running.
 
-"Zurückholen ..." (restore) opens a list of the backups of one game. A dry run first shows how many files would be replaced or deleted, after confirming the current state is backed up and the save folder is set to the content of the chosen zip, then compared byte by byte. Refused while the game is running. The zips open in any zip tool, including the XP Explorer, so restoring by hand works without xpctl. Each zip contains the files with their path relative to the save folder and an `info.json` (game, exe version, original folders, time with UTC offset, size, change time and md5 per file). Before the final name the zip is written as `.part`, read back completely and checked (CRC of every entry).
+"Restore ..." opens a list of the backups of one game. A dry run first shows how many files would be replaced or deleted, after confirming the current state is backed up and the save folder is set to the content of the chosen zip, then compared byte by byte. Refused while the game is running. The zips open in any zip tool, including the XP Explorer, so restoring by hand works without xpctl. Each zip contains the files with their path relative to the save folder and an `info.json` (game, exe version, original folders, time with UTC offset, size, change time and md5 per file). Before the final name the zip is written as `.part`, read back completely and checked (CRC of every entry).
 
-![Backup tab](../docs/img/sicherung.png)
+![Backup tab](../docs/img/backup.png)
 
-![Live window](../docs/img/live-fenster.png)
+![Live window](../docs/img/live-window.png)
 
 Right-click shows the menu:
 
-<img src="../docs/img/menue.png" width="305" alt="Tray icon menu">
+<img src="../docs/img/tray-menu.png" width="230" alt="Tray icon menu">
 
-- **Rechner zurücknehmen für** (take the machine back for): 30 minutes to 4 hours. Ends the lock of whoever has the machine (`xpctl.py lock`, shown above as "belegt von re-nfsu, noch 7 min", also in the tray tip and in the overview) and refuses clicks, keys, mounts and program starts from the network with `busy` until the time is over. Reading and screenshots go on. **Rechner wieder freigeben** (give it back) ends it early. Programs that already run are not ended.
-- **Verbindungen sperren** (lock connections): new connections are refused, running commands finish. Handy when someone is sitting at the machine.
-- **Hinweis bei jedem Befehl** (notify on every command): a balloon tip per command (off by default).
-- **FPS-Anzeige im Spiel** (in-game FPS counter): on/off, see below (on by default).
-- **Einrichtung** (setup): autostart on/off, firewall rule, configuration, log file, open folder.
-- **Neu starten** (restart), **Beenden** (quit).
+- **Take the computer back for**: 30 minutes to 4 hours. Ends the lock of whoever has the machine (`xpctl.py lock`, shown above as "held by re-nfsu, 7 min left", also in the tray tip and in the overview) and refuses clicks, keys, mounts and program starts from the network with `busy` until the time is over. Reading and screenshots go on. **Give the computer back** ends it early. Programs that already run are not ended.
+- **Lock connections**: new connections are refused, running commands finish. Handy when someone is sitting at the machine.
+- **Notify on every command**: a balloon tip per command (off by default).
+- **FPS counter in the game**: on/off, see below (on by default).
+- **Setup**: autostart on/off, language, firewall rule, configuration, log file, open folder.
+- **Restart**, **Quit**.
 
 The server never steals focus and shows no balloon tips while a program runs fullscreen (games).
 
@@ -64,9 +64,9 @@ In the game:
 - **F10** saves the current frame as a JPEG without the counter: `<exe>_YYYY-MM-DD_HH-MM-SS.jpg` (for example `speed_2026-11-29_14-47-53.jpg`), with `_2`, `_3` appended if a name already exists. The counter flashes white for a moment. Copying the frame takes a few milliseconds in the game, encoding happens in xpserver (about 200 ms for 1920x1080).
 - Keys only count while the game window is in the foreground.
 
-The "FPS" tab in the live window sets the screenshot folder, both keys (names like `F10`, `F11`, `Scroll`, `Pause`, or `aus` for off), the exe names that never get a counter (separated by `;`, applies to games started afterwards) and the on/off switch. Below it shows the game currently measured and the last messages. The screenshot folder follows the same rule as the backup folder: it has to exist, xpserver never creates it. Without it there is no screenshot, only an entry in the log.
+The "FPS" tab in the live window sets the screenshot folder, both keys (names like `F10`, `F11`, `Scroll`, `Pause`, or `off`), the exe names that never get a counter (separated by `;`, applies to games started afterwards) and the on/off switch. Below it shows the game currently measured and the last messages. The screenshot folder follows the same rule as the backup folder: it has to exist, xpserver never creates it. Without it there is no screenshot, only an entry in the log.
 
-![FPS tab](../docs/img/fps-reiter.png)
+![FPS tab](../docs/img/fps-tab.png)
 
 `xpctl fps` shows the same number in the terminal, once per second. Nothing is written to disk except the screenshots: no benchmark log, no CSV.
 
@@ -76,7 +76,7 @@ Settings are stored in `HKCU\Software\xpctl\xpserver`: `fps_enabled` (DWORD, def
 
 The drawing happens in a native DLL inside the game process, `xpfps.dll` (source in [`native/`](native/)). It is embedded in `xpserver.exe` and written next to it at startup as `xpfps-<md5>.dll`. The checksum in the name means a running game that still holds an older version does not block an update; old versions are deleted once nothing uses them.
 
-1. **Probe**: at startup xpserver runs `rundll32 xpfps-<md5>.dll,Probe` once (about 1 s). In that separate process the DLL creates a Direct3D 9, a Direct3D 8 and a DirectDraw object on a hidden window and records where `Present`, `Flip` and `Blt` live inside `d3d9.dll`, `d3d8.dll` and `ddraw.dll`, relative to the DLL, together with the timestamp and size of each file. A crashing driver only takes down that process. The result is in the log ("Probe-Lauf").
+1. **Probe**: at startup xpserver runs `rundll32 xpfps-<md5>.dll,Probe` once (about 1 s). In that separate process the DLL creates a Direct3D 9, a Direct3D 8 and a DirectDraw object on a hidden window and records where `Present`, `Flip` and `Blt` live inside `d3d9.dll`, `d3d8.dll` and `ddraw.dll`, relative to the DLL, together with the timestamp and size of each file. A crashing driver only takes down that process. The result is in the log ("probe run").
 2. **Global hook**: xpserver calls `SetWindowsHookEx` (`WH_GETMESSAGE` and `WH_CBT`, all threads). Windows then loads the DLL into every program with a window. It stays passive there: once per second at most it checks whether the program has one of the graphics DLLs loaded. Because many games load `d3d9.dll` only after creating their window and then pick up few messages, the first check also starts a short watcher thread that looks four times per second for 20 s.
 3. **Redirect**: in a game it redirects `IDirect3DDevice9::Present`, `IDirect3DSwapChain9::Present`, `IDirect3DDevice8::Present`, `IDirectDrawSurface::Flip`, `IDirectDrawSurface::Blt` (only when copying at least half a frame to the primary surface) and `wglSwapBuffers`/`SwapBuffers`. XP system functions start with `mov edi, edi` and five padding bytes; the DLL uses that hot-patch area, so the switch is a single atomic 2-byte write even while the game is drawing. Only the system DLLs from the probe get redirected (full path, timestamp and size must match), a `d3d9.dll` in the game folder (ASI loader, wrapper) does not count; the system DLL it forwards to does. From that moment the DLL stays loaded until the game exits.
 4. **Drawing**: the counter is a list of rectangles. Direct3D fills them with `Clear`, OpenGL with scissor and `glClear`, DirectDraw with a color-fill `Blt` (in 8-bit modes with the nearest palette entry). No textures, no shaders, no state the game has to restore, nothing to release on `Reset`.
@@ -87,14 +87,14 @@ Fraps 3.5.99 works the same way as far as can be seen from the outside: `fraps32
 
 Limits:
 
-- A second overlay that redirects the same functions (RivaTuner Statistics Server, an older Fraps) blocks the counter: the log then says "schon von einem anderen Programm umgeleitet" (already redirected by another program). Quit it or exclude the game there.
+- A second overlay that redirects the same functions (RivaTuner Statistics Server, an older Fraps) blocks the counter: the log then says "already redirected by another program". Quit it or exclude the game there.
 - A game in the exclusion list, `xpserver.exe`, `rundll32.exe` and `explorer.exe` never get a counter.
 - Games with copy protection (SafeDisc, SecuROM) are untested so far. If one refuses to start with the counter on, put its exe into the exclusion list.
 - Games that only write into the primary surface with `Lock` (some early DirectDraw games) are not counted.
 
 ## Configuration
 
-`xpserver.json` next to `xpserver.exe` (other location: `--config` or `XPCTL_CONFIG`). Template: `xpserver.example.json`. Features that need an entry report `nicht konfiguriert: ...` (not configured) without it.
+`xpserver.json` next to `xpserver.exe` (other location: `--config` or `XPCTL_CONFIG`). Template: `xpserver.example.json`. Features that need an entry answer with an error of the form `nicht konfiguriert: ...` (not configured) without it.
 
 | Key | Meaning | Without entry |
 |---|---|---|
@@ -143,7 +143,7 @@ More start options: `--port N` (default 5050), `--bind ADDRESS` (default 0.0.0.0
 Needs only the [dotnet SDK](https://dotnet.microsoft.com/download) (6 or newer). Builds on macOS, Linux and Windows, the reference assemblies for .NET 3.5 come from NuGet.
 
     cd server
-    ./build.sh            # -> server/dist/xpserver.exe (+ LIESMICH.txt, xpserver.example.json)
+    ./build.sh            # -> server/dist/xpserver.exe (+ README.txt, LIESMICH.txt, xpserver.example.json)
 
 Without the script: `dotnet build -c Release`, result in `bin/Release/net35/xpserver.exe`.
 
@@ -244,6 +244,8 @@ State: before every change the current values are written to `C:\xpctl\state\vis
 The cases are JSON lines, `_ignore` hides fields that may change between two calls (free memory, time).
 
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
+
+`tests/lang` (`dotnet run` in that folder) reads the source and fails when a text of the window, the log or an error is missing in one language (`Core/Lang.cs`, tables in `Core/LangTexts.cs`). A text of the window stands in English in `T("...")` and gets its German line in `Lang.German`. A text that also travels in an answer or the log stands in German and gets its English line in `Lang.English`.
 
 `tests/holds` (`dotnet run` in that folder) lets 16 threads ask for the lock at once, 200 times, and checks expiry, older clients and the machine taken back (`Core/Holds.cs`).
 

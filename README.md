@@ -12,7 +12,7 @@ Remote control for Windows XP machines from your terminal. Built for retro PCs: 
 
 | Live window: commands, errors, activity, log | Games tab: installed vs. latest version of every known game |
 |---|---|
-| ![xpserver live window](docs/img/live-fenster.png) | ![xpserver games tab](docs/img/spiele.png) |
+| ![xpserver live window](docs/img/live-window.png) | ![xpserver games tab](docs/img/games.png) |
 
 The games tab checks every game the built-in version database knows (found via the GOG registry, registry hints and desktop shortcuts), matches it by file size first and confirms with an MD5 in the background. On the XP test machine (156 executables) the first run takes 2 s, every further run about 0.3 s. Same list in the terminal: `./xpctl.py gamecheck`.
 
@@ -22,7 +22,7 @@ The games tab checks every game the built-in version database knows (found via t
 |---|---|
 | ![FPS counter in NFS Underground](docs/img/fps-nfsu.jpg) | ![FPS counter with all four APIs](docs/img/fps-apis.png) |
 
-Note: the program itself speaks German for now. The tray UI, CLI help, command output and the screenshots are in German, the docs are in English.
+The client speaks English, German with `--lang de` or `XPCTL_LANG=de`. The window on the XP machine takes the language of Windows, German or English, and can be switched in its setup.
 
 Two parts:
 

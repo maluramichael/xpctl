@@ -213,7 +213,7 @@ class Trial:
         minutes = max(minutes, (self.held_until - time.time()) / 60)     # never shorten the lock of the caller
         rc, _, err = self.quiet(self.x.cmd_lock, status=False, owner=self.s["owner"], minutes=minutes, reason=f"{self.task} {self.s['name']}")
         if rc:
-            raise self.x.Abort(self.x.EXIT_LOCKED, err or "belegt")
+            raise self.x.Abort(self.x.EXIT_LOCKED, err or T("held"))
 
     def until_exit(self, seconds):
         """Blocks until the program has ended, at most this long. True if it has."""

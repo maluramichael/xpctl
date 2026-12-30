@@ -265,7 +265,7 @@ namespace XpServer.Ui
 
         static DialogResult Show(string cfgPath, string keyPath, bool needKey, string[] typed)
         {
-            using (var d = new DarkDialog(T("Welcome to xpserver"), T("Set it up once, then it runs by itself."), 480, needKey ? 420 : 360))
+            using (var d = new DarkDialog(T("Welcome to xpserver"), T("Set it up once, then it runs by itself."), 480, needKey ? 432 : 372))
             {
                 int y = DarkDialog.Top0;
                 d.AddText(T("This computer ({0}) can then be controlled remotely with xpctl. Only computers from the allowed network with the right password get in.", Program.Show(MyIp())), y, 32, Theme.Dim);

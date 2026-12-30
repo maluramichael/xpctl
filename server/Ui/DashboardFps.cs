@@ -133,7 +133,7 @@ namespace XpServer.Ui
             }
 
             TextRenderer.DrawText(g, T("Probe: {0}", Say(Fps.ProbeText)), Theme.Small, new Rectangle(x, h - Foot - 24, inner - 2 * Inner, 14), Theme.Faint, flags);
-            TextRenderer.DrawText(g, T("In the game: {0} changes the corner (top left, top right, bottom right, bottom left, off), {1} saves a JPEG without the counter: <exe>_YYYY-MM-DD_hh-mm-ss.jpg. Live in the terminal: xpctl.py fps",
+            TextRenderer.DrawText(g, T("In the game: {0} moves the counter to the next corner or hides it, {1} saves a JPEG without it (<exe>_YYYY-MM-DD_hh-mm-ss.jpg). In the terminal: xpctl.py fps",
                 Say(Fps.KeyName(Fps.KeyOverlay)), Say(Fps.KeyName(Fps.KeyShot))),
                 Theme.Small, new Rectangle(Pad, h - Foot, inner - 20, Foot), Theme.Faint, flags | TextFormatFlags.VerticalCenter);
         }

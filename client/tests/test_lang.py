@@ -23,7 +23,7 @@ from lang_de import DE  # noqa: E402
 FILES = [f for f in sorted(CLIENT.glob("*.py")) if f.name not in ("lang.py", "lang_de.py", "ludusavi_import.py")] + sorted((CLIENT / "savegames").glob("*.py"))
 SHOWN_BY = {"print", "Abort", "Lost", "SaveError", "error", "bad", "bad_usage"}     # what these get, somebody reads
 GERMAN = re.compile(r"[äöüßÄÖÜ]|\b(der|die|das|und|nicht|kein|keine|ist|mit|für|auf|fehlt|auch|nur|oder|ein|eine|Datei|Dateien|"
-                    r"Ordner|Befehl|gibt|statt|ohne|alle|wenn|Fehler|Verbindung|Rechner|Sicherung|Spiel|läuft)\b")
+                    r"Ordner|Befehl|gibt|statt|ohne|alle|wenn|Fehler|Verbindung|Rechner|Sicherung|Spiel|läuft|minimiert|gesperrt|belegt|frei|beendet|gestartet|gespeichert|abgelehnt)\b")
 # words of the protocol and of Windows, compared and not shown
 PROTOCOL = {"unbekannte op", "ohne Gruppe", "unverändert", "nicht installiert", "fehlt", "--alle", "alle"}
 
