@@ -168,7 +168,7 @@ namespace XpServer.Ui
                 _holdLook = Environment.TickCount;
                 try { _hold = Holds.Current(); } catch (Exception) { _hold = null; }     // folder not readable
             }
-            if (_hold != null) tip = _hold.Text(DateTime.UtcNow) + "\n" + tip;
+            if (_hold != null) tip = _hold.Text(DateTime.UtcNow) + "\n" + tip.Split('\n')[0];     // 63 characters at most
             if (tip.Length > 63) tip = tip.Substring(0, 63);
             if (tip != _lastTip) { _icon.Text = tip; _lastTip = tip; }
         }
