@@ -20,8 +20,8 @@ The fields of each op are defined in the client (`client/xpctl.py`, functions `c
 
 Ops that carry file contents run in three steps:
 
-- **put**: client `{"op": "put", "path", "size", "name", "mkdir"}`, server `{"ok": true, "ready": true, "target"}`, client sends `size` bytes in frames (256 KB), server `{"ok": true, "size", "sha256", "target"}`. The data goes to `<target>.part` first and is renamed at the end.
-- **get**: client `{"op": "get", "path"}`, server `{"ok": true, "ready": true, "size"}`, then the frames, then `{"ok": true, "size", "sha256"}`.
+- **put**: client `{"op": "put", "path", "size", "name", "mkdir"}`, server `{"ok": true, "ready": true, "target"}`, client sends `size` bytes in frames (256 KB), server `{"ok": true, "size", "sha256", "target"}`. The data goes to `<target>.part` first and is renamed at the end. After `ready` the server takes all `size` bytes before it reports an error (since v33).
+- **get**: client `{"op": "get", "path"}`, server `{"ok": true, "ready": true, "size"}`, then the frames, then `{"ok": true, "size", "sha256"}`. Exactly `size` bytes are sent, also if the file grows meanwhile; if it gets shorter the rest is zeros and the last answer is an error (since v33).
 - **shot**: like get, the payload is zlib-compressed BGR rows (24 bit, `stride` from the first answer, top row first). The client turns it into a PNG.
 - **update**: client `{"op": "update", "size", "sha256"}`, server `{"ok": true, "ready": true}`, client sends the new `xpserver.exe`, server `{"ok": true, "restarting": true}` and hands over to the new version.
 
@@ -36,6 +36,12 @@ Ops that carry file contents run in three steps:
 `{"op": "job", "id": "j1", "tail": 20, "kill": false}` returns `state`, `exit`, `pid`, `exe`, `args`, `cwd`, `started`, `seconds` (run time), `procs` (`pid` and `name` of every process still alive in the job, children included), `dir`, and `stdout` and `stderr` with `path`, `size` and the last `lines`. `state` describes the program itself, not its children: `running`, `exited` (`exit` is signed like in `run`, an access violation is `0xC0000005` = -1073741819), `killed` (by `kill`) or `lost` (it ended while no server was running, `exit` is `null`). `kill: true` ends all processes of the job first and only answers once none is left. Without `id` the answer is `jobs`, a list of all jobs without the output fields.
 
 The newest 50 jobs are kept, running ones are never deleted.
+
+## manifest (v33)
+
+`{"op": "manifest", "path": "C:\\Games\\X", "only": ["game.exe", "Data\\a.dat"]}` lists everything below a folder, the client compares it for `sync` and `fetch`. `only` (optional) limits the md5 to these names, the other files get `null`; without it every file is hashed. Known md5 come from the cache of the server (path, size and time must match).
+
+Answer: `exists` (`false` and empty lists if the folder is missing), `files` with `name` (relative, with `\`), `size`, `mtime` (`YYYY-MM-DD hh:mm:ss`, local time) and `md5`, or `name` and `error` for a file that cannot be read, `dirs` and `links` (relative names; links are junctions and are not entered) and `errors` (`name`, `error`: folders that cannot be read). More than 50000 files are an error.
 
 ## savebackup (v21)
 

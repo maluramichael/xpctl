@@ -73,19 +73,34 @@ namespace XpServer
             long got = 0;
             using (var h = SHA256.Create())
             {
-                using (var f = new FileStream(part, FileMode.Create, FileAccess.Write))
+                // An error (disk full, no access) is reported after all data arrived, otherwise the rest would be read as requests.
+                Exception bad = null;
+                FileStream f = null;
+                try
                 {
+                    try { f = new FileStream(part, FileMode.Create, FileAccess.Write); }
+                    catch (Exception e) { bad = e; }
                     while (got < size)
                     {
                         var data = c.RecvFrame();
-                        f.Write(data, 0, data.Length);
-                        h.TransformBlock(data, 0, data.Length, null, 0);
                         got += data.Length;
+                        if (bad != null) continue;
+                        try { f.Write(data, 0, data.Length); } catch (Exception e) { bad = e; }
+                        h.TransformBlock(data, 0, data.Length, null, 0);
                     }
                 }
+                finally
+                {
+                    if (f != null) try { f.Dispose(); } catch (Exception e) { bad = bad ?? e; }
+                }
                 h.TransformFinalBlock(new byte[0], 0, 0);
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(part, path);
+                try
+                {
+                    if (bad != null) throw bad;
+                    if (File.Exists(path)) File.Delete(path);
+                    File.Move(part, path);
+                }
+                catch { if (f != null) try { File.Delete(part); } catch { } throw; }
                 return J.Ok("size", got, "sha256", Server.Hex(h.Hash), "target", path);
             }
         }
@@ -96,17 +111,28 @@ namespace XpServer
             string path = r.Need("path");
             if (!File.Exists(path)) return J.Err("keine Datei: " + path);
             long size = new FileInfo(path).Length;
-            c.SendJson(J.Ok("ready", true, "size", size));
             using (var h = SHA256.Create())
             using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
+                c.SendJson(J.Ok("ready", true, "size", size));
+                // Exactly the announced bytes, also when the file grows (a log) or shrinks meanwhile.
                 var buf = new byte[Conn.Chunk];
-                int n;
-                while ((n = f.Read(buf, 0, buf.Length)) > 0)
+                long left = size;
+                string bad = null;
+                while (left > 0)
                 {
+                    int want = (int)Math.Min(buf.Length, left), n = 0;
+                    if (bad == null)
+                    {
+                        try { n = f.Read(buf, 0, want); if (n == 0) bad = "Datei wurde beim Lesen kürzer: " + path; }
+                        catch (IOException e) { bad = e.Message; }
+                    }
+                    if (bad != null) { Array.Clear(buf, 0, buf.Length); n = want; }
                     h.TransformBlock(buf, 0, n, null, 0);
                     c.SendFrame(buf, 0, n);
+                    left -= n;
                 }
+                if (bad != null) return J.Err(bad);
                 h.TransformFinalBlock(new byte[0], 0, 0);
                 return J.Ok("size", size, "sha256", Server.Hex(h.Hash));
             }

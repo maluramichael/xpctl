@@ -54,11 +54,27 @@ The client waits 30 s for an answer. Ops that take longer have their own limit (
     ./xpctl.py job --list
     ./xpctl.py put setup.exe D:\Temp\          # trailing \ means folder, --mkdir creates it
     ./xpctl.py get D:\Temp\install.log .
+    ./xpctl.py sync build D:\Games\X           # a whole folder, only what changed, see below
+    ./xpctl.py fetch D:\Games\X\logs logs      # the other way
     ./xpctl.py update                          # replace xpserver.exe on the XP machine, server restarts
 
 `run`: stdin is empty. Installers waiting for input run into the timeout (default 60 s), then the process tree is killed. The exit code is passed through, a timeout returns 124. Output is decoded with the XP machine's OEM code page.
 
 `start` (server v32): stdout and stderr go to files in `jobs\<id>\` next to `xpserver.exe`, the working directory is the exe's folder unless `--cwd` says otherwise. Options of `start` go before the exe, everything after it belongs to the program. A program that crashes can lose output its C runtime had not written yet. The jobs survive a server restart or update; `exit code lost` only happens if the program ends while no server is running. `run --detach` still exists for shell command lines, but keeps neither exit code nor output.
+
+### Folders: sync and fetch
+
+    ./xpctl.py sync LOCAL REMOTE [--delete] [--dry-run] [--exclude GLOB]...
+    ./xpctl.py fetch REMOTE LOCAL [--dry-run] [--exclude GLOB]...
+
+Both compare size and md5, transfer new and changed files over one connection, look at the XP machine again afterwards and print one line per file and a summary (server v33). If nothing changed, no file data is sent. The server remembers the md5 of files that stay the same, so only the first run over a big folder is slow.
+
+- **REMOTE** is a full path (`C:\Games\X`, `\\server\share\x`) without `..` and is created if missing. Nothing outside of it is written: names that Windows cannot store or would read as a path, and folders that are a junction on the XP machine, stop the command before the first file.
+- **`--delete`** (sync) removes files on the XP machine that are not in LOCAL, regardless of `rm_roots`. Without it they stay and are only counted. Refused for a whole drive and for an empty LOCAL.
+- **`--dry-run`** lists `neu` (new), `geändert` (changed) and `gelöscht` (deleted) and changes nothing.
+- **`--exclude`** ignores case and counts for the path from the root and for every folder or file name: `*.pdb`, `.git`, `data/cache`. Excluded files on the XP machine are not deleted either.
+- **Changed meanwhile**: a file that somebody changed or deleted on the XP machine during the copy is reported on stderr with exit code 1, the rest is still transferred. The same goes for single files that cannot be written, for example a running exe. A log that keeps growing during `fetch` is reported too, the state before is saved.
+- Empty folders are neither created nor deleted, `fetch` deletes nothing, links to folders are skipped with a note.
 
 ### Files, processes, discs
 

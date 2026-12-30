@@ -18,3 +18,5 @@ server/tests/wait/bin/
 server/tests/wait/obj/
 server/tests/jobs/bin/
 server/tests/jobs/obj/
+server/tests/manifest/bin/
+server/tests/manifest/obj/

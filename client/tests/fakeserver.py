@@ -1,6 +1,6 @@
 """A stand-in for xpserver on 127.0.0.1, so the wire can be tested without the XP machine.
 
-Speaks docs/protocol.md: login, ping, run, put, get, shot and errors. Files live in memory. Everything else is
+Speaks docs/protocol.md: login, ping, run, put, get, manifest, rm, shot and errors. Files live in memory. Everything else is
 replayed from server/tests/cases/*.jsonl: a case with "_answer" (recorded on the real machine) answers every request
 that has all of its fields, the case with the most fields wins.
 
@@ -11,6 +11,8 @@ faults maps an op, or "hello" and "login" for the two steps before it, to
   silent   say nothing more, the connection stays open (put, get, shot: in the middle of the data)
   close    drop the connection (same places)
   corrupt  flip one byte of the data (put, get, shot), so the checksum does not match
+
+after maps an op to a function(server) that runs once behind its first answer: somebody else on the XP machine.
 """
 from __future__ import annotations
 
@@ -46,11 +48,13 @@ class Drop(Exception):
 
 
 class FakeServer:
-    def __init__(self, password="test-password", files=None, faults=None):
+    def __init__(self, password="test-password", files=None, faults=None, after=None):
         self.password = password
         self.files = dict(files or {})       # Windows path -> bytes
         self.folders = {"C:\\xpctl"} | {p.rpartition("\\")[0] for p in self.files}
         self.faults = dict(faults or {})
+        self.after = dict(after or {})
+        self.links = []                      # junctions, full paths
         self.requests = []                   # every request after the login
         self.cases = load_cases()
         self.stopped = threading.Event()
@@ -81,10 +85,13 @@ class FakeServer:
                 self.requests.append(req)
                 if req["op"] == "bye":
                     return
-                handler = {"put": self._put, "get": self._get, "shot": self._shot}.get(req["op"])
+                handler = {"put": self._put, "get": self._get, "shot": self._shot, "manifest": self._manifest,
+                           "rm": self._rm}.get(req["op"])
                 if handler is None:
                     self._fault(req["op"])
-                xpctl.send_json(sock, handler(sock, req) if handler else self._replay(req))
+                answer = handler(sock, req) if handler else self._replay(req)
+                self.after.pop(req["op"], lambda srv: None)(self)
+                xpctl.send_json(sock, answer)
 
     def _fault(self, step):
         fault = self.faults.get(step)
@@ -129,6 +136,27 @@ class FakeServer:
         data = self._damage("put", data)
         self.files[path] = data
         return {"ok": True, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), "target": path}
+
+    def _manifest(self, sock, req):
+        root = req["path"].rstrip("\\") + "\\"
+        below = {p[len(root):]: d for p, d in self.files.items() if p.lower().startswith(root.lower())}
+        if not below:
+            return {"ok": True, "exists": False, "files": [], "dirs": [], "links": [], "errors": []}
+        only = req.get("only")
+        only = None if only is None else {n.lower() for n in only}
+        files = [{"name": n, "size": len(d), "mtime": "2026-12-30 20:00:00",
+                  "md5": hashlib.md5(d).hexdigest() if only is None or n.lower() in only else None}
+                 for n, d in sorted(below.items())]
+        dirs = {"\\".join(n.split("\\")[:i]) for n in below for i in range(1, n.count("\\") + 1)}
+        return {"ok": True, "exists": True, "files": files, "dirs": sorted(dirs),
+                "links": [p[len(root):] for p in self.links], "errors": []}
+
+    def _rm(self, sock, req):
+        if not req.get("force"):
+            return self._replay(req)
+        gone = [p for p in req["paths"] if self.files.pop(p, None) is not None]
+        errors = [f"{p}: gibt es nicht" for p in req["paths"] if p not in gone]
+        return {"ok": not errors, "removed": gone, "error": "; ".join(errors) or None}
 
     def _get(self, sock, req):
         if req["path"] not in self.files:
