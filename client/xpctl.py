@@ -23,6 +23,9 @@
   xpctl.py wait --window REGEX | --no-window REGEX | --process NAME | --exit PID|NAME|JOB | --file PFAD [--stable 2]
                 | --log DATEI --grep TEXT | --fps-above N  [--timeout 60] [--json]
                                                blockiert, bis es so weit ist (Exit 0, 124 = Timeout), statt ui/ps/sleep in Schleife (Server v31)
+  xpctl.py do 'ui' 'press --label "Weiter >"' 'wait --window Fertig' 'shot' [--keep-going]
+                                               mehrere Befehle über eine Verbindung, hält beim ersten Fehler an
+  xpctl.py --json BEFEHL ...                   die Antwort des Servers als eine Zeile JSON plus "exit", für jeden Befehl
   xpctl.py updates [--grep TEXT] [--json]      Hotfixes/Updates, SP-Stand, POSReady
   xpctl.py programs [--all] [--grep TEXT] [--json]   installierte Programme
   xpctl.py sysinfo [--json]                    Windows, CPU, RAM, Laufwerke, IE, DirectX, .NET
@@ -72,17 +75,20 @@ GOG-Versionen per SSH (games --gog-ssh): XPCTL_GOG_SSH (SSH-Host), XPCTL_GOG_DIR
 Desktop-Gruppen: --map DATEI oder XPCTL_GROUPS (Zuordnungsdatei, Beispiel desktop-gruppen.example.txt).
 """
 import argparse
-import fnmatch
 import contextlib
+import fnmatch
 import hashlib
 import hmac
+import io
 import json
 import math
 import os
 import re
+import shlex
 import socket
 import struct
 import sys
+import threading
 import time
 import unicodedata
 import zlib
@@ -95,14 +101,17 @@ CHUNK = 256 * 1024
 
 # Exit codes, documented in client/README.md. `run` passes the exit code of the remote command through.
 EXIT_FAILED, EXIT_USAGE, EXIT_UNREACHABLE, EXIT_AUTH, EXIT_LOCKED, EXIT_TIMEOUT = 1, 2, 3, 4, 5, 124
+# "code" of an error that arose here and not on the server, see docs/protocol.md
+ERROR_CODES = {EXIT_USAGE: "bad_request", EXIT_UNREACHABLE: "unreachable", EXIT_AUTH: "refused", EXIT_LOCKED: "busy", EXIT_TIMEOUT: "timeout"}
 
 
 class Abort(Exception):
-    """Ends the command with one line on stderr and this exit code."""
+    """Ends the command with one line on stderr and this exit code. kind: the "code" for --json."""
 
-    def __init__(self, code, text):
+    def __init__(self, code, text, kind=None):
         super().__init__(text)
         self.code = code
+        self.kind = kind or ERROR_CODES.get(code, "failed")
 
 
 class Lost(Abort):
@@ -175,15 +184,35 @@ def recv_frame(sock):
     return recv_exact(sock, n)
 
 
+# What --json prints: while a command runs, "answers" has one entry per op, several answers to one op (get, shot) merged.
+# Per thread, because the fake server of the tests uses the functions below too.
+_recorded = threading.local()
+
+
+def _answers():
+    return getattr(_recorded, "answers", None)
+
+
 def send_json(sock, obj):
     """Send a request. An op also sets how long its answers may take (read_timeout)."""
     if "op" in obj:
         _wire(sock, sock.settimeout, read_timeout(obj))
+        if _answers() is not None:
+            _answers().append({"op": obj["op"]})
     send_frame(sock, json.dumps(obj).encode("utf-8"))
 
 
-def recv_json(sock):
-    return json.loads(recv_frame(sock).decode("utf-8"))
+def recv_json(sock, login=False):
+    r = json.loads(recv_frame(sock).decode("utf-8"))
+    if _answers() and not login and isinstance(r, dict):
+        _answers()[-1].update(r)
+    return r
+
+
+def note_file(path):
+    """The local file a command wrote, for --json."""
+    if _answers():
+        _answers()[-1]["file"] = str(path)
 
 
 def mac(key: bytes, role: bytes, nonce: str) -> str:
@@ -221,13 +250,13 @@ def connect(host: str, port: int, key: bytes) -> socket.socket:
     try:
         _keepalive(sock)
         try:
-            hello = recv_json(sock)
+            hello = recv_json(sock, login=True)
         except Lost:
             raise Abort(EXIT_LOCKED, "xpserver nimmt gerade keine Verbindung an: gesperrt (Tray-Menü auf dem XP) "
                         "oder diese Adresse ist nicht erlaubt (allow in xpserver.json)") from None
         cnonce = os.urandom(16).hex()
         send_json(sock, {"auth": mac(key, b"client", hello["nonce"]), "cnonce": cnonce})
-        resp = recv_json(sock)
+        resp = recv_json(sock, login=True)
         if not resp.get("ok"):
             raise Abort(EXIT_AUTH, "Anmeldung abgelehnt (falsches Passwort?)")
         if not hmac.compare_digest(resp.get("auth", ""), mac(key, b"server", cnonce)):
@@ -535,6 +564,7 @@ def cmd_get(sock, args):
     if error:
         print("Fehler:", error, file=sys.stderr)
         return 1
+    note_file(dst)
     print(f"{size} Bytes -> {dst} (sha256 ok)")
     return 0
 
@@ -1726,6 +1756,7 @@ def cmd_productkey(sock, args):
     with os.fdopen(fd, "w") as f:
         f.write(r["key"] + "\n")
     os.chmod(out, 0o600)
+    note_file(out)
     parts = r["key"].split("-")
     ok = r["format_ok"] and len(parts) == 5 and all(len(x) == 5 for x in parts)
     print(f"Key gespeichert in {out}, Format {'ok (5x5)' if ok else 'NICHT ok'}")
@@ -1786,6 +1817,7 @@ def cmd_shot(sock, args):
         out.write_bytes(payload)
     else:
         write_png(out, r["width"], r["height"], r["stride"], zlib.decompress(bytes(payload)))
+    note_file(out)
     l, t, rr, b = r["rect"]
     s = r["scale"]
     print(f"{out}  ({r['width']}x{r['height']}, Bereich {l},{t}-{rr},{b}, Faktor {s:g}; "
@@ -1889,8 +1921,7 @@ def cmd_win(sock, args):
     rx = re.compile(args.title, re.I)
     wins = [w for w in u["windows"] if rx.search(w["text"]) and (not args.exe or w["exe"].lower() == args.exe.lower())]
     if not wins:
-        print(f"kein Fenster passt auf {args.title!r}")
-        return 1
+        raise Abort(EXIT_FAILED, f"kein Fenster passt auf {args.title!r}", "not_found")
     wins.sort(key=lambda w: w["text"].lower())
     sw, sh = u["screen"]
     rc = 0
@@ -2595,9 +2626,8 @@ def cmd_press(sock, args):
             print(f"gedrückt: \"{hit['text']}\" in {w['hwnd']:#x} \"{one(w['text'], 50)}\"")
             time.sleep(args.wait)
             return cmd_ui(sock, argparse.Namespace(hwnd=None, all=False, json=False))
-    print(f"kein aktiver Button \"{args.label}\" gefunden" + (f" (Fenster ~ {args.window})" if args.window else ""),
-          file=sys.stderr)
-    return 1
+    raise Abort(EXIT_FAILED, f"kein aktiver Button \"{args.label}\" gefunden" + (f" (Fenster ~ {args.window})" if args.window else ""),
+                "not_found")
 
 
 LOCK_DIR = r"C:\xpctl\lock"  # mkdir is atomic on Windows: whoever creates the folder holds usagi
@@ -2666,39 +2696,190 @@ def _seconds(text):
     return v
 
 
-def main() -> int:
-    """Run one command. Whatever goes wrong on the way becomes one line and an exit code, XPCTL_DEBUG=1 shows the traceback."""
+FAILURES = (Abort, OSError, EOFError, ValueError, KeyError, RuntimeError, re.error, struct.error, zlib.error)
+
+
+def explain(e):
+    """What a failure of a command means: (exit code, text, code for --json). XPCTL_DEBUG=1 shows the traceback."""
+    if os.environ.get("XPCTL_DEBUG"):
+        import traceback
+        traceback.print_exception(type(e), e, e.__traceback__)
+    if isinstance(e, Abort):
+        rc, text, kind = e.code, str(e), e.kind
+    elif isinstance(e, KeyError):
+        rc, text, kind = EXIT_FAILED, f"in der Antwort des Servers fehlt {e} (xpserver zu alt? xpctl.py update)", "failed"
+    else:
+        rc, text, kind = EXIT_FAILED, str(e) or type(e).__name__, "not_found" if isinstance(e, FileNotFoundError) else "failed"
+    return rc, " ".join(text.split()), kind
+
+
+def _dump(obj):
+    print(json.dumps(obj, ensure_ascii=False), flush=True)
+
+
+def json_answer(cmd, answers, rc, out, err, failure):
+    """The line of --json. One op: its answer. Several: "answers" and what the command would have printed ("text", or
+    "result" where that is JSON). "exit" is the exit code of xpctl.py, an "exit" of the op itself becomes "op_exit"."""
+    for a in answers:
+        if a["op"] == "productkey":
+            a.pop("key", None)              # only ever goes to the file
+    if len(answers) == 1:
+        r = {k: v for k, v in answers[0].items() if k != "op"}
+        if "exit" in r:
+            r["op_exit"] = r.pop("exit")
+        refused = r if r.get("ok") is False else None
+    else:
+        r = {"ok": rc == 0}
+        if cmd == "saves" and out[:1] in ("{", "["):
+            r["result"] = json.loads(out)
+        else:
+            r.update(text=out, answers=answers)
+        if err and rc == 0:
+            r["warnings"] = err
+        refused = next((a for a in reversed(answers) if a.get("ok") is False), None)
+    if failure:
+        r.update(ok=False, error=failure[1], code=failure[2])
+    elif refused:
+        if rc:
+            r.update(ok=False, error=refused.get("error"), code=refused.get("code") or "failed")
+    elif rc and cmd not in ("run", "wait"):     # there the exit code is the result: of the program, or the time limit
+        text = (err or out).strip()
+        r.update(ok=False, error=text[8:] if text.startswith("Fehler: ") else text, code=ERROR_CODES.get(rc, "failed"))
+    r["exit"] = rc
+    return r
+
+
+def run_command(sock, args, extra=None):
+    """Run one command: (exit code, whether the connection can go on). Failures are printed, with --json as part of its line."""
+    failure = None
+    if not args.raw:
+        try:
+            return args.fn(sock, args), True
+        except BrokenPipeError:
+            raise
+        except FAILURES as e:
+            failure = explain(e)
+            print("Fehler: " + failure[1], file=sys.stderr)
+            return failure[0], False
+    if args.cmd == "saves":
+        args.json = True                        # the client decodes the files, their raw bytes say nothing
+    if args.cmd == "fps":
+        args.once = True
+    out, err, rc = io.StringIO(), io.StringIO(), EXIT_FAILED
+    _recorded.answers = []
     try:
-        return _main()
-    except Abort as e:
-        code, text = e.code, str(e)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = args.fn(sock, args)
+    except FAILURES as e:
+        failure = explain(e)
+        rc = failure[0]
+    finally:
+        answers, _recorded.answers = _recorded.answers, None
+    _dump({**(extra or {}), **json_answer(args.cmd, answers, rc, out.getvalue(), err.getvalue(), failure)})
+    return rc, failure is None
+
+
+def split_step(text):
+    """Words of a do step. Quotes work as in a shell, a backslash is an ordinary character (Windows paths)."""
+    lex = shlex.shlex(text, posix=True, punctuation_chars=False)
+    lex.whitespace_split, lex.escape, lex.commenters = True, "", ""
+    return list(lex)
+
+
+def cmd_do(sock, args):
+    """Several commands over one connection. After a failure inside a command, or an update, the next step connects anew:
+    nobody knows what the old connection still has to say. Exit code: that of the first step that failed."""
+    first, own = 0, None
+    try:
+        for n, (text, step) in enumerate(args.steps, 1):
+            if sock is None or sock.fileno() < 0:
+                try:
+                    sock = own = connect(args.host, args.port, load_key())
+                except OSError as e:
+                    raise unreachable(args.host, args.port, e) from e
+            if not step.raw:
+                print(f"== {n}/{len(args.steps)} {text}", flush=True)
+            rc, usable = run_command(sock, step, {"step": n, "command": text})
+            sys.stdout.flush()
+            if not usable:
+                sock.close()
+                sock = None
+            first = first or rc
+            if rc and not args.keep_going:
+                left = [t for t, _ in args.steps[n:]]
+                if left:
+                    print(f"Schritt {n} fehlgeschlagen (Exit {rc}), nicht ausgeführt: " + " | ".join(left), file=sys.stderr)
+                break
+        return first
+    finally:
+        if own is not None:
+            own.close()
+
+
+class Parser(clihelp.Parser):
+    """With --json a wrong call is a JSON line too."""
+
+    def error(self, message):
+        if "--json" in sys.argv:
+            raise Abort(EXIT_USAGE, f"{self.prog}: {message}")
+        super().error(message)
+
+
+def main() -> int:
+    """Run one command. Whatever goes wrong on the way becomes one line and an exit code."""
+    args = argparse.Namespace(raw="--json" in sys.argv)     # until the arguments are parsed
+    try:
+        parse_args(args)
+        if "offline" not in args:
+            return _main(args)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out) if args.raw else contextlib.nullcontext():
+            args.offline(args)
+        if args.raw:
+            _dump({"ok": True, "text": out.getvalue(), "exit": 0})
+        return 0
     except BrokenPipeError:                         # the reader of stdout is gone (xpctl.py ls ... | head)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return EXIT_FAILED
-    except KeyError as e:
-        code, text = EXIT_FAILED, f"in der Antwort des Servers fehlt {e} (xpserver zu alt? xpctl.py update)"
-    except (OSError, EOFError, ValueError, RuntimeError, re.error, struct.error, zlib.error) as e:
-        code, text = EXIT_FAILED, str(e) or type(e).__name__
-    if os.environ.get("XPCTL_DEBUG"):
-        import traceback
-        traceback.print_exc()
-    print("Fehler: " + " ".join(text.split()), file=sys.stderr)
-    return code
+    except FAILURES as e:
+        rc, text, kind = explain(e)
+    if args.raw:
+        _dump({"ok": False, "error": text, "code": kind, "exit": rc})
+    else:
+        print("Fehler: " + text, file=sys.stderr)
+    return rc
+
+
+def _accept_json(p):
+    """--json for every command that has no --json of its own, also behind its sub commands."""
+    if "--json" not in p._option_string_actions:
+        p.add_argument("--json", dest="raw", action="store_true", default=argparse.SUPPRESS, help="Antwort des Servers als eine Zeile JSON")
+    for a in p._actions:
+        if isinstance(a, argparse._SubParsersAction):
+            for q in a.choices.values():
+                _accept_json(q)
 
 
 def build_parser():
-    ap = clihelp.Parser(prog=clihelp.PROG, usage=f"{clihelp.PROG} [--host IP] [--port N] [--read-timeout SEK] BEFEHL ...")
+    ap = Parser(prog=clihelp.PROG, usage=f"{clihelp.PROG} [--host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...")
     ap.add_argument("--host", default=os.environ.get("XPCTL_HOST"), help="IP/Name des XP-Rechners (oder XPCTL_HOST)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("XPCTL_PORT", "5050")),
                     help="Port des Servers (Standard 5050, oder XPCTL_PORT)")
     ap.add_argument("--read-timeout", type=_seconds, default=os.environ.get("XPCTL_READ_TIMEOUT") or None, metavar="SEKUNDEN",
                     help="so lange darf der Server schweigen, dann Exit 124 (Standard 30, lange Ops mehr; oder XPCTL_READ_TIMEOUT)")
+    ap.add_argument("--json", dest="raw", action="store_true",
+                    help="Antwort des Servers als eine Zeile JSON plus exit, für jeden Befehl (docs/protocol.md)")
     sub = ap.add_subparsers(dest="cmd", required=True, prog=ap.prog, metavar="BEFEHL")
 
     p = sub.add_parser("help", help="diese Übersicht, eine Gruppe (help files), ein Befehl (help lnk make) oder "
                        "die Seite für Agenten (help agents)")
     p.add_argument("topic", nargs="*", metavar="THEMA", help="agents, eine Gruppe oder ein Befehl")
     p.set_defaults(offline=lambda args: print(clihelp.help_text(ap, args.topic), end=""))
+
+    p = sub.add_parser("do", help="mehrere Befehle über eine Verbindung, hält beim ersten Fehler an")
+    p.add_argument("steps", nargs="+", metavar="'BEFEHL ...'", help="je Schritt ein Argument, z. B. 'press --label \"Weiter >\"'; \\ ist ein normales Zeichen")
+    p.add_argument("--keep-going", action="store_true", help="nach einem Fehler weitermachen (Exit-Code: der erste Fehler)")
+    p.set_defaults(fn=cmd_do)
 
     p = sub.add_parser("completion", help="Skript für die Tab-Vervollständigung ausgeben, "
                        "zsh: source <(xpctl.py completion zsh), bash: eval \"$(xpctl.py completion bash)\"")
@@ -3157,18 +3338,14 @@ def build_parser():
     p.add_argument("--force", action="store_true", help="auch fremde oder kaputte Sperre entfernen")
     p.set_defaults(fn=cmd_unlock)
 
+    for p in sub.choices.values():
+        _accept_json(p)
     return clihelp.finish(ap)
 
 
-def _main() -> int:
-    ap = build_parser()
-    args = ap.parse_args()
-    if "offline" in args:      # help, completion: no XP machine needed
-        args.offline(args)
-        return 0
+def check_args(ap, args):
+    """What argparse cannot check by itself."""
     bad_usage = clihelp.subparsers(ap)[args.cmd][0].error
-    if not args.host:
-        ap.error("kein Host: --host oder XPCTL_HOST setzen." + last_host())
     if args.cmd == "run" and not args.command:
         bad_usage("run braucht einen Befehl")
     if args.cmd == "wait":
@@ -3178,10 +3355,52 @@ def _main() -> int:
             bad_usage("--log und --grep gehören zusammen")
         if args.stable is not None and args.file is None:
             bad_usage("--stable gehört zu --file")
-    global READ_TIMEOUT
-    READ_TIMEOUT = args.read_timeout
     if args.cmd == "job" and bool(args.id) == args.list:
         bad_usage("job braucht eine Job-Nummer oder --list")
+
+
+def parse_step(ap, args, n, text):
+    """One step of do, checked before the first one runs."""
+    try:
+        words = split_step(text)
+    except ValueError:
+        ap.error(f"Schritt {n}: Anführungszeichen nicht geschlossen: {text}")
+    if not words or words[0].startswith("-") or words[0] == "do":
+        ap.error(f"Schritt {n}: Befehl erwartet: {text!r}")
+    try:
+        step = ap.parse_args(words)
+        if "offline" in step:
+            ap.error(f"{step.cmd} geht nicht als Schritt")
+        check_args(ap, step)
+    except SystemExit:
+        print(f"do: Schritt {n}, nichts ausgeführt: {text}", file=sys.stderr)
+        raise
+    step.host, step.port, step.raw = args.host, args.port, step.raw or args.raw
+    if step.cmd == "fps":
+        step.once = True
+    return text, step
+
+
+def parse_args(args):
+    ap = build_parser()
+    args.raw = False
+    try:
+        ap.parse_args(namespace=args)
+    except Abort:
+        args.raw = True
+        raise
+    if "offline" in args:       # help, completion: no XP machine needed
+        return
+    if not args.host:
+        ap.error("kein Host: --host oder XPCTL_HOST setzen." + last_host())
+    check_args(ap, args)
+    if args.cmd == "do":
+        args.steps = [parse_step(ap, args, n, text) for n, text in enumerate(args.steps, 1)]
+
+
+def _main(args) -> int:
+    global READ_TIMEOUT
+    READ_TIMEOUT = args.read_timeout
     key = load_key()
     try:
         sock = connect(args.host, args.port, key)
@@ -3189,7 +3408,7 @@ def _main() -> int:
         raise unreachable(args.host, args.port, e) from e
     remember_host(args.host, args.port)
     with sock:
-        rc = args.fn(sock, args)
+        rc = args.fn(sock, args) if args.cmd == "do" or not args.raw else run_command(sock, args)[0]
         try:
             send_json(sock, {"op": "bye"})
         except Abort:

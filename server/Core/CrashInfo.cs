@@ -166,7 +166,7 @@ namespace XpServer
             DateTime t;
             if (DateTime.TryParseExact(since.ToString().Trim().Replace('T', ' '), new[] { "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd" },
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) return t;
-            throw new OpError("since: '" + since + "' ist keine Zeit (YYYY-MM-DD [hh:mm[:ss]])");
+            throw new OpError("since: '" + since + "' ist keine Zeit (YYYY-MM-DD [hh:mm[:ss]])") { Code = ErrorCode.BadRequest };
         }
     }
 }

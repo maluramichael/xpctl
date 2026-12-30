@@ -59,7 +59,7 @@ namespace XpServer
             // last on purpose: a file or log line written right before the exit counts as the answer
             if (r.Has("exit")) { var t = r.Str("exit"); Add("exit", delegate (out string l) { return Exit(t, out l); }); }
             if (_checks.Count == 0)
-                throw new OpError("wait braucht eine Bedingung: window, no_window, process, exit, file, log + grep oder fps_above");
+                throw new OpError("wait braucht eine Bedingung: window, no_window, process, exit, file, log + grep oder fps_above") { Code = ErrorCode.BadRequest };
         }
 
         void Add(string name, Check c) { _checks.Add(new KeyValuePair<string, Check>(name, c)); }
@@ -92,7 +92,7 @@ namespace XpServer
         /// <summary>Like `cat --grep`: part of the line without case, or /regex/.</summary>
         static Predicate<string> Matcher(string g)
         {
-            if (string.IsNullOrEmpty(g)) throw new OpError("log braucht grep (Teilstring oder /regex/)");
+            if (string.IsNullOrEmpty(g)) throw new OpError("log braucht grep (Teilstring oder /regex/)") { Code = ErrorCode.BadRequest };
             if (g.Length > 2 && g.StartsWith("/") && g.EndsWith("/"))
             {
                 var rx = Rx(g.Substring(1, g.Length - 2));

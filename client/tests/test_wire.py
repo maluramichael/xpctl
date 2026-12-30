@@ -74,7 +74,7 @@ class Wire(unittest.TestCase):
         self.addCleanup(sock.close)
         for op in ("gibtsnicht", "nope"):    # the connection survives an error
             xpctl.send_json(sock, {"op": op})
-            self.assertEqual({"ok": False, "error": f"unbekannte op: {op}"}, xpctl.recv_json(sock))
+            self.assertEqual({"ok": False, "error": f"unbekannte op: {op}", "code": "unknown_op"}, xpctl.recv_json(sock))
 
     # transfers
 

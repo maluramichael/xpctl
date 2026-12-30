@@ -292,7 +292,7 @@ namespace XpServer
         {
             if (Low(name).EndsWith(".lnk") && (name.Contains("\\") || name.Contains("/")))
             {
-                if (!Exists(name)) throw new OpError("keine Datei: " + name);
+                if (!Exists(name)) throw new OpError("keine Datei: " + name) { Code = ErrorCode.NotFound };
                 return name;
             }
             var links = AllLinks();
@@ -314,7 +314,7 @@ namespace XpServer
                     }
                     tail = ": " + string.Join(", ", b.ToArray());
                 }
-                throw new OpError(string.Format("'{0}' passt auf {1} Verknüpfungen{2}", name, hits.Count, tail));
+                throw new OpError(string.Format("'{0}' passt auf {1} Verknüpfungen{2}", name, hits.Count, tail)) { Code = hits.Count == 0 ? ErrorCode.NotFound : ErrorCode.BadRequest };
             }
             return hits[0];
         }
@@ -439,7 +439,7 @@ namespace XpServer
                 try { l.Set(null, null, null, null, r.Int("show")); l.Save(); }
                 finally { l.Close(); }
             }
-            else return J.Err("unbekannte lnk-Aktion: " + act);
+            else return J.Err("unbekannte lnk-Aktion: " + act, ErrorCode.BadRequest);
             ShellRefresh(DirName(path));
             var res = LnkRead(path);
             res["icon_used"] = IconOf(res);
@@ -577,7 +577,7 @@ namespace XpServer
                 msgs.Add(moved + " verschoben");
                 DesktopF5();
             }
-            else return J.Err("unbekannte desk-Aktion: " + act);
+            else return J.Err("unbekannte desk-Aktion: " + act, ErrorCode.BadRequest);
             ShellRefresh(au);
             return J.Ok("messages", msgs);
         }
@@ -639,7 +639,7 @@ namespace XpServer
                     {
                         var ns = new List<string>();
                         foreach (var t in hits) ns.Add(t.Name);
-                        throw new OpError(string.Format("'{0}' passt auf {1} Icons: {2}", name, hits.Count, string.Join(", ", ns.ToArray())));
+                        throw new OpError(string.Format("'{0}' passt auf {1} Icons: {2}", name, hits.Count, string.Join(", ", ns.ToArray()))) { Code = hits.Count == 0 ? ErrorCode.NotFound : ErrorCode.BadRequest };
                     }
                     return hits[0];
                 };
@@ -694,7 +694,7 @@ namespace XpServer
                         setpos(sel[col].I, xy[0], xy[1]);
                     }
                 }
-                else if (act != "list") return J.Err("unbekannte deskpos-Aktion: " + act);
+                else if (act != "list") return J.Err("unbekannte deskpos-Aktion: " + act, ErrorCode.BadRequest);
                 var rows = new List<object>();
                 foreach (var t in items())
                     rows.Add(J.O("name", t.Name, "x", (long)t.X, "y", (long)t.Y,

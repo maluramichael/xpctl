@@ -24,3 +24,5 @@ server/tests/manifest/bin/
 server/tests/manifest/obj/
 server/tests/crash/bin/
 server/tests/crash/obj/
+server/tests/errorcode/bin/
+server/tests/errorcode/obj/

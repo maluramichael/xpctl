@@ -67,7 +67,7 @@ namespace XpServer.Ops
             if (p.Length == 0) return "";
             bool drive = p.Length >= 3 && char.IsLetter(p[0]) && p[1] == ':' && p[2] == '\\';
             bool unc = p.StartsWith(@"\\") && p.Length > 2;
-            if (!drive && !unc) throw new OpError("Zielordner muss ein absoluter Pfad sein (z. B. Z:\\saves oder \\\\vault\\saves): " + p);
+            if (!drive && !unc) throw new OpError("Zielordner muss ein absoluter Pfad sein (z. B. Z:\\saves oder \\\\vault\\saves): " + p) { Code = ErrorCode.BadRequest };
             return p.Length > 3 ? p.TrimEnd('\\') : p;
         }
 
@@ -257,21 +257,21 @@ namespace XpServer.Ops
                 foreach (var id in ids)
                 {
                     var g = db.Find(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
-                    if (g == null) throw new OpError("unbekanntes Spiel " + id + ". Bekannt: " + string.Join(", ", db.ConvertAll(x => x.Id).ToArray()));
+                    if (g == null) throw new OpError("unbekanntes Spiel " + id + ". Bekannt: " + string.Join(", ", db.ConvertAll(x => x.Id).ToArray())) { Code = ErrorCode.NotFound };
                     pick.Add(g);
                 }
             string dest = destOverride != null ? CleanTarget(destOverride) : Target;
             if (string.IsNullOrEmpty(dest) && !listOnly)
-                throw new OpError("kein Zielordner eingestellt (xpserver-Fenster, Reiter Sicherung, oder xpctl.py saves target ORDNER)");
+                throw new OpError("kein Zielordner eingestellt (xpserver-Fenster, Reiter Sicherung, oder xpctl.py saves target ORDNER)") { Code = ErrorCode.NotConfigured };
             if (!listOnly && !Directory.Exists(dest))
-                throw new OpError("Zielordner gibt es nicht: " + dest + " (Laufwerk verbunden, Freigabe erreichbar?). Nichts gesichert.");
+                throw new OpError("Zielordner gibt es nicht: " + dest + " (Laufwerk verbunden, Freigabe erreichbar?). Nichts gesichert.") { Code = ErrorCode.NotFound };
 
             var job = new Job { Dest = dest, ListOnly = listOnly };
             foreach (var g in pick) job.Games.Add(new GameResult { Id = g.Id, Title = g.Title });
             if (!listOnly)                                // nur anzeigen sperrt nichts
                 lock (BusyLock)
                 {
-                    if (_running != null) throw new OpError("es läuft schon eine Sicherung (seit " + _running.When.ToString("HH:mm:ss") + ")");
+                    if (_running != null) throw new OpError("es läuft schon eine Sicherung (seit " + _running.When.ToString("HH:mm:ss") + ")") { Code = ErrorCode.Busy };
                     _running = job;
                 }
             try
@@ -507,7 +507,7 @@ namespace XpServer.Ops
             string dest = r.Has("dest") ? r.Str("dest") : null;
             bool dialog = !r.Has("dialog") || r.Bool("dialog");
             try { return Run(ids, dest, r.Bool("list"), true, dialog).ToJ(); }
-            catch (OpError e) { return J.Err(e.Message); }   // Meldung für Menschen, ohne Python-Typ davor
+            catch (OpError e) { return J.Err(e.Message, e.Code); }   // Meldung für Menschen, ohne Python-Typ davor
         }
 
         [Op("savetarget")]
@@ -515,7 +515,7 @@ namespace XpServer.Ops
         {
             if (r.Has("set"))
                 try { Target = CleanTarget(r.Str("set")); }
-                catch (OpError e) { return J.Err(e.Message); }
+                catch (OpError e) { return J.Err(e.Message, e.Code); }
             string t = Target;
             var j = J.Ok("dest", t, "exists", t != null && Directory.Exists(t));
             var db = Db();

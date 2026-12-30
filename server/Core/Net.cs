@@ -207,7 +207,7 @@ namespace XpServer
                     Handler h;
                     if (op == null || !Ops.TryGetValue(op, out h))
                     {
-                        c.SendJson(J.O("ok", false, "error", "unbekannte op: " + (op ?? "None")));
+                        c.SendJson(J.Err("unbekannte op: " + (op ?? "None"), ErrorCode.UnknownOp));
                         continue;
                     }
                     string desc = Describe(raw);
@@ -219,11 +219,12 @@ namespace XpServer
                     try { resp = h(c, req); }
                     catch (EndOfConnection) { throw; }
                     catch (SocketException) { throw; }
-                    catch (Exception e) { resp = J.Err(ErrText(e)); }
+                    catch (Exception e) { resp = J.Err(ErrText(e), ErrorCode.Of(e)); }
                     finally { Interlocked.Decrement(ref ActiveOps); }
                     bool ok = resp.ContainsKey("ok") && Py.Truthy(resp["ok"]);
                     if (!ok)
                     {
+                        if (!resp.ContainsKey("code") || resp["code"] == null) resp["code"] = ErrorCode.Failed;
                         Interlocked.Increment(ref ErrorsTotal);
                         Log.Write("  Fehler: " + Py.Repr(resp.ContainsKey("error") ? resp["error"] : null), LogKind.Error, ip);
                     }
@@ -298,7 +299,7 @@ namespace XpServer
             if (!FixedEq(got, Mac("client", nonce)))
             {
                 Thread.Sleep(1000);
-                c.SendJson(J.O("ok", false, "error", "auth"));
+                c.SendJson(J.Err("auth", ErrorCode.Refused));
                 return false;
             }
             string cnonce = resp.ContainsKey("cnonce") ? Py.Repr(resp["cnonce"]) : "";

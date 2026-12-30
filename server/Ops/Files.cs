@@ -164,7 +164,7 @@ namespace XpServer
         static OpError WinErr(int code, string path)
         {
             string t = code == 5 || code == 32 ? "PermissionError" : (code == 2 || code == 3 ? "FileNotFoundError" : "OSError");
-            return new OpError(t, string.Format("[WinError {0}] {1}: {2}", code, WinMsg(code), PyRepr(path)));
+            return new OpError(t, string.Format("[WinError {0}] {1}: {2}", code, WinMsg(code), PyRepr(path))) { Code = code == 32 ? ErrorCode.Busy : null };
         }
 
         static int MissingCode(string path)
@@ -272,7 +272,7 @@ namespace XpServer
         {
             string root = r.Need("path");
             string stop = root.Length >= 2 && root[1] == ':' ? Common.RipGuard(r, root.Substring(0, 2)) : null;
-            if (stop != null) return J.Err(stop);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
             var x = new LsCtx();
             x.Pats = r.Strs("patterns");
             x.Depth = r.Has("recurse") ? r.Int("recurse") : 0;
@@ -286,7 +286,7 @@ namespace XpServer
                 l.Add(J.O("path", root, "size", fi.Length, "mtime", Stamp(fi.LastWriteTimeUtc), "dir", false));
                 return J.Ok("entries", l, "total", fi.Length, "truncated", false);
             }
-            if (!Directory.Exists(root)) return J.Err("gibt es nicht: " + root);
+            if (!Directory.Exists(root)) return J.Err("gibt es nicht: " + root, ErrorCode.NotFound);
             x.BaseDepth = CountBs(root.TrimEnd('\\'));
             LsWalk(x, root);
             var outL = x.Out.Count > x.Limit ? x.Out.GetRange(0, (int)x.Limit) : x.Out;
@@ -426,12 +426,12 @@ namespace XpServer
                 else
                     foreach (var p in procs) if (Lower((string)p["name"]) == Lower(t)) targets.Add(p);
             }
-            if (targets.Count == 0) return J.Err("kein passender Prozess");
+            if (targets.Count == 0) return J.Err("kein passender Prozess", ErrorCode.NotFound);
             bool force = r.Bool("force");
             var blocked = new List<string>();
             foreach (var p in targets)
                 if (Array.IndexOf(NoKill, Lower((string)p["name"])) >= 0 && !force) blocked.Add(p["name"] + " " + p["pid"]);
-            if (blocked.Count > 0) return J.Err("geschützt (force nötig): " + string.Join(", ", blocked.ToArray()));
+            if (blocked.Count > 0) return J.Err("geschützt (force nötig): " + string.Join(", ", blocked.ToArray()), ErrorCode.Refused);
             var res = new List<J>();
             bool tree = r.Bool("tree");
             foreach (var p in targets)
@@ -491,8 +491,8 @@ namespace XpServer
         {
             string root = r.Need("path");
             string stop = root.Length >= 2 && root[1] == ':' ? Common.RipGuard(r, root.Substring(0, 2)) : null;
-            if (stop != null) return J.Err(stop);
-            if (File.Exists(root)) return J.Err("kein Ordner: " + root);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
+            if (File.Exists(root)) return J.Err("kein Ordner: " + root, ErrorCode.BadRequest);
             var none = new List<object>();
             if (!Directory.Exists(root))
                 return J.Ok("exists", false, "files", none, "dirs", none, "links", none, "errors", none);
@@ -608,6 +608,7 @@ namespace XpServer
             if (!r.Raw.ContainsKey("paths")) throw new OpError("KeyError", "'paths'");
             var removed = new List<object>();
             var errors = new List<string>();
+            string code = null;   // of the first error
             string au = Common.AllUsersDesktop, me = Common.MyDesktop;
             var roots = new List<string>();
             foreach (var p in Cfg.Strs("rm_roots")) roots.Add(Lower(p.TrimEnd('\\')) + "\\");
@@ -626,13 +627,14 @@ namespace XpServer
                 {
                     errors.Add(p + ": außerhalb der freigegebenen Ordner (" + (roots.Count > 0 ? "force nötig" :
                         "nicht konfiguriert: \"rm_roots\" in " + Cfg.Name + ", sonst force") + ")");
+                    code = code ?? (roots.Count > 0 ? ErrorCode.Refused : ErrorCode.NotConfigured);
                     continue;
                 }
                 try
                 {
                     if (Directory.Exists(full))
                     {
-                        if (!r.Bool("recurse")) { errors.Add(p + ": Ordner, recurse nötig"); continue; }
+                        if (!r.Bool("recurse")) { errors.Add(p + ": Ordner, recurse nötig"); code = code ?? ErrorCode.Refused; continue; }
                         ClearReadOnly(full);   // Dateien von CD-Installationen sind oft schreibgeschützt
                         Directory.Delete(full, true);
                     }
@@ -643,12 +645,14 @@ namespace XpServer
                     }
                     removed.Add(full);
                 }
-                catch (OpError e) { errors.Add(p + ": " + e.Message); }
-                catch (UnauthorizedAccessException) { errors.Add(p + ": " + WinErr(5, full).Message); }
-                catch (IOException e) { errors.Add(p + ": " + e.Message); }
+                catch (OpError e) { errors.Add(p + ": " + e.Message); code = code ?? ErrorCode.Of(e); }
+                catch (UnauthorizedAccessException) { errors.Add(p + ": " + WinErr(5, full).Message); code = code ?? ErrorCode.Refused; }
+                catch (IOException e) { errors.Add(p + ": " + e.Message); code = code ?? ErrorCode.Of(e); }
             }
-            return J.O("ok", errors.Count == 0, "removed", removed,
+            var res = J.O("ok", errors.Count == 0, "removed", removed,
                 "error", errors.Count > 0 ? string.Join("; ", errors.ToArray()) : null);
+            if (errors.Count > 0) res["code"] = code;
+            return res;
         }
 
         // ---------- disc ----------
@@ -713,9 +717,9 @@ namespace XpServer
         {
             string drive = Common.CdDrive(r);
             string stop = Common.RipGuard(r, drive);
-            if (stop != null) return J.Err(stop);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
             string label = Common.VolLabel(drive);
-            if (label == null) return J.Err("kein Medium in " + drive);
+            if (label == null) return J.Err("kein Medium in " + drive, ErrorCode.NotFound);
             string root = drive + "\\";
             var names = new List<string>();
             foreach (var e in new DirectoryInfo(root).GetFileSystemInfos()) names.Add(e.Name);
@@ -842,9 +846,9 @@ namespace XpServer
                 if (!Directory.Exists(target))
                     throw new OpError("NotADirectoryError", "[WinError 267] Der Verzeichnisname ist ungültig: " + PyRepr(target));
                 if (new DirectoryInfo(target).GetFileSystemInfos().Length > 0)
-                    return J.Err("Zielordner existiert und ist nicht leer: " + target + " (fremde Dateien? sonst --force)");
+                    return J.Err("Zielordner existiert und ist nicht leer: " + target + " (fremde Dateien? sonst --force)", ErrorCode.Refused);
             }
-            if (!File.Exists(setup) && !Directory.Exists(setup)) return J.Err("Installer nicht gefunden: " + setup);
+            if (!File.Exists(setup) && !Directory.Exists(setup)) return J.Err("Installer nicht gefunden: " + setup, ErrorCode.NotFound);
             string kind = r.Or("kind", "auto");
             if (kind == "auto") kind = InstallerKind(setup);
             if (detect) return J.Ok("kind", kind);

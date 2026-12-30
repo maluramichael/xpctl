@@ -7,5 +7,5 @@
 {"op": "run", "cmd": "ping -n 5 127.0.0.1", "timeout": 1, "_ignore": ["stdout"], "_answer": {"ok": true, "exit": 1, "timed_out": true, "stdout": "\r\r\nPinging 127.0.0.1 with 32 bytes of data:\r\r\n\r\r\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\r\r\nReply from 127.0.0.1: bytes=32 time<1ms TTL=128\r\r\n", "stderr": ""}}
 {"op": "run", "cmd": "type C:\\gibtsnicht.txt", "_answer": {"ok": true, "exit": 1, "timed_out": false, "stdout": "", "stderr": "The system cannot find the file specified.\r\n"}}
 {"op": "get", "path": "C:\\xpctl\\xpctl.key"}
-{"op": "get", "path": "C:\\gibtsnicht.txt", "_answer": {"ok": false, "error": "keine Datei: C:\\gibtsnicht.txt"}}
-{"op": "gibtsnicht", "_answer": {"ok": false, "error": "unbekannte op: gibtsnicht"}}
+{"op": "get", "path": "C:\\gibtsnicht.txt", "_answer": {"ok": false, "error": "keine Datei: C:\\gibtsnicht.txt", "code": "not_found"}}
+{"op": "gibtsnicht", "_answer": {"ok": false, "error": "unbekannte op: gibtsnicht", "code": "unknown_op"}}

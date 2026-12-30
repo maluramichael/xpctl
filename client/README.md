@@ -59,6 +59,25 @@ Code 3 says whether the machine answers at all (port closed, only ping, only an 
 
 The client waits 30 s for an answer. Ops that take longer have their own limit (`OP_SECONDS` in `xpctl.py`, for example 7200 s for `copy` and `ripiso`, 1800 s for `saves backup` and `saves restore`) plus 10 s, `run`, `wait` and `install` their `--timeout` plus 10 s. `run --timeout 0` has no limit, only TCP keep-alive notices there after about a minute that the machine is gone. After 124 the op may still be running on the XP machine. `--read-timeout 5` (before the command) replaces all of these limits.
 
+## Several commands in one run
+
+    ./xpctl.py do 'ui' 'press --label "Next >"' 'wait --window Finished' 'shot'
+    ./xpctl.py do --keep-going 'kill game.exe' 'rm C:\Temp\game.log' 'start D:\Game\game.exe'
+
+`do` runs every step over one connection, instead of a new Python, connection and login for each. It prints a header per step (`== 2/4 press ...`), stops at the first step with an exit code other than 0 and names the steps left out. `--keep-going` runs them all. The exit code is that of the first step that failed. All steps are checked before the first one runs, a wrong one ends with 2 and nothing happened. Quotes work as in a shell, a backslash is an ordinary character. If a step breaks the connection or restarts the server (`update`), the next one connects again. `fps` measures once.
+
+## JSON
+
+`./xpctl.py --json COMMAND ...` prints one line: the answer of the server ([`../docs/protocol.md`](../docs/protocol.md)) plus `exit`, the exit code of `xpctl.py`. It works for every command, and `--json` may also stand behind the command (`run --json CMD`, before the remote command).
+
+- An `exit` of the op itself (`run`, `job`, `install`) is called `op_exit`.
+- `get`, `shot` and `productkey` add `file`, the local file they wrote. The product key itself is never printed.
+- A command that needs several ops (`press --label`, `win tile`, `sync`, `lock`) prints `ok`, `text` (its normal output) and `answers`, one entry per op. `saves` prints the decoded data as `result`.
+- Errors, also those of the client, are `{"ok": false, "error": "...", "code": "not_found", "exit": 1}`. The codes are listed in [`../docs/protocol.md`](../docs/protocol.md#error-codes-v36).
+- `do` prints one line per step, with `step` and `command` in front.
+
+Commands that had a `--json` before (`ui --json`, `programs --json`, ...) keep their own format when it stands behind them, with filters applied and errors on stderr. `games --json FILE` still writes a file.
+
 ## Commands
 
     ./xpctl.py run tasklist

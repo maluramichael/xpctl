@@ -20,6 +20,15 @@ import xpctl  # noqa: E402
 
 KEY = b"secret"
 
+# One call of every command. FILE is a local file, KEY one to write.
+COMMANDS = """ping | do ping | run dir | ui | wait --window a | shot | click 1 2 | press 1 | press --label OK | settext 1 a | type a | key ENTER | focus 1
+            | close 1 | win tile x | win move 1 0 0 9 9 | updates | programs | sysinfo | temps | fps --once | uxtheme | visualstyle | saves
+            | saves backup | saves restore d2 | saves target | saves nfsu | reg HKLM | settings | productkey --out KEY | update | migrate
+            | lnk show a | desk list | deskpos list | mount a | unmount | eject | vol | ripiso a | ripcd a b | toc | pesec a
+            | driver list | games | gamecheck | gamecheck --push-db | ls a | cat a | ps | kill 1 | hash a | copy a b | rm a
+            | disc | setupapi | uninstall a | ver a | nv | ini k f | install a b | lock me | lock --status | unlock me
+            | start a | job j1 | job --list | crash | get a FILE | put FILE a""".split("|")
+
 
 class Server:
     """Accepts connections and plays one script: silent, locked, login (then answers), close, wrong."""
@@ -105,16 +114,9 @@ class ErrorTest(unittest.TestCase):
     def test_closed_connection_is_one_line_for_every_command(self):
         local = Path(self.home) / "file"
         local.write_text("x")
-        commands = """ping | run dir | ui | wait --window a | shot | click 1 2 | press 1 | press --label OK | settext 1 a | type a | key ENTER | focus 1
-            | close 1 | win tile x | win move 1 0 0 9 9 | updates | programs | sysinfo | temps | fps --once | uxtheme | visualstyle | saves
-            | saves backup | saves restore d2 | saves target | saves nfsu | reg HKLM | settings | productkey --out KEY | update | migrate
-            | lnk show a | desk list | deskpos list | mount a | unmount | eject | vol | ripiso a | ripcd a b | toc | pesec a
-            | driver list | games | gamecheck | gamecheck --push-db | ls a | cat a | ps | kill 1 | hash a | copy a b | rm a
-            | disc | setupapi | uninstall a | ver a | nv | ini k f | install a b | lock me | lock --status | unlock me
-            | start a | job j1 | job --list | crash | get a FILE | put FILE a""".split("|")
         for script in ("close", "half"):
             port = self.server(script)
-            todo = commands if script == "close" else commands[:3]
+            todo = COMMANDS if script == "close" else COMMANDS[:3]
             with ThreadPoolExecutor(4) as pool:
                 jobs = [(c, pool.submit(self.run_client, port, *[str(local) if a in ("FILE", "KEY") else a for a in c.split()]))
                         for c in todo]
@@ -126,8 +128,7 @@ class ErrorTest(unittest.TestCase):
         src = (CLIENT / "xpctl.py").read_text(encoding="utf-8")
         import re
         names = set(re.findall(r'    (?:p = )?sub\.add_parser\("(\w+)"', src))
-        mine = Path(__file__).read_text(encoding="utf-8")
-        listed = {c.split()[0] for c in mine.split('commands = """')[1].split('"""')[0].split("|")}
+        listed = {c.split()[0] for c in COMMANDS}
         self.assertEqual(names - {"help", "completion"}, listed)     # these two need no connection
 
     def test_locked_server_and_wrong_password(self):

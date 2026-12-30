@@ -55,7 +55,7 @@ namespace XpServer.Ops
                 case "status": return Status(null);
                 case "patch": return Apply(true);
                 case "restore": return Apply(false);
-                default: return J.Err("unbekannte Aktion '" + action + "' (status, patch, restore)");
+                default: return J.Err("unbekannte Aktion '" + action + "' (status, patch, restore)", ErrorCode.BadRequest);
             }
         }
 
@@ -162,7 +162,7 @@ namespace XpServer.Ops
             var cache = Load("dllcache", Cache());
             var spf = Load("servicepackfiles", Spf());
             var all = new[] { sys, cache, spf };
-            if (!sys.Exists) return J.Err("system32\\uxtheme.dll fehlt");
+            if (!sys.Exists) return J.Err("system32\\uxtheme.dll fehlt", ErrorCode.NotFound);
             foreach (var cp in all)
                 if (cp.Exists && cp.State == UxThemePatch.StateUnknown)
                     return J.Err(cp.Name + ": uxtheme.dll mit md5 " + cp.Md5 + " (Version " + cp.Version + ") ist weder das Original " +
@@ -170,7 +170,7 @@ namespace XpServer.Ops
 
             var pend = ReadPending();
             if (pend.Sys32 && !pend.Ours)
-                return J.Err("für system32\\uxtheme.dll steht schon ein fremder Austausch an (PendingFileRenameOperations), nichts geändert");
+                return J.Err("für system32\\uxtheme.dll steht schon ein fremder Austausch an (PendingFileRenameOperations), nichts geändert", ErrorCode.Refused);
 
             // Original beschaffen: Sicherung, sonst eine unveränderte Kopie (die dann zur Sicherung wird)
             string bp = BackupPath();
@@ -188,7 +188,7 @@ namespace XpServer.Ops
                 foreach (var cp in all)
                     if (cp.Exists && cp.State == UxThemePatch.StateOriginal) { orig = cp.Data; break; }
                 if (orig == null)
-                    return J.Err("keine Originaldatei vorhanden (weder Sicherung noch unveränderte Kopie), nichts geändert");
+                    return J.Err("keine Originaldatei vorhanden (weder Sicherung noch unveränderte Kopie), nichts geändert", ErrorCode.NotFound);
                 Directory.CreateDirectory(Path.GetDirectoryName(bp));
                 File.WriteAllBytes(bp, orig);
                 if (UxThemePatch.Md5(File.ReadAllBytes(bp)) != UxThemePatch.OriginalMd5)

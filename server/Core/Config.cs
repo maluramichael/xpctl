@@ -50,7 +50,7 @@ namespace XpServer
         {
             var v = Get(key);
             if (!Py.Truthy(v))
-                throw new OpError(string.Format("nicht konfiguriert: \"{0}\" ({1}) in {2}", key, what, Name));
+                throw new OpError(string.Format("nicht konfiguriert: \"{0}\" ({1}) in {2}", key, what, Name)) { Code = ErrorCode.NotConfigured };
             return Convert.ToString(v);
         }
     }

@@ -149,7 +149,7 @@ class CompletionTest(unittest.TestCase):
         self.assertIn("--read-timeout", self.complete(shell, "--"))
         self.assertEqual(["show", "make", "launcher", "icon", "style"], self.complete(shell, "lnk", ""))
         self.assertIn("--no-group", self.complete(shell, "lnk", "make", "Name", "--"))
-        self.assertEqual({"--help", "--dry-run", "--exclude", "--delete"}, set(self.complete(shell, "sync", "a", "--")))
+        self.assertEqual({"--help", "--dry-run", "--exclude", "--delete", "--json"}, set(self.complete(shell, "sync", "a", "--")))
         self.assertEqual(["normal", "max", "min"], self.complete(shell, "lnk", "style", "Name", ""))
         self.assertEqual(["auto", "inno", "nsis", "msi"], self.complete(shell, "install", "--kind", ""))
         self.assertIn("agents", self.complete(shell, "help", ""))

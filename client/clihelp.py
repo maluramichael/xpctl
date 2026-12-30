@@ -25,6 +25,8 @@ GROUPS = {
         "job": ("Zustand und Ausgabe eines Jobs", "job j3 --tail 50", "job j3 --kill"),
         "wait": ("auf Fenster, Datei, Log warten", "wait --window Setup --timeout 120",
                  r"wait --log 'D:\Game\game.log' --grep 'level loaded'"),
+        "do": ("mehrere Befehle, eine Verbindung", "do ui \"press --label 'Weiter >'\" 'wait --window Fertig' shot",
+               "do --keep-going ps 'kill game.exe' ui"),
         "crash": ("warum ein Programm starb", "crash --exe game.exe", "crash --since 2h --get dumps"),
         "lock": ("Rechner für dich belegen", "lock mein-name --minutes 30", "lock --status"),
         "unlock": ("Rechner wieder freigeben", "unlock mein-name", "unlock mein-name --force"),
@@ -111,6 +113,11 @@ Zuerst Text, dann Bild
   xpctl.py press --label 'Weiter >'     Button per Beschriftung, zeigt danach den nächsten Dialog
   xpctl.py shot                         nur wenn ui keine Controls zeigt oder das Bild selbst zählt
   Statt run mit dir, type, tasklist, taskkill, xcopy, del: ls, cat, ps, kill, copy, rm.
+
+Mehrere Befehle in einem Aufruf, Antwort als JSON
+  xpctl.py do ui 'press --label OK' shot   eine Verbindung, hält beim ersten Fehler an (--keep-going: nicht)
+  xpctl.py ps --json                       Antwort als eine Zeile, Fehler mit festem "code". Für alle Befehle
+                                           gleich, wenn --json vor dem Befehl steht
 
 Warten statt pollen
   Nie ui, ps oder sleep in einer Schleife. Ein Aufruf blockiert, bis es so weit ist (Exit 0, 124 = Zeitlimit):
@@ -205,7 +212,7 @@ def finish(ap):
         for q, about in subparsers(p).values():
             q.description = about
         if name == "help":
-            p._actions[-1].topics = topics(ap)      # for the completion, help_text() checks them itself
+            next(a for a in p._actions if a.dest == "topic").topics = topics(ap)      # for the completion, help_text() checks them itself
     return ap
 
 
@@ -218,7 +225,7 @@ def overview(ap, width=None):
     new = {n: textwrap.shorten(t, SHORT, placeholder="…") for n, (_, t) in cmds.items() if entry(n) is None}
     if new:
         groups["new"] = new
-    out = [f"{PROG} [--host IP] [--port N] [--read-timeout SEK] BEFEHL ...   Host sonst aus XPCTL_HOST"]
+    out = [f"{PROG} [--host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...   Host sonst aus XPCTL_HOST"]
     for g, c in groups.items():
         if width < WIDTH:
             out += textwrap.wrap(" ".join(c), max(width, 40), initial_indent=f"{g:<8}", subsequent_indent=" " * 8)
