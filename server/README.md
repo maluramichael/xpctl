@@ -240,6 +240,8 @@ The cases are JSON lines, `_ignore` hides fields that may change between two cal
 
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 
+`tests/wait` (`dotnet run` in that folder) checks every condition of the `wait` op and the time-out with stubbed probes and a stubbed clock (`Core/Wait.cs`; the real probes are in `Ops/Wait.cs`).
+
 `tests/uxtheme` (`dotnet run` in that folder) checks the byte patch and the PE checksum with synthetic data, and with the real file if `~/development/projects/themeloom-fixtures/uxtheme-5512.dll` exists (the Microsoft file is never part of this repo).
 
 `tests/visualstyle` (`dotnet run` in that folder) checks the style state parsing, the JSON backup round trip and the HRESULT text, and with the real DLL that ordinal 65 sits at RVA `0x2C2A5` and reads four stack arguments.

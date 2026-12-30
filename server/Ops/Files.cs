@@ -128,7 +128,7 @@ namespace XpServer
         }
 
         /// <summary>str.splitlines().</summary>
-        static List<string> SplitLines(string s)
+        internal static List<string> SplitLines(string s)
         {
             var r = new List<string>();
             int start = 0, n = s.Length;
@@ -148,7 +148,7 @@ namespace XpServer
         }
 
         /// <summary>_decode: utf-8, dann cp1252 (streng), sonst latin1.</summary>
-        static string Decode(byte[] data)
+        internal static string Decode(byte[] data)
         {
             try { return new UTF8Encoding(false, true).GetString(data); } catch (ArgumentException) { }
             bool ok = true;
@@ -190,7 +190,7 @@ namespace XpServer
             return "OSError";
         }
 
-        static FileStream OpenRead(string path)
+        internal static FileStream OpenRead(string path)
         {
             return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         }
@@ -201,7 +201,7 @@ namespace XpServer
             using (var h = MD5.Create()) return Server.Hex(h.ComputeHash(f));
         }
 
-        static byte[] ReadAll(FileStream f)
+        internal static byte[] ReadAll(FileStream f)
         {
             var ms = new MemoryStream();
             var buf = new byte[65536];

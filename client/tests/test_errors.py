@@ -105,7 +105,7 @@ class ErrorTest(unittest.TestCase):
     def test_closed_connection_is_one_line_for_every_command(self):
         local = Path(self.home) / "file"
         local.write_text("x")
-        commands = """ping | run dir | ui | shot | click 1 2 | press 1 | press --label OK | settext 1 a | type a | key ENTER | focus 1
+        commands = """ping | run dir | ui | wait --window a | shot | click 1 2 | press 1 | press --label OK | settext 1 a | type a | key ENTER | focus 1
             | close 1 | win tile x | win move 1 0 0 9 9 | updates | programs | sysinfo | temps | fps --once | uxtheme | visualstyle | saves
             | saves backup | saves restore d2 | saves target | saves nfsu | reg HKLM | settings | productkey --out KEY | update | migrate
             | lnk show a | desk list | deskpos list | mount a | unmount | eject | vol | ripiso a | ripcd a b | toc | pesec a
@@ -169,7 +169,7 @@ class ErrorTest(unittest.TestCase):
     def test_limit_per_op(self):
         for req, want in (({"op": "ping"}, 30), ({"op": "run", "timeout": 300}, 310), ({"op": "run", "timeout": 0}, None),
                           ({"op": "run", "timeout": 300, "detach": True}, 30), ({"op": "install", "timeout": 1800}, 1810),
-                          ({"op": "ripiso"}, 7210), ({"op": "savebackup"}, 1810)):
+                          ({"op": "wait", "timeout": 300}, 310), ({"op": "ripiso"}, 7210), ({"op": "savebackup"}, 1810)):
             self.assertEqual(want, xpctl.read_timeout(req), req)
 
     def test_keepalive_is_on(self):
