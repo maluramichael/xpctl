@@ -37,7 +37,7 @@ namespace XpServer.Ui
             CopyWanted += CopyRows;
             Activated += ShowDetail;
             var m = DarkMenu.New();
-            m.Items.Add(DarkMenu.Main(T("Request and answer ..."), ShowDetail));
+            m.Items.Add(DarkMenu.Default(T("Request and answer ..."), ShowDetail));
             m.Items.Add(DarkMenu.Copy(CopyRows));
             m.Opening += (s, e) => e.Cancel = Selection.Count == 0;
             ContextMenuStrip = m;

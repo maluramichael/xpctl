@@ -24,7 +24,7 @@ namespace XpServer.Ui
             Activated += Start;
 
             var m = DarkMenu.New();
-            _start = DarkMenu.Main(T("Start"), Start);
+            _start = DarkMenu.Default(T("Start"), Start);
             _folder = DarkMenu.Item(T("Open folder"), () => { var g = Current; if (g != null) Desk.Reveal(g.Exe); });
             _path = DarkMenu.Item(T("Copy path"), () => CopyEach(g => g.Exe));
             _md5 = DarkMenu.Item(T("Copy md5"), () => CopyEach(g => g.Md5));

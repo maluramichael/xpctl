@@ -27,7 +27,7 @@ namespace XpServer.Ui
             Activated += () => Ask(Current);
 
             var m = DarkMenu.New();
-            var restore = DarkMenu.Main(T("Restore ..."), () => Ask(Current));
+            var restore = DarkMenu.Default(T("Restore ..."), () => Ask(Current));
             var backup = DarkMenu.Item(T("Back up saves"), () => { if (BackUp != null) BackUp(Picks.ConvertAll(g => g.Id)); });
             var folder = DarkMenu.Item(T("Open save folder"), () => Desk.Open(Current.SaveDir));
             var zip = DarkMenu.Item(T("Show the zip"), () => Desk.Reveal(Current.Zip));

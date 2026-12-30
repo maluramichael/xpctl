@@ -15,7 +15,7 @@ namespace XpServer.Ui
         public static ToolStripMenuItem Item(string text, Action act) { return new ToolStripMenuItem(text, null, (s, e) => act()); }
 
         /// <summary>The entry that Enter and double click choose as well.</summary>
-        public static ToolStripMenuItem Main(string text, Action act)
+        public static ToolStripMenuItem Default(string text, Action act)
         {
             var i = Item(text, act);
             i.Font = Theme.UiBold;
