@@ -26,3 +26,5 @@ server/tests/crash/bin/
 server/tests/crash/obj/
 server/tests/errorcode/bin/
 server/tests/errorcode/obj/
+server/tests/holds/bin/
+server/tests/holds/obj/
