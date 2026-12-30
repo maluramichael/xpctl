@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for the lock of the machine, Core/Holds.cs, runs with the dotnet SDK on macOS/Linux/Windows:
+       dotnet run in the folder server/tests/holds -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Holds.cs" Link="Holds.cs" />
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+  </ItemGroup>
+</Project>

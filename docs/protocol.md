@@ -23,7 +23,7 @@ The text of an error may change, its `code` does not. `xpctl.py --json` always p
 | Code | Meaning |
 |---|---|
 | `not_found` | file, folder, window, process, job, game, drive or medium does not exist |
-| `busy` | somebody else is using it: a backup is running, the game is running, an Alcohol wizard is open, file in use; from the client: server locked, or `lock` held by another |
+| `busy` | somebody else is using it: a backup is running, the game is running, an Alcohol wizard is open, file in use; from the client: server locked, or `lock` held by another; the machine was taken back at its tray menu (v38) |
 | `timeout` | a program or window did not answer in time; from the client: the server did not |
 | `refused` | not allowed: no access, protected process, folder outside `rm_roots`, target folder not empty, wrong password |
 | `not_configured` | a setting is missing, for example `image_drive` or the target folder of the backup |
@@ -52,6 +52,18 @@ Ops that carry file contents run in three steps:
 `{"op": "job", "id": "j1", "tail": 20, "kill": false}` returns `state`, `exit`, `pid`, `exe`, `args`, `cwd`, `started`, `seconds` (run time), `procs` (`pid` and `name` of every process still alive in the job, children included), `dir`, and `stdout` and `stderr` with `path`, `size` and the last `lines`. `state` describes the program itself, not its children: `running`, `exited` (`exit` is signed like in `run`, an access violation is `0xC0000005` = -1073741819), `killed` (by `kill`) or `lost` (it ended while no server was running, `exit` is `null`). `kill: true` ends all processes of the job first and only answers once none is left. Without `id` the answer is `jobs`, a list of all jobs without the output fields.
 
 The newest 50 jobs are kept, running ones are never deleted.
+
+## hold, release (v38)
+
+`{"op": "hold", "owner": "re-nfsu", "minutes": 30, "reason": "crash test"}` takes the machine for one user, or renews the own hold. `owner` is one word of at most 64 characters (letters, digits, `_`, `.`, `-`), `minutes` counts on the clock of the server (default 60, at most a week), `reason` is optional. Of several clients asking at once exactly one wins. Without `owner` the op only tells who has it.
+
+`{"op": "release", "owner": "re-nfsu", "force": false}` ends the hold, `force` also that of somebody else. Releasing a free machine is no error.
+
+Both answer `held`: `null` or `owner` (`null`: an older client is just taking it), `reason`, `minutes`, `since` and `until` (`YYYY-MM-DD hh:mm:ss`, local time), `left` (seconds) and `local`. If somebody else has the machine, the answer is an error with the code `busy` and `held`.
+
+`local` is `true` when the person at the machine took it back in the tray menu (owner `am-XP`, reserved). Until then `hold` and `release` answer `busy`, also with `force`, and so do `click`, `press`, `settext`, `key`, `type`, `focus`, `close`, `winmove`, `mount`, `eject`, `start`, `run` with `detach`, `install` (except `detect_only`) and `uninstall` with `run`.
+
+The state is in memory and in `C:\xpctl\lock\owner.txt` (`name start minutes reason`), so it survives a restart and older clients, which make that folder with `run`, take part.
 
 ## manifest (v34)
 

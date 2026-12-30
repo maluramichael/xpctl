@@ -134,6 +134,7 @@ Sperre, der Rechner ist geteilt
   xpctl.py unlock NAME                  sofort, wenn du fertig bist
   Nur lesen (ping, ui, shot, ls, reg) geht ohne Sperre. Eine abgelaufene darfst du übernehmen,
   eine fremde gültige nie mit --force lösen.
+  "am XP zurückgenommen": jemand sitzt dort. Klicks, Starts und mount scheitern mit busy, später wiederkommen.
 
 Dateien
   xpctl.py sync build 'D:\Games\X'      ganzer Ordner, nur was sich geändert hat (zurück: fetch)
