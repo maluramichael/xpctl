@@ -8,8 +8,8 @@ that has all of its fields, the case with the most fields wins.
         rc, out, err = srv.cli("get", r"C:\\a.txt", "a.txt")
 
 faults maps an op, or "hello" and "login" for the two steps before it, to
-  silent   take the request and never answer
-  close    drop the connection (put, get, shot: in the middle of the data)
+  silent   say nothing more, the connection stays open (put, get, shot: in the middle of the data)
+  close    drop the connection (same places)
   corrupt  flip one byte of the data (put, get, shot), so the checksum does not match
 """
 from __future__ import annotations
@@ -74,7 +74,7 @@ class FakeServer:
             threading.Thread(target=self._serve, args=(sock,), daemon=True).start()
 
     def _serve(self, sock):
-        with sock, contextlib.suppress(Drop, EOFError, OSError):
+        with sock, contextlib.suppress(Drop, OSError, xpctl.Abort):
             self._login(sock)
             while True:
                 req = xpctl.recv_json(sock)
@@ -160,10 +160,11 @@ class FakeServer:
         env = {"XPCTL_KEY": password or self.password}
         argv = ["xpctl.py", "--host", self.host, "--port", str(self.port), *argv]
         with mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(xpctl, "remember_host"), mock.patch.object(xpctl, "READ_TIMEOUT", None), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 rc = xpctl.main()
-            except SystemExit as e:          # sys.exit("text") prints the text and exits with 1
+            except SystemExit as e:          # argparse, or sys.exit("text"): prints the text and exits with 1
                 rc = e.code if isinstance(e.code, int) else int(e.code is not None)
                 if isinstance(e.code, str):
                     print(e.code, file=sys.stderr)

@@ -1,7 +1,6 @@
 """xpctl.py against the fake server: login, both transfer directions, checksums, time-outs."""
 from __future__ import annotations
 
-import socket
 import sys
 import tempfile
 import unittest
@@ -38,7 +37,7 @@ class Wire(unittest.TestCase):
     def test_wrong_password_reaches_no_op(self):
         srv = self.server()
         rc, _, err = srv.cli("ping", password="wrong")
-        self.assertNotEqual(0, rc)
+        self.assertEqual(xpctl.EXIT_AUTH, rc)
         self.assertIn("Anmeldung abgelehnt", err)
         self.assertEqual([], srv.requests)
 
@@ -47,7 +46,7 @@ class Wire(unittest.TestCase):
         right = srv._mac
         with mock.patch.object(srv, "_mac", lambda role, nonce: right(role, nonce) if role == "client" else "0" * 64):
             rc, _, err = srv.cli("ping")
-        self.assertNotEqual(0, rc)
+        self.assertEqual(xpctl.EXIT_AUTH, rc)
         self.assertIn("nicht ausweisen", err)
         self.assertEqual([], srv.requests)
 
@@ -136,29 +135,24 @@ class Wire(unittest.TestCase):
 
     def test_connection_lost_in_the_middle_of_a_get(self):
         srv = self.server(files={"C:\\d\\big.bin": BIG}, faults={"get": "close"})
-        self.assertNotEqual(0, srv.cli("get", "C:\\d\\big.bin", str(self.tmp / "got.bin"))[0])
+        self.assertEqual(xpctl.EXIT_UNREACHABLE, srv.cli("get", "C:\\d\\big.bin", str(self.tmp / "got.bin"))[0])
         self.assertFalse((self.tmp / "got.bin").exists())
 
     # silence
 
-    def test_silence_during_the_login_times_out(self):
-        create = socket.create_connection   # same path as in real life, only 0.2 s instead of 10
-        for step in ("hello", "login"):
-            with self.subTest(step), \
-                    mock.patch.object(socket, "create_connection", lambda addr, **kw: create(addr, timeout=0.2)):
+    def test_silence_times_out(self):
+        for step in ("hello", "login", "ping"):
+            with self.subTest(step):
                 srv = self.server(faults={step: "silent"})
-                self.assertNotEqual(0, srv.cli("ping")[0])
-                self.assertEqual([], srv.requests)
+                rc, _, err = srv.cli("--read-timeout", "0.2", "ping")
+                self.assertEqual(xpctl.EXIT_TIMEOUT, rc)
+                self.assertIn("keine Antwort innerhalb von 0.2 s", err)
 
-    def test_silence_after_the_login_times_out(self):
-        srv = self.server(faults={"ping": "silent"})
-        sock = xpctl.connect(srv.host, srv.port, srv.password.encode())
-        self.addCleanup(sock.close)
-        sock.settimeout(0.2)
-        xpctl.send_json(sock, {"op": "ping"})
-        with self.assertRaises(socket.timeout):
-            xpctl.recv_json(sock)
-        self.assertEqual([{"op": "ping"}], srv.requests)
+    def test_silence_in_the_middle_of_a_get_leaves_no_file(self):
+        srv = self.server(files={"C:\\d\\big.bin": BIG}, faults={"get": "silent"})
+        self.assertEqual(xpctl.EXIT_TIMEOUT,
+                         srv.cli("--read-timeout", "0.2", "get", "C:\\d\\big.bin", str(self.tmp / "got.bin"))[0])
+        self.assertFalse((self.tmp / "got.bin").exists())
 
     # the recordings themselves
 
