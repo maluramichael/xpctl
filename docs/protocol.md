@@ -23,7 +23,7 @@ The text of an error may change, its `code` does not. `xpctl.py --json` always p
 | Code | Meaning |
 |---|---|
 | `not_found` | file, folder, window, process, job, game, drive or medium does not exist |
-| `busy` | somebody else is using it: a backup is running, the game is running, an Alcohol wizard is open, file in use; from the client: server locked, or `lock` held by another |
+| `busy` | somebody else is using it: a backup is running, the game is running, an Alcohol wizard is open, file in use; from the client: server locked, or `lock` held by another; the machine was taken back at its tray menu (v38) |
 | `timeout` | a program or window did not answer in time; from the client: the server did not |
 | `refused` | not allowed: no access, protected process, folder outside `rm_roots`, target folder not empty, wrong password |
 | `not_configured` | a setting is missing, for example `image_drive` or the target folder of the backup |
@@ -55,7 +55,17 @@ The newest 50 jobs are kept, running ones are never deleted.
 
 `limit` in `start` (v37): seconds after which the server ends the job with all its children, 0 or missing means never. It also holds after a restart of the server and when the client is gone. The rows of `job` carry `limit` and `expired` (`true` if that is how it ended, `state` is `killed` then).
 
-The folder `C:\xpctl\lock` of `xpctl.py lock` is written by the client through `run`. From v37 on the server removes it when its time is up: age of `owner.txt` on the server's clock against the minutes in it, ten minutes for a folder without `owner.txt`. Jobs over their limit are ended first.
+## hold, release (v38)
+
+`{"op": "hold", "owner": "re-nfsu", "minutes": 30, "reason": "crash test"}` takes the machine for one user, or renews the own hold. `owner` is one word of at most 64 characters (letters, digits, `_`, `.`, `-`), `minutes` counts on the clock of the server (default 60, at most a week), `reason` is optional. Of several clients asking at once exactly one wins. Without `owner` the op only tells who has it.
+
+`{"op": "release", "owner": "re-nfsu", "force": false}` ends the hold, `force` also that of somebody else. Releasing a free machine is no error.
+
+Both answer `held`: `null` or `owner` (`null`: an older client is just taking it), `reason`, `minutes`, `since` and `until` (`YYYY-MM-DD hh:mm:ss`, local time), `left` (seconds) and `local`. If somebody else has the machine, the answer is an error with the code `busy` and `held`.
+
+`local` is `true` when the person at the machine took it back in the tray menu (owner `am-XP`, reserved). Until then `hold` and `release` answer `busy`, also with `force`, and so do `click`, `press`, `settext`, `key`, `type`, `focus`, `close`, `winmove`, `mount`, `eject`, `start`, `run` with `detach`, `install` (except `detect_only`) and `uninstall` with `run`.
+
+The state is in memory and in `C:\xpctl\lock\owner.txt` (`name start minutes reason`), so it survives a restart and older clients, which make that folder with `run`, take part. The server removes it when its time is up (since v37): age of `owner.txt` on the server's clock against the minutes in it, ten minutes for a folder without `owner.txt`. Jobs over their limit are ended first.
 
 ## manifest (v34)
 

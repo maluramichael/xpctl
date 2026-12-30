@@ -390,6 +390,14 @@ namespace XpServer.Ui
                 new[] { "LAUFZEIT", upText, Server.Started.ToString("dd.MM. HH:mm") },
                 new[] { "ERLAUBT", nets.Count > 0 ? nets[0] : "-", nets.Count > 1 ? "+" + (nets.Count - 1) + " weitere" : "Netz" },
             };
+            HoldInfo held = null;
+            try { held = Holds.Current(); } catch (Exception) { }     // folder not readable
+            if (held != null)
+            {
+                string left = "noch " + held.MinutesLeft(DateTime.UtcNow) + " min";
+                cards[4] = held.Local ? new[] { "ZURÜCKGENOMMEN", left, "bis " + held.Until.ToLocalTime().ToString("HH:mm") } :
+                                        new[] { "BELEGT VON", held.Owner ?? "?", left };
+            }
             int inner = w - 2 * Pad;
             for (int i = 0; i < cards.Length; i++)
             {
@@ -398,7 +406,7 @@ namespace XpServer.Ui
                 int x1 = Pad + (int)Math.Round((i + 1) * (inner + Gap) / 5.0) - Gap;
                 var r = new RectangleF(x0, CardsY, x1 - x0, CardH);
                 Surface(g, r);
-                Color vc = i == 1 && Server.ErrorsTotal > 0 ? Theme.Red : i == 2 && Server.ClientsNow > 0 ? Theme.Amber : Theme.Text;
+                Color vc = i == 1 && Server.ErrorsTotal > 0 ? Theme.Red : i == 2 && Server.ClientsNow > 0 || i == 4 && held != null ? Theme.Amber : Theme.Text;
                 int cx = (int)r.X + Inner, cy = (int)r.Y;
                 TextRenderer.DrawText(g, cards[i][0], Theme.Small, new Point(cx, cy + 10), Theme.Dim, TextFormatFlags.NoPadding);
                 var big = cards[i][1].Length > 10 ? Theme.UiBold : Theme.Big;

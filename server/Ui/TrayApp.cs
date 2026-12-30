@@ -13,13 +13,15 @@ namespace XpServer.Ui
         readonly NotifyIcon _icon = new NotifyIcon();
         readonly Timer _anim = new Timer { Interval = 90 };
         readonly Activity _act = new Activity();
-        readonly ToolStripMenuItem _head, _locked, _notify, _autostart, _fps;
+        readonly ToolStripMenuItem _head, _held, _take, _give, _locked, _notify, _autostart, _fps;
         Dashboard _dash;
         IntPtr _hicon;
         float _phase;
         DateTime _errorUntil = DateTime.MinValue;
         TrayState _shown = (TrayState)(-1);
         string _lastTip;
+        HoldInfo _hold;                 // as of the last look, once a second
+        int _holdLook = Environment.TickCount - 1000;
         readonly System.Threading.SynchronizationContext _ui;
 
         public TrayApp()
@@ -35,9 +37,22 @@ namespace XpServer.Ui
             m.BackColor = Theme.Panel;
             _head = new ToolStripMenuItem("xpserver") { Enabled = false, Tag = "head", Font = Theme.UiBold };
             m.Items.Add(_head);
+            _held = new ToolStripMenuItem { Enabled = false, Tag = "held" };
+            m.Items.Add(_held);
             m.Items.Add(new ToolStripSeparator());
             var open = new ToolStripMenuItem("Live-Fenster öffnen", null, (s, e) => ShowDash()) { Font = Theme.UiBold };
             m.Items.Add(open);
+            _take = new ToolStripMenuItem("Rechner zurücknehmen für");
+            _take.DropDown.Renderer = new DarkMenu();
+            _take.DropDown.BackColor = Theme.Panel;
+            foreach (var x in new[] { 30, 60, 120, 240 })
+            {
+                int min = x;
+                _take.DropDownItems.Add(min < 60 ? min + " Minuten" : min == 60 ? "1 Stunde" : min / 60 + " Stunden", null, (s, e) => TakeBack(min));
+            }
+            m.Items.Add(_take);
+            _give = new ToolStripMenuItem("Rechner wieder freigeben", null, (s, e) => TakeBack(0));
+            m.Items.Add(_give);
             _locked = new ToolStripMenuItem("Verbindungen sperren", null, (s, e) => SetLocked(!Server.Locked));
             m.Items.Add(_locked);
             _notify = new ToolStripMenuItem("Hinweis bei jedem Befehl", null, (s, e) =>
@@ -72,9 +87,14 @@ namespace XpServer.Ui
             });
             Space(m);
             Space(more.DropDown);
+            Space(_take.DropDown);
             m.Opening += (s, e) =>
             {
                 _head.Text = "xpserver v" + Program.Version + "  ·  Port " + Program.ShownPort;
+                var h = Holds.Current();
+                _held.Visible = h != null;
+                if (h != null) _held.Text = h.Text(DateTime.UtcNow) + (h.Reason.Length > 0 ? "  ·  " + HoldInfo.Short(h.Reason, 50) : "");
+                _give.Visible = h != null && h.Local;
                 _locked.Checked = Server.Locked;
                 _notify.Checked = Desk.GetFlag("notify", false);
                 _autostart.Checked = Desk.Autostart;
@@ -143,6 +163,12 @@ namespace XpServer.Ui
             else if (st != _shown) Render(st);
             string tip = string.Format("xpserver :{0}  ·  {1}\n{2} Befehle, {3} Fehler", Program.ShownPort,
                 st == TrayState.Locked ? "gesperrt" : st == TrayState.Busy ? "arbeitet" : "bereit", Server.OpsTotal, Server.ErrorsTotal);
+            if (Environment.TickCount - _holdLook >= 1000)
+            {
+                _holdLook = Environment.TickCount;
+                try { _hold = Holds.Current(); } catch (Exception) { _hold = null; }     // folder not readable
+            }
+            if (_hold != null) tip = _hold.Text(DateTime.UtcNow) + "\n" + tip;
             if (tip.Length > 63) tip = tip.Substring(0, 63);
             if (tip != _lastTip) { _icon.Text = tip; _lastTip = tip; }
         }
@@ -160,6 +186,19 @@ namespace XpServer.Ui
             if (!File.Exists(p))
                 File.WriteAllText(p, Setup.ConfigJson(Program.Allow.ConvertAll(c => c.ToString())), new System.Text.UTF8Encoding(false));
             return p;
+        }
+
+        /// <summary>The person at the machine takes it for so many minutes, 0 gives it back.</summary>
+        static void TakeBack(int minutes)
+        {
+            try
+            {
+                var h = Holds.Current();
+                if (minutes == 0) Holds.GiveBack(); else Holds.TakeBack(minutes);
+                Log.Write(minutes == 0 ? "Rechner wieder freigegeben" : "Rechner zurückgenommen für " + minutes + " min" +
+                    (h != null && !h.Local ? ", " + h.Text(DateTime.UtcNow) : ""), LogKind.System);
+            }
+            catch (Exception e) { Dialogs.Error("Sperre nicht geschrieben: " + e.Message); }
         }
 
         public static void SetLocked(bool on)

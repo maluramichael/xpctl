@@ -403,7 +403,11 @@ When several people or agents use the same XP machine, take it before starting a
     ./xpctl.py lock --status               # "frei" or who holds it until when
     ./xpctl.py unlock my-name              # --force removes a foreign or broken lock
 
-The lock is the folder `C:\xpctl\lock` (mkdir is atomic) with `owner.txt` (name, start, minutes). An expired lock may be taken over, and from server v37 on the server removes it. Read-only commands (`ping`, `ui`, `shot`, `reg`) do not need it.
+`--reason TEXT` says what for, the person at the machine sees it in the tray menu. The server removes an expired lock (since v37), your own one is renewed by another `lock`.
+
+From server v38 on the server decides (ops `hold` and `release`), two clients asking at the same instant cannot both win. Against an older server the client uses the folder `C:\xpctl\lock` (mkdir) as before. The new server keeps its state in the same folder, so old and new clients see each other.
+
+Whoever sits at the XP machine can end any lock with "Rechner zurücknehmen für" in the tray menu. Until that time is over, `lock` answers exit 5 and everything that acts on the screen or starts a program (`click`, `press`, `settext`, `key`, `type`, `focus`, `close`, `win`, `mount`, `eject`, `start`, `run --detach`, `install`, `uninstall --run`) fails with the code `busy`, also with `unlock --force`. Do not work around it, come back later. Read-only commands (`ping`, `ui`, `shot`, `reg`) do not need it.
 
 ## Updating the server
 

@@ -45,6 +45,7 @@ Right-click shows the menu:
 
 <img src="../docs/img/menue.png" width="232" alt="Tray icon menu">
 
+- **Rechner zurücknehmen für** (take the machine back for): 30 minutes to 4 hours. Ends the lock of whoever has the machine (`xpctl.py lock`, shown above as "belegt von re-nfsu, noch 7 min", also in the tray tip and in the overview) and refuses clicks, keys, mounts and program starts from the network with `busy` until the time is over. Reading and screenshots go on. **Rechner wieder freigeben** (give it back) ends it early. Programs that already run are not ended.
 - **Verbindungen sperren** (lock connections): new connections are refused, running commands finish. Handy when someone is sitting at the machine.
 - **Hinweis bei jedem Befehl** (notify on every command): a balloon tip per command (off by default).
 - **FPS-Anzeige im Spiel** (in-game FPS counter): on/off, see below (on by default).
@@ -243,6 +244,8 @@ State: before every change the current values are written to `C:\xpctl\state\vis
 The cases are JSON lines, `_ignore` hides fields that may change between two calls (free memory, time).
 
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
+
+`tests/holds` (`dotnet run` in that folder) lets 16 threads ask for the lock at once, 200 times, and checks expiry, older clients and the machine taken back (`Core/Holds.cs`).
 
 `tests/wait` (`dotnet run` in that folder) checks every condition of the `wait` op and the time-out with stubbed probes and a stubbed clock (`Core/Wait.cs`; the real probes are in `Ops/Wait.cs`).
 

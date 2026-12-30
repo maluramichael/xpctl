@@ -2840,7 +2840,7 @@ def cmd_press(sock, args):
                 "not_found")
 
 
-LOCK_DIR = r"C:\xpctl\lock"  # mkdir is atomic on Windows: whoever creates the folder holds usagi
+LOCK_DIR = r"C:\xpctl\lock"  # for servers without the ops hold and release: whoever creates the folder holds usagi
 
 
 def _sh(sock, cmd, timeout=30):
@@ -2865,16 +2865,51 @@ def _lock_line(h):
     return f"belegt von {h[0]} seit {time.strftime('%H:%M', time.localtime(h[1]))}, bis {until}"
 
 
+def _hold(sock, req):
+    """Answer of the op hold or release, None from a server that does not have them (before v38)."""
+    send_json(sock, req)
+    r = recv_json(sock)
+    if not r.get("ok") and (r.get("code") == "unknown_op" or str(r.get("error", "")).startswith("unbekannte op")):
+        return None
+    if not r.get("ok") and not r.get("held"):
+        raise Abort(EXIT_FAILED, str(r.get("error")), r.get("code"))
+    return r
+
+
+def _held_line(h):
+    """Who has the machine, from the answer of the server."""
+    since, until = h["since"][11:16], h["until"][11:16]
+    if h["local"]:
+        return f"am XP zurückgenommen seit {since}, bis {until} (endet dort im Tray-Menü oder von selbst)"
+    who = f"belegt von {h['owner']}" if h["owner"] else "belegt, ohne Besitzer (unlock --force)"
+    return f"{who} seit {since}, bis {until}" + (f" ({h['reason']})" if h["reason"] else "")
+
+
 def cmd_lock(sock, args):
     """Take usagi for one user (Claude session or Michael) before starting a game. Exit 5 while someone else
     holds it; an expired lock (older than its minutes) may be taken over."""
+    if not args.status and not re.fullmatch(r"[\w.-]+", args.owner or ""):
+        raise Abort(EXIT_USAGE, "lock braucht einen Namen ohne Leerzeichen, z. B. den Agent-Namen")
+    r = _hold(sock, {"op": "hold"} if args.status else
+              {"op": "hold", "owner": args.owner, "minutes": args.minutes, "reason": args.reason or ""})
+    if r is None:
+        return _folder_lock(sock, args)
+    if args.status:
+        print(_held_line(r["held"]) if r["held"] else "frei")
+        return 0
+    if not r["ok"]:
+        print(_held_line(r["held"]), file=sys.stderr)
+        return EXIT_LOCKED
+    print(f"usagi gehört {args.owner} für {args.minutes:g} min")
+    return 0
+
+
+def _folder_lock(sock, args):
     if args.status:
         exists = _sh(sock, f"if exist {LOCK_DIR}\\nul (exit 0) else (exit 1)")[0] == 0
         h = _holder(sock) if exists else None
         print(_lock_line(h) if h else ("belegt, ohne Besitzer (unlock --force)" if exists else "frei"))
         return 0
-    if not re.fullmatch(r"[\w.-]+", args.owner or ""):
-        raise Abort(EXIT_USAGE, "lock braucht einen Namen ohne Leerzeichen, z. B. den Agent-Namen")
     if _sh(sock, f"mkdir {LOCK_DIR}")[0] != 0:
         h = _holder(sock)
         # ponytail: takeover of an expired lock is not atomic, two sessions in the same second could both win
@@ -2890,6 +2925,17 @@ def cmd_lock(sock, args):
 
 
 def cmd_unlock(sock, args):
+    r = _hold(sock, {"op": "release", "owner": args.owner, "force": args.force})
+    if r is None:
+        return _folder_unlock(sock, args)
+    if not r["ok"]:
+        print(_held_line(r["held"]) + ("" if r["held"]["local"] else ", nicht deins (--force zum Freigeben)"), file=sys.stderr)
+        return EXIT_LOCKED
+    print("usagi frei")
+    return 0
+
+
+def _folder_unlock(sock, args):
     h = _holder(sock)
     if h and h[0] != args.owner and not args.force:
         print(_lock_line(h) + ", nicht deins (--force zum Freigeben)", file=sys.stderr)
@@ -3573,6 +3619,7 @@ def build_parser():
     p = sub.add_parser("lock", help="usagi für dich belegen, bevor du ein Spiel startest (Exit 5: belegt)")
     p.add_argument("owner", nargs="?", help="dein Name, z. B. der Agent-Name private-xp-gamefixes")
     p.add_argument("--minutes", type=float, default=60, help="läuft danach ab und darf übernommen werden")
+    p.add_argument("--reason", help="wofür, steht im Tray-Menü des XP (Server v38)")
     p.add_argument("--status", action="store_true", help="nur zeigen, wer usagi hat")
     p.set_defaults(fn=cmd_lock)
 

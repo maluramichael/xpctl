@@ -175,7 +175,7 @@ class Trial:
 
     def lock(self, minutes):
         minutes = max(minutes, (self.held_until - time.time()) / 60)     # never shorten the lock of the caller
-        rc, _, err = self.quiet(self.x.cmd_lock, status=False, owner=self.s["owner"], minutes=minutes)
+        rc, _, err = self.quiet(self.x.cmd_lock, status=False, owner=self.s["owner"], minutes=minutes, reason="trial " + (self.s.get("name") or ""))
         if rc:
             raise self.x.Abort(self.x.EXIT_LOCKED, err or "belegt")
 

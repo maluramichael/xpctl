@@ -18,7 +18,7 @@ namespace XpServer
                     try
                     {
                         Jobs.EndExpired();
-                        if (LockFolder.Sweep(LockFolder.Dir, DateTime.UtcNow)) Log.Write("Sperre abgelaufen, entfernt", LogKind.System);
+                        if (Holds.Sweep()) Log.Write("Sperre abgelaufen, entfernt", LogKind.System);
                         last = null;
                     }
                     catch (Exception e)

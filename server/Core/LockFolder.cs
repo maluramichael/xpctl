@@ -4,8 +4,8 @@ using System.IO;
 
 namespace XpServer
 {
-    /// <summary>The lock of `xpctl.py lock`: a folder with owner.txt ("name start minutes"). The client takes and releases it,
-    /// the server only removes one whose time is up, so a killed client leaves none behind (v37). Tested by tests/jobs.</summary>
+    /// <summary>The lock of `xpctl.py lock`: a folder with owner.txt ("name start minutes"). Holds.cs and older clients
+    /// write it, the server removes one whose time is up, so a killed client leaves none behind (v37). Tested by tests/jobs.</summary>
     public static class LockFolder
     {
         public const string Dir = @"C:\xpctl\lock";

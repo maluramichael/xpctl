@@ -216,7 +216,7 @@ namespace XpServer
                     Interlocked.Increment(ref OpsTotal);
                     Fire(OpStarted, ip, desc, true);
                     J resp;
-                    try { resp = h(c, req); }
+                    try { resp = Holds.Refuse(req) ?? h(c, req); }
                     catch (EndOfConnection) { throw; }
                     catch (SocketException) { throw; }
                     catch (Exception e) { resp = J.Err(ErrText(e), ErrorCode.Of(e)); }

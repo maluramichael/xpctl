@@ -18,7 +18,7 @@ Danach sitzt unten rechts im Infobereich ein Symbol mit ">_".
   grau  = Verbindungen gesperrt
 
 Klick auf das Symbol öffnet das Live-Fenster mit allen Befehlen. Rechtsklick zeigt das Menü
-(sperren, Autostart, Firewall, Log, Neustart, Beenden).
+(Rechner zurücknehmen, sperren, Autostart, Firewall, Log, Neustart, Beenden).
 
 Wichtig: Wer das Passwort kennt und im erlaubten Netz sitzt, hat volle Kontrolle über diesen Rechner.
 Nur im eigenen LAN betreiben, nie ins Internet freigeben. Der Verkehr ist nicht verschlüsselt.

@@ -41,6 +41,11 @@ namespace XpServer.Ui
                 TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, Theme.Accent, e.TextFormat);
                 return;
             }
+            if ((e.Item.Tag as string) == "held")
+            {
+                TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, Theme.Amber, e.TextFormat);
+                return;
+            }
             e.TextColor = !e.Item.Enabled ? Theme.Dim : Theme.Text;
             base.OnRenderItemText(e);
         }
