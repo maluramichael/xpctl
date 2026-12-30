@@ -130,7 +130,7 @@ namespace XpServer
         public static int ParseKey(string s)
         {
             s = (s ?? "").Trim();
-            if (s.Length == 0 || s.Equals("aus", StringComparison.OrdinalIgnoreCase)) return 0;
+            if (s.Length == 0 || s.Equals("aus", StringComparison.OrdinalIgnoreCase) || s.Equals("off", StringComparison.OrdinalIgnoreCase)) return 0;
             try
             {
                 var k = (System.Windows.Forms.Keys)Enum.Parse(typeof(System.Windows.Forms.Keys), s, true);

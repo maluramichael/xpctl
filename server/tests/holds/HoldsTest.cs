@@ -62,10 +62,10 @@ static class HoldsTest
             Is("ok", Code(Hold("a", 30, "tests\r\n the  patch")), "free");
             Is("a 1", File.ReadAllText(file).Substring(0, 3), "older clients read the owner");
             Is("tests the patch", Holds.Current().Reason, "reason on one line");
-            Is("belegt von a, noch 30 min", Holds.Current().Text(_now), "text");
+            Is("held by a, 30 min left", Holds.Current().Text(_now), "text");
             Is("busy", Code(Hold("b")), "held by another");
             _now = _now.AddMinutes(20);
-            Is("belegt von a, noch 10 min", Holds.Current().Text(_now), "text later");
+            Is("held by a, 10 min left", Holds.Current().Text(_now), "text later");
             Is("ok", Code(Hold("a")), "own hold is renewed");
             Is(30, Holds.Current().MinutesLeft(_now), "renewed time");
             Is("busy", Code(Release("b")), "release by another");

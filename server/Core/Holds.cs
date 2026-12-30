@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using static XpServer.Lang;
 
 namespace XpServer
 {
@@ -20,11 +21,11 @@ namespace XpServer
 
         public int MinutesLeft(DateTime nowUtc) { return Math.Max(1, (int)Math.Ceiling((Until - nowUtc).TotalMinutes)); }
 
-        /// <summary>For the tray tip and the menu: "belegt von re-nfsu, noch 7 min".</summary>
+        /// <summary>For the tray tip and the menu: "held by re-nfsu, 7 min left".</summary>
         public string Text(DateTime nowUtc)
         {
-            string who = Local ? "zurückgenommen" : Owner == null ? "belegt, ohne Besitzer" : "belegt von " + Short(Owner, 28);
-            return who + ", noch " + MinutesLeft(nowUtc) + " min";
+            string who = Local ? T("taken back") : Owner == null ? T("held, no owner") : T("held by {0}", Short(Owner, 28));
+            return who + ", " + T("{0} min left", MinutesLeft(nowUtc));
         }
 
         public static string Short(string s, int n) { return s.Length > n ? s.Substring(0, n - 3) + "..." : s; }

@@ -8,7 +8,9 @@ rm -rf dist
 mkdir -p dist
 cp bin/Release/net35/xpserver.exe dist/
 cp xpserver.example.json dist/
-perl -pe "s/\n/\r\n/" LIESMICH.txt | iconv -f UTF-8 -t WINDOWS-1252 > dist/LIESMICH.txt   # XP-Notepad: ANSI + CRLF
+for f in README.txt LIESMICH.txt; do
+  perl -pe "s/\n/\r\n/" $f | iconv -f UTF-8 -t WINDOWS-1252 > dist/$f   # XP-Notepad: ANSI + CRLF
+done
 echo
 echo "fertig: $(pwd)/dist"
 ls -l dist

@@ -74,7 +74,7 @@ namespace XpServer
             string logf = Path.Combine(here, "xpserver.log");
             Action<string> log = m =>
             {
-                try { File.AppendAllText(logf, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + m + "\r\n", new UTF8Encoding(false)); } catch { }
+                try { File.AppendAllText(logf, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + Lang.Say(m) + "\r\n", new UTF8Encoding(false)); } catch { }
             };
             int count = (DateTime.Now - start).TotalSeconds > 60 ? 1 : o.CrashCount + 1;
             log(string.Format("Absturz, Exit-Code {0} (Nr. {1})", code, count));

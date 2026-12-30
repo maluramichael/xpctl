@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
@@ -18,9 +19,9 @@ namespace XpServer.Ui
 
         readonly LogView _log = new LogView();
         readonly TextBox _filter = new TextBox();
-        readonly Label _hint = new Label { Text = "Filter (Strg+F)", AutoSize = false };
+        readonly Label _hint = new Label { Text = T("Filter (Ctrl+F)"), AutoSize = false };
         readonly Chip _errors, _lock, _clear, _close, _min, _tabMain, _tabGames, _tabSave, _rescan, _pick, _go, _back;
-        readonly Field _dest = new Field("ZIELORDNER (Laufwerk oder Freigabe, muss es geben)", false);
+        readonly Field _dest = new Field(T("TARGET FOLDER (drive or share, has to exist)"), false);
         List<Ops.SaveBackup.GameResult> _saveRows;
         string _saveState = "";                     // Zustand des Zielordners, im Hintergrund geprüft
         Color _saveTone = Theme.Faint;
@@ -79,31 +80,31 @@ namespace XpServer.Ui
             _hint.Font = Theme.Ui;
             _hint.Click += (s, e) => _filter.Focus();
 
-            _errors = new Chip("Nur Fehler", true);
+            _errors = new Chip(T("Errors only"), true);
             _errors.Click += (s, e) => { _errors.On = !_errors.On; _log.SetFilter(_filter.Text, _errors.On); };
-            _lock = new Chip("Sperren", true);
+            _lock = new Chip(T("Lock"), true) { Danger = true, OnText = T("Locked") };
             _lock.Click += (s, e) => TrayApp.SetLocked(!Server.Locked);
-            _clear = new Chip("Ansicht leeren", false);
+            _clear = new Chip(T("Clear view"), false);
             _clear.Click += (s, e) => _log.ClearView();
             _close = new Chip("×", false) { Ghost = true };
             _close.Click += (s, e) => Hide();
             _min = new Chip("–", false) { Ghost = true };
             _min.Click += (s, e) => WindowState = FormWindowState.Minimized;
 
-            _tabMain = new Chip("Übersicht", true) { On = true };
+            _tabMain = new Chip(T("Overview"), true) { On = true };
             _tabMain.Click += (s, e) => SetTab(0);
-            _tabGames = new Chip("Spiele", true);
+            _tabGames = new Chip(T("Games"), true);
             _tabGames.Click += (s, e) => SetTab(1);
-            _rescan = new Chip("Neu prüfen", false) { Visible = false };
+            _rescan = new Chip(T("Check again"), false) { Visible = false };
             _rescan.Click += (s, e) => StartScan();
             _games.Visible = false;
-            _tabSave = new Chip("Sicherung", true);
+            _tabSave = new Chip(T("Backup"), true);
             _tabSave.Click += (s, e) => SetTab(2);
-            _pick = new Chip("Wählen ...", false) { Visible = false };
+            _pick = new Chip(T("Choose ..."), false) { Visible = false };
             _pick.Click += (s, e) => PickTarget();
-            _go = new Chip("Spielstände sichern", true) { On = true, Visible = false, Face = Theme.Title };
+            _go = new Chip(T("Back up save games"), true) { On = true, Visible = false, Face = Theme.Title };
             _go.Click += (s, e) => StartBackup();
-            _back = new Chip("Zurückholen ...", false) { Visible = false };
+            _back = new Chip(T("Restore ..."), false) { Visible = false };
             _back.Click += (s, e) => { SaveTarget(); using (var d = new RestoreDialog()) d.ShowDialog(this); LoadSave(); };
             _dest.Visible = false;
             _dest.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveTarget(); } };
@@ -159,7 +160,7 @@ namespace XpServer.Ui
         {
             if (_saveLoading) return;
             _saveLoading = true;
-            _saveState = "prüfe Zielordner ...";
+            _saveState = T("checking the target folder ...");
             _saveTone = Theme.Faint;
             Invalidate();
             new System.Threading.Thread(() =>
@@ -168,12 +169,12 @@ namespace XpServer.Ui
                 try
                 {
                     string t = Ops.SaveBackup.Target;
-                    if (t == null) { state = "Noch kein Zielordner eingestellt."; tone = Theme.Amber; }
-                    else if (System.IO.Directory.Exists(t)) { state = "Ordner vorhanden. Pro Spiel entsteht darin ein Unterordner."; tone = Theme.Accent; }
-                    else { state = "Gibt es gerade nicht (Laufwerk verbunden, Freigabe erreichbar?). Die Sicherung bricht dann ab."; tone = Theme.Red; }
+                    if (t == null) { state = T("No target folder set yet."); tone = Theme.Amber; }
+                    else if (System.IO.Directory.Exists(t)) { state = T("The folder is there. Every game gets a subfolder in it."); tone = Theme.Accent; }
+                    else { state = T("Not there right now (drive connected, share reachable?). A backup would stop."); tone = Theme.Red; }
                     rows = Ops.SaveBackup.Run(null, null, true, false, false).Games;
                 }
-                catch (Exception ex) { state = "Fehler: " + ex.Message; tone = Theme.Red; }
+                catch (Exception ex) { state = T("Error: {0}", Say(ex.Message)); tone = Theme.Red; }
                 OnUi(() => { _saveState = state; _saveTone = tone; if (rows != null) _saveRows = rows; _saveLoading = false; Invalidate(); });
             }) { IsBackground = true, Name = "sicherung-übersicht" }.Start();
         }
@@ -183,7 +184,7 @@ namespace XpServer.Ui
             string want = _dest.Box.Text.Trim();
             if (want == (Ops.SaveBackup.Target ?? "")) return;
             try { Ops.SaveBackup.Target = Ops.SaveBackup.CleanTarget(want); }
-            catch (Exception ex) { Dialogs.Error(ex.Message); _dest.Box.Text = Ops.SaveBackup.Target ?? ""; return; }
+            catch (Exception ex) { Dialogs.Error(Say(ex.Message)); _dest.Box.Text = Ops.SaveBackup.Target ?? ""; return; }
             _dest.Box.Text = Ops.SaveBackup.Target ?? "";
             Log.Write("  Zielordner der Sicherung: " + (Ops.SaveBackup.Target ?? "(keiner)"), LogKind.System);
             LoadSave();
@@ -191,7 +192,7 @@ namespace XpServer.Ui
 
         void PickTarget()
         {
-            using (var d = new FolderBrowserDialog { Description = "Zielordner für die Spielstand-Sicherung", ShowNewFolderButton = true })
+            using (var d = new FolderBrowserDialog { Description = T("Target folder for the save game backup"), ShowNewFolderButton = true })
             {
                 var cur = Ops.SaveBackup.Target;
                 if (cur != null && cur.Length >= 2 && cur[1] == ':') d.SelectedPath = cur;   // kein Netzpfad: der würde hier hängen
@@ -207,8 +208,8 @@ namespace XpServer.Ui
             new System.Threading.Thread(() =>
             {
                 try { Ops.SaveBackup.Run(null, null, false, false, true); }
-                catch (OpError ex) { OnUi(() => Dialogs.Error(ex.Message)); }
-                catch (Exception ex) { OnUi(() => Dialogs.Error("Sicherung fehlgeschlagen: " + ex.Message)); }
+                catch (OpError ex) { OnUi(() => Dialogs.Error(Say(ex.Message))); }
+                catch (Exception ex) { OnUi(() => Dialogs.Error(T("Backup failed: {0}", ex.Message))); }
             }) { IsBackground = true, Name = "sicherung" }.Start();
         }
 
@@ -217,7 +218,7 @@ namespace XpServer.Ui
         {
             if (_scanning) return;
             _scanning = true;
-            _games.SetMessage("Suche Spiele ...");
+            _games.SetMessage(T("Searching for games ..."));
             Invalidate();
             var t = new System.Threading.Thread(() =>
             {
@@ -230,7 +231,7 @@ namespace XpServer.Ui
                 catch (Exception ex)
                 {
                     Log.Write("  Spiele-Scan fehlgeschlagen: " + ex.Message, LogKind.Error);
-                    OnUi(() => _games.SetMessage("Fehler: " + ex.Message));
+                    OnUi(() => _games.SetMessage(T("Error: {0}", Say(ex.Message))));
                 }
                 finally
                 {
@@ -269,10 +270,17 @@ namespace XpServer.Ui
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); return; }
+            base.OnFormClosing(e);
+        }
+
+        /// <summary>Also when the language changes: TrayApp throws the window away and makes a new one.</summary>
+        protected override void Dispose(bool disposing)
+        {
             Log.Line -= OnLine;
             Ops.SaveBackup.Finished -= OnBackupFinished;
             Fps.Changed -= OnFpsChanged;
-            base.OnFormClosing(e);
+            if (disposing) _tick.Dispose();
+            base.Dispose(disposing);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -362,7 +370,7 @@ namespace XpServer.Ui
                 g.DrawImage(ico, Pad, 14);
             TextRenderer.DrawText(g, "xpserver", Theme.Title, new Point(Pad + 46, 14), Theme.Text, TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, SubTitle(), Theme.Ui, new Point(Pad + 47, 36), Theme.Dim, TextFormatFlags.NoPadding);
-            string status = Server.Locked ? "GESPERRT" : busy ? "ARBEITET" : "LAUSCHT";
+            string status = Server.Locked ? T("LOCKED") : busy ? T("WORKING") : T("LISTENING");
             Color sc = Server.Locked ? Theme.Red : busy ? Theme.Amber : Theme.Accent;
             string pillText = status + "  :" + Program.ShownPort;
             var psz = TextRenderer.MeasureText(pillText, Theme.UiBold);
@@ -384,19 +392,19 @@ namespace XpServer.Ui
             var nets = new List<string>();
             foreach (var n in Program.Allow) nets.Add(Program.Show(n.ToString()));
             var cards = new[] {
-                new[] { "BEFEHLE", Server.OpsTotal.ToString(), "seit Start" },
-                new[] { "FEHLER", Server.ErrorsTotal.ToString(), Server.ErrorsTotal == 0 ? "alles sauber" : "siehe Log" },
-                new[] { "VERBINDUNGEN", Server.ClientsNow.ToString(), Server.ClientsNow == 1 ? "Client aktiv" : "Clients aktiv" },
-                new[] { "LAUFZEIT", upText, Server.Started.ToString("dd.MM. HH:mm") },
-                new[] { "ERLAUBT", nets.Count > 0 ? nets[0] : "-", nets.Count > 1 ? "+" + (nets.Count - 1) + " weitere" : "Netz" },
+                new[] { T("COMMANDS"), Server.OpsTotal.ToString(), T("since the start") },
+                new[] { T("ERRORS"), Server.ErrorsTotal.ToString(), Server.ErrorsTotal == 0 ? T("all clean") : T("see the log") },
+                new[] { T("CONNECTIONS"), Server.ClientsNow.ToString(), Server.ClientsNow == 1 ? T("client active") : T("clients active") },
+                new[] { T("UPTIME"), upText, Server.Started.ToString(T("dd MMM HH:mm"), System.Globalization.CultureInfo.InvariantCulture) },
+                new[] { T("ALLOWED"), nets.Count > 0 ? nets[0] : "-", nets.Count > 1 ? T("+{0} more", nets.Count - 1) : T("network") },
             };
             HoldInfo held = null;
             try { held = Holds.Current(); } catch (Exception) { }     // folder not readable
             if (held != null)
             {
-                string left = "noch " + held.MinutesLeft(DateTime.UtcNow) + " min";
-                cards[4] = held.Local ? new[] { "ZURÜCKGENOMMEN", left, "bis " + held.Until.ToLocalTime().ToString("HH:mm") } :
-                                        new[] { "BELEGT VON", held.Owner ?? "?", left };
+                string left = T("{0} min left", held.MinutesLeft(DateTime.UtcNow));
+                cards[4] = held.Local ? new[] { T("TAKEN BACK"), left, T("until {0}", held.Until.ToLocalTime().ToString("HH:mm")) } :
+                                        new[] { T("HELD BY"), held.Owner ?? "?", left };
             }
             int inner = w - 2 * Pad;
             for (int i = 0; i < cards.Length; i++)
@@ -418,7 +426,7 @@ namespace XpServer.Ui
             // Aktivität
             var sr = new RectangleF(Pad, SparkY, inner, SparkH);
             Surface(g, sr);
-            TextRenderer.DrawText(g, "AKTIVITÄT  ·  letzte 30 Minuten", Theme.Small, new Point(Pad + Inner, (int)sr.Y + 10), Theme.Dim, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, T("ACTIVITY  ·  last 30 minutes"), Theme.Small, new Point(Pad + Inner, (int)sr.Y + 10), Theme.Dim, TextFormatFlags.NoPadding);
             var buckets = _act.Minutes(30);
             int max = 1;
             foreach (var x in buckets) max = Math.Max(max, x);
@@ -442,7 +450,7 @@ namespace XpServer.Ui
             Surface(g, new RectangleF(Pad, LogY, inner, h - Foot - LogY));
 
             // Fuß: nur der Log-Pfad, bündig mit den Flächen
-            TextRenderer.DrawText(g, "Log: " + Program.Show(Log.FilePath), Theme.Small, new Rectangle(Pad, h - Foot, inner - 20, Foot), Theme.Faint,
+            TextRenderer.DrawText(g, T("Log: {0}", Program.Show(Log.FilePath)), Theme.Small, new Rectangle(Pad, h - Foot, inner - 20, Foot), Theme.Faint,
                 TextFormatFlags.NoPadding | TextFormatFlags.PathEllipsis | TextFormatFlags.VerticalCenter);
             Grip(g, w, h);
         }
@@ -493,16 +501,16 @@ namespace XpServer.Ui
                     x += sz.Width + 24;
                 }
             }
-            string state = _scanning ? (res == null ? "suche ..." : res.Pending > 0 ? (Desk.FullscreenActive() ? "pausiert (Vollbild)" : "prüfe md5, " + res.Pending + " offen") : "") :
-                           res != null ? "geprüft " + res.When.ToString("HH:mm") : "";
+            string state = _scanning ? (res == null ? T("searching ...") : res.Pending > 0 ? (Desk.FullscreenActive() ? T("paused (fullscreen)") : T("checking md5, {0} open", res.Pending)) : "") :
+                           res != null ? T("checked {0}", res.When.ToString("HH:mm")) : "";
             if (state != "")
                 TextRenderer.DrawText(g, state, Theme.Small, new Rectangle(x, CardsY, Math.Max(10, w - Pad - ClearW - 12 - x), BarH), Theme.Faint,
                     flags | TextFormatFlags.Right | TextFormatFlags.EndEllipsis);
             int top = CardsY + BarH + Gap;
             Surface(g, new RectangleF(Pad, top, inner, h - Foot - top));
-            string foot = res == null ? "Spiele-Datenbank wird beim ersten Prüfen geladen." :
-                string.Format("Datenbank: Stand {0} ({1}, {2} Exes). Gesucht über GOG-Registry, Registry-Hinweise und Desktop-Verknüpfungen; unbekannte Exes werden nicht geprüft.",
-                    res.Db.Stand, res.Db.Source, res.Db.All.Count);
+            string foot = res == null ? T("The game database is loaded with the first check.") :
+                T("Database: as of {0} ({1}, {2} exes). Searched in the GOG registry, registry hints and desktop shortcuts; unknown exes are not checked.",
+                    res.Db.Stand, Say(res.Db.Source), res.Db.All.Count);
             TextRenderer.DrawText(g, foot, Theme.Small, new Rectangle(Pad, h - Foot, inner - 20, Foot), Theme.Faint,
                 TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
         }
@@ -514,17 +522,17 @@ namespace XpServer.Ui
             var flags = TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
             TextRenderer.DrawText(g, _saveState, Theme.Ui, new Rectangle(Pad + 1, CardsY + 52, inner, 16), _saveTone, flags);
             var run = Ops.SaveBackup.Running;
-            string side = run != null ? "Sicherung läuft (seit " + run.When.ToString("HH:mm:ss") + ") ..." :
-                "Ein Zip pro Spiel: <spiel>\\<spiel>_JJJJ-MM-TT_hh-mm-ss.zip, nur wenn sich etwas geändert hat. Höchstens " + SaveZips.Keep + " pro Spiel, ältere werden gelöscht.";
+            string side = run != null ? T("Backup is running (since {0}) ...", run.When.ToString("HH:mm:ss")) :
+                T("One zip per game: <game>\\<game>_YYYY-MM-DD_hh-mm-ss.zip, only if something changed. At most {0} per game, older ones are deleted.", SaveZips.Keep);
             TextRenderer.DrawText(g, side, Theme.Ui, new Rectangle(Pad + 240 + 16, SaveGoY, inner - 256 - BackW - 16, 44), run != null ? Theme.Amber : Theme.Dim,
                 flags | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
             int top = SaveListY;
             Surface(g, new RectangleF(Pad, top, inner, h - Foot - top));
             int y = top + Inner;
-            TextRenderer.DrawText(g, "SPIELE MIT BEKANNTEN SPEICHERORTEN", Theme.Small, new Point(Pad + Inner, y), Theme.Dim, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, T("GAMES WITH KNOWN SAVE FOLDERS"), Theme.Small, new Point(Pad + Inner, y), Theme.Dim, TextFormatFlags.NoPadding);
             y += 20;
             if (_saveRows == null)
-                TextRenderer.DrawText(g, "lese ...", Theme.Ui, new Point(Pad + Inner, y), Theme.Faint, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, T("reading ..."), Theme.Ui, new Point(Pad + Inner, y), Theme.Faint, TextFormatFlags.NoPadding);
             else
                 foreach (var r in _saveRows)
                 {
@@ -533,16 +541,16 @@ namespace XpServer.Ui
                     Color c = inst ? Theme.Accent : r.Status == "fehler" ? Theme.Red : Theme.Faint;
                     using (var b = new SolidBrush(c)) g.FillEllipse(b, Pad + Inner, y + 4, 7, 7);
                     TextRenderer.DrawText(g, r.Title, Theme.UiBold, new Rectangle(Pad + Inner + 16, y, 260, 16), Theme.Text, flags);
-                    string last = r.Zip != null ? "zuletzt " + System.IO.Path.GetFileName(r.Zip) : inst ? "noch nicht gesichert" : r.Status;
+                    string last = r.Zip != null ? T("last {0}", System.IO.Path.GetFileName(r.Zip)) : inst ? T("not backed up yet") : Say(r.Status);
                     TextRenderer.DrawText(g, last, Theme.Ui, new Rectangle(w - Pad - Inner - 300, y, 300, 16), r.Zip != null ? Theme.Dim : Theme.Faint,
                         flags | TextFormatFlags.Right);
-                    string sub = inst ? Program.Show(r.SaveDir) + "  ·  " + r.Files + " Dateien" + (r.Version != null ? "  ·  " + r.Version : "") :
-                                 r.Error ?? "";
+                    string sub = inst ? Program.Show(r.SaveDir) + "  ·  " + T("{0} files", r.Files) + (r.Version != null ? "  ·  " + r.Version : "") :
+                                 Say(r.Error ?? "");
                     TextRenderer.DrawText(g, sub, Theme.Small, new Rectangle(Pad + Inner + 16, y + 17, inner - 2 * Inner - 16, 13), Theme.Faint,
                         flags | TextFormatFlags.PathEllipsis);
                     y += 36;
                 }
-            TextRenderer.DrawText(g, "Auch per Befehl: xpctl.py saves backup | restore  ·  Speicherorte aus save-locations.json", Theme.Small,
+            TextRenderer.DrawText(g, T("Also as a command: xpctl.py saves backup | restore  ·  save folders from save-locations.json"), Theme.Small,
                 new Rectangle(Pad, h - Foot, inner - 20, Foot), Theme.Faint, TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
         }
 
@@ -562,7 +570,8 @@ namespace XpServer.Ui
     /// <summary>Flacher Knopf mit optionalem Ein/Aus-Zustand.</summary>
     public class Chip : Control
     {
-        public bool Toggle, Ghost;
+        public bool Toggle, Ghost, Danger;     // Danger: red while on
+        public string OnText;                  // label while on, null = the same
         public Font Face;                // eigene Schrift (z. B. großer Knopf), sonst Standard
         bool _on, _hover, _down;
         public bool On { get { return _on; } set { if (_on != value) { _on = value; Invalidate(); } } }
@@ -587,7 +596,7 @@ namespace XpServer.Ui
             g.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
             Theme.Smooth(g);
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            Color acc = Text == "Sperren" ? Theme.Red : Theme.Accent;
+            Color acc = Danger ? Theme.Red : Theme.Accent;
             Color fill = Ghost ? (_hover ? Theme.Panel2 : Theme.Bg) : _on ? Theme.Alpha(acc, 48) : _hover ? Theme.Panel2 : Theme.Panel;
             if (_down) fill = Theme.Mix(fill, Color.Black, 0.25f);
             Color border = _on ? acc : Ghost ? Color.Transparent : Theme.Border;
@@ -596,7 +605,7 @@ namespace XpServer.Ui
                 using (var b = new SolidBrush(fill)) g.FillPath(b, p);
                 if (border.A > 0) using (var pen = new Pen(border)) g.DrawPath(pen, p);
             }
-            string t = Text == "Sperren" && _on ? "Gesperrt" : Text;
+            string t = _on && OnText != null ? OnText : Text;
             TextRenderer.DrawText(g, t, Face ?? (Ghost ? Theme.Title : Theme.Ui), new Rectangle(0, Ghost ? -1 : 0, Width, Height), _on ? acc : Ghost && _hover ? Theme.Text : Theme.Mix(Theme.Text, Theme.Dim, Ghost ? 0.5f : 0f),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }

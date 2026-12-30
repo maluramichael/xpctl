@@ -3,6 +3,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using XpServer.Ops;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
@@ -21,7 +22,7 @@ namespace XpServer.Ui
         const int RowH = 38;
 
         public BackupDialog(SaveBackup.Job job, bool remote)
-            : base("Spielstände sichern", Program.Show(job.Dest), 520, Top0 + Math.Max(1, job.Games.Count) * RowH + 74)
+            : base(T("Back up save games"), Program.Show(job.Dest), 520, Top0 + Math.Max(1, job.Games.Count) * RowH + 74)
         {
             _job = job;
             _remote = remote;
@@ -32,9 +33,9 @@ namespace XpServer.Ui
                 var wa = Screen.PrimaryScreen.WorkingArea;
                 Location = new Point(wa.Right - Width - 14, wa.Bottom - Height - 14);
             }
-            _close = AddButton("Schließen", 18, true, DialogResult.None);
+            _close = AddButton(T("Close"), 18, true, DialogResult.None);
             _close.Click += (s, e) => Close();
-            _open = AddButton("Zielordner öffnen", 126, false, DialogResult.None);
+            _open = AddButton(T("Open target folder"), 126, false, DialogResult.None);
             _open.Click += (s, e) => Desk.Open(_job.Dest);
             _open.Visible = false;
             _auto.Tick += (s, e) =>
@@ -86,13 +87,13 @@ namespace XpServer.Ui
         {
             switch (g.Status)
             {
-                case "neu": return Path.GetFileName(g.Zip) + "  ·  " + g.Files + " Dateien, " + Kb(g.ZipSize) +
-                                   (g.Running.Count > 0 ? "  ·  Achtung: " + string.Join(", ", g.Running.ToArray()) + " lief" : "");
-                case "unverändert": return "nichts geändert seit " + Path.GetFileName(g.Zip);
-                case "fehler": return g.Error;
-                case "leer": return g.Error ?? "keine Dateien, kein Zip";
-                case "sichert": return "liest und packt ...";
-                default: return g.Status;
+                case "neu": return Path.GetFileName(g.Zip) + "  ·  " + T("{0} files, {1}", g.Files, Kb(g.ZipSize)) +
+                                   (g.Running.Count > 0 ? "  ·  " + T("Careful: {0} was running", string.Join(", ", g.Running.ToArray())) : "");
+                case "unverändert": return T("nothing changed since {0}", Path.GetFileName(g.Zip));
+                case "fehler": return Say(g.Error);
+                case "leer": return Say(g.Error) ?? T("no files, no zip");
+                case "sichert": return T("reading and packing ...");
+                default: return Say(g.Status);
             }
         }
 
@@ -109,14 +110,14 @@ namespace XpServer.Ui
                 Color c = Tone(r.Status);
                 using (var b = new SolidBrush(c)) g.FillEllipse(b, 22, y + 5, 8, 8);
                 TextRenderer.DrawText(g, r.Title, Theme.UiBold, new Rectangle(40, y, 300, 16), Theme.Text, flags);
-                TextRenderer.DrawText(g, r.Status, Theme.Ui, new Rectangle(ClientSize.Width - 160, y, 140, 16), c, flags | TextFormatFlags.Right);
+                TextRenderer.DrawText(g, Say(r.Status), Theme.Ui, new Rectangle(ClientSize.Width - 160, y, 140, 16), c, flags | TextFormatFlags.Right);
                 TextRenderer.DrawText(g, Detail(r), Theme.Small, new Rectangle(40, y + 17, ClientSize.Width - 60, 14),
                     r.Status == "fehler" ? Theme.Red : Theme.Dim, flags);
                 y += RowH;
             }
-            string foot = !_job.Done ? "läuft ..." :
-                _job.Games.Exists(x => x.Status == "fehler") ? "fertig, mit Fehlern" :
-                _left > 0 ? "fertig, schließt in " + _left + " s" : "fertig";
+            string foot = !_job.Done ? T("running ...") :
+                _job.Games.Exists(x => x.Status == "fehler") ? T("done, with errors") :
+                _left > 0 ? T("done, closes in {0} s", _left) : T("done");
             TextRenderer.DrawText(g, foot, Theme.Small, new Point(20, ClientSize.Height - 38), Theme.Faint, TextFormatFlags.NoPadding);
         }
     }

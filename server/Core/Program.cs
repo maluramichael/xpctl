@@ -6,13 +6,14 @@ using System.Net;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using static XpServer.Lang;
 
 namespace XpServer
 {
     /// <summary>Start: Argumente, Konfiguration, Passwort, Server, Wächter, Tray.</summary>
     public static class Program
     {
-        public const int Version = 40;
+        public const int Version = 41;
         public const int DefaultPort = 5050;
         public const int ExitHandover = 42;   // Update übergeben, Wächter beendet sich
 
@@ -33,6 +34,7 @@ namespace XpServer
             public bool AfterUpdate;
             public int CrashCount;
             public bool NoWatchdog;
+            public string Language;     // --lang en|de: wins over the setting, for screenshots
             public bool Demo;           // --demo: neutrale Anzeige für Screenshots (Rechnername, IPs, Pfad, Port)
             public int WatchPid;        // --watchdog PID: dieser Prozess ist nur der Wächter
             public List<string> Passthrough = new List<string>();   // Argumente für Neustarts
@@ -43,6 +45,7 @@ namespace XpServer
         {
             if (args.Length == 2 && args[0] == "--write-icon") { Ui.IconMaker.WriteIco(args[1]); return 0; }
             Opt = Parse(args);
+            Lang.Choose(Opt.Language ?? Ui.Desk.Language);
             if (Opt.WatchPid != 0) return Supervisor.Watch(Opt);
 
             Application.EnableVisualStyles();
@@ -63,7 +66,7 @@ namespace XpServer
             }
             catch (Exception e)
             {
-                Ui.Dialogs.Error("Konfiguration lässt sich nicht lesen:\n" + e.Message);
+                Ui.Dialogs.Error(T("The configuration cannot be read:\n{0}", Say(e.Message)));
                 return 1;
             }
 
@@ -86,7 +89,7 @@ namespace XpServer
             }
             catch (Exception e)
             {
-                Ui.Dialogs.Error("Ungültiges Netz in \"allow\": " + e.Message);
+                Ui.Dialogs.Error(T("Invalid network in \"allow\": {0}", Say(e.Message)));
                 return 1;
             }
 
@@ -104,8 +107,8 @@ namespace XpServer
             catch (Exception e)
             {
                 if (!Opt.AfterUpdate && Opt.CrashCount == 0)
-                    Ui.Dialogs.Error("Port " + Opt.Port + " lässt sich nicht öffnen:\n" + e.Message +
-                        "\n\nLäuft xpserver schon (Symbol unten rechts im Infobereich) oder noch der alte Python-Server (xpserver.bat)? Dann diesen zuerst beenden.");
+                    Ui.Dialogs.Error(T("Port {0} cannot be opened:\n{1}\n\nIs xpserver already running (icon at the bottom right) or still the old Python server (xpserver.bat)? Then quit that one first.",
+                        Opt.Port, e.Message));
                 else Log.Write("Port " + Opt.Port + " nicht offen: " + e.Message, LogKind.Error);
                 return 1;
             }
@@ -149,7 +152,7 @@ namespace XpServer
             if (kf != null)
             {
                 try { return Trim(File.ReadAllBytes(kf)); }
-                catch (Exception e) { Ui.Dialogs.Error("Passwortdatei nicht lesbar: " + e.Message); return null; }
+                catch (Exception e) { Ui.Dialogs.Error(T("Password file not readable: {0}", e.Message)); return null; }
             }
             var env = Environment.GetEnvironmentVariable("XPCTL_KEY");
             if (!string.IsNullOrEmpty(env)) return Encoding.UTF8.GetBytes(env.Trim());
@@ -165,7 +168,7 @@ namespace XpServer
             var key = Encoding.UTF8.GetBytes(pw.Trim());
             if (remember)
             {
-                try { File.WriteAllBytes(def, key); } catch (Exception e) { Ui.Dialogs.Error("xpctl.key nicht geschrieben: " + e.Message); }
+                try { File.WriteAllBytes(def, key); } catch (Exception e) { Ui.Dialogs.Error(T("xpctl.key not written: {0}", e.Message)); }
             }
             return key;
         }
@@ -218,6 +221,7 @@ namespace XpServer
                     case "--key-file": o.KeyFile = next(); o.Passthrough.Add(x); o.Passthrough.Add(o.KeyFile); break;
                     case "--no-watchdog": o.NoWatchdog = true; o.Passthrough.Add(x); break;
                     case "--demo": o.Demo = true; o.Passthrough.Add(x); break;
+                    case "--lang": o.Language = next(); o.Passthrough.Add(x); o.Passthrough.Add(o.Language); break;
                     case "--after-update": o.AfterUpdate = true; break;
                     case "--crash-count": o.CrashCount = int.Parse(next()); break;
                     case "--watchdog": o.WatchPid = int.Parse(next()); break;

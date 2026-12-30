@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
@@ -11,7 +12,7 @@ namespace XpServer.Ui
     {
         List<GameRow> _all = new List<GameRow>();
         List<GameRow> _view = new List<GameRow>();
-        string _filter = "", _message = "Noch nicht geprüft.";
+        string _filter = "", _message = T("Not checked yet.");
         int _top, _hover = -1, _dragOff;
         bool _drag;
         readonly ToolTip _tip = new ToolTip { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 20000 };
@@ -43,11 +44,11 @@ namespace XpServer.Ui
         {
             switch (status)
             {
-                case "aktuell": return "aktuell";
-                case "patch": return "Patch da";
-                case "unklar": return "unklar";
-                case "fehlt": return "Exe fehlt";
-                default: return "unbekannt";
+                case "aktuell": return T("current");
+                case "patch": return T("patch out");
+                case "unklar": return T("unclear");
+                case "fehlt": return T("exe missing");
+                default: return T("unknown");
             }
         }
 
@@ -126,15 +127,15 @@ namespace XpServer.Ui
         static string Detail(GameRow r)
         {
             var h = r.Hit;
-            var lines = new List<string> { r.Name, "Exe: " + Program.Show(r.Exe) + (r.Size >= 0 ? "  (" + r.Size.ToString("N0") + " Byte)" : "") };
+            var lines = new List<string> { r.Name, T("Exe: {0}", Program.Show(r.Exe)) + (r.Size >= 0 ? "  " + T("({0} bytes)", r.Size.ToString("N0")) : "") };
             if (h != null)
             {
-                lines.Add("Installiert: " + h.Version + (h.Confidence != null ? "  [Sicherheit " + h.Confidence + "]" : ""));
-                lines.Add("Neuester: " + h.Latest);
+                lines.Add(T("Installed: {0}", h.Version) + (h.Confidence != null ? "  " + T("[confidence {0}]", Say(h.Confidence)) : ""));
+                lines.Add(T("Latest: {0}", h.Latest));
             }
-            if (r.GogVer != null) lines.Add("GOG-Registry: " + r.GogVer);
-            lines.Add("md5: " + (r.Md5 ?? (h == null ? "nicht geprüft (unbekannt)" : "wird geprüft ...")));
-            if (r.Problem != null) lines.Add("Hinweis: " + r.Problem);
+            if (r.GogVer != null) lines.Add(T("GOG registry: {0}", r.GogVer));
+            lines.Add("md5: " + (r.Md5 ?? (h == null ? T("not checked (unknown)") : T("being checked ..."))));
+            if (r.Problem != null) lines.Add(T("Note: {0}", Say(r.Problem)));
             return string.Join("\n", lines.ToArray());
         }
 
@@ -150,17 +151,17 @@ namespace XpServer.Ui
             int nameW = flex * 36 / 100, verW = flex * 30 / 100, latW = flex - nameW - verW;
             int xName = PadX + TagW + 10, xVer = xName + nameW, xLat = xVer + verW, xSrc = xLat + latW, xChk = xSrc + SrcW;
             var hf = TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
-            TextRenderer.DrawText(g, "STATUS", Theme.Small, new Rectangle(PadX, 0, TagW, HeadH), Theme.Dim, hf);
-            TextRenderer.DrawText(g, "SPIEL", Theme.Small, new Rectangle(xName, 0, nameW, HeadH), Theme.Dim, hf);
-            TextRenderer.DrawText(g, "INSTALLIERT", Theme.Small, new Rectangle(xVer, 0, verW, HeadH), Theme.Dim, hf);
-            TextRenderer.DrawText(g, "NEUESTER STAND", Theme.Small, new Rectangle(xLat, 0, latW, HeadH), Theme.Dim, hf);
-            TextRenderer.DrawText(g, "GEFUNDEN", Theme.Small, new Rectangle(xSrc, 0, SrcW, HeadH), Theme.Dim, hf);
+            TextRenderer.DrawText(g, T("STATUS"), Theme.Small, new Rectangle(PadX, 0, TagW, HeadH), Theme.Dim, hf);
+            TextRenderer.DrawText(g, T("GAME"), Theme.Small, new Rectangle(xName, 0, nameW, HeadH), Theme.Dim, hf);
+            TextRenderer.DrawText(g, T("INSTALLED"), Theme.Small, new Rectangle(xVer, 0, verW, HeadH), Theme.Dim, hf);
+            TextRenderer.DrawText(g, T("LATEST VERSION"), Theme.Small, new Rectangle(xLat, 0, latW, HeadH), Theme.Dim, hf);
+            TextRenderer.DrawText(g, T("FOUND IN"), Theme.Small, new Rectangle(xSrc, 0, SrcW, HeadH), Theme.Dim, hf);
             TextRenderer.DrawText(g, "MD5", Theme.Small, new Rectangle(xChk, 0, CheckW, HeadH), Theme.Dim, hf);
             using (var pen = new Pen(Theme.Border)) g.DrawLine(pen, PadX, HeadH - 1, right, HeadH - 1);
 
             if (_view.Count == 0)
             {
-                TextRenderer.DrawText(g, _all.Count > 0 ? "Keine passenden Spiele." : _message, Theme.Ui,
+                TextRenderer.DrawText(g, _all.Count > 0 ? T("No matching games.") : _message, Theme.Ui,
                     new Rectangle(0, HeadH, Width, Height - HeadH), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
@@ -180,14 +181,14 @@ namespace XpServer.Ui
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 bool unknown = h == null;
                 TextRenderer.DrawText(g, r.Name, Theme.Ui, new Rectangle(xName, y, nameW - 8, RowH), unknown ? Theme.Dim : Theme.Text, hf);
-                string ver = h != null ? h.Version : r.Problem ?? Path.GetFileName(r.Exe);
+                string ver = h != null ? h.Version : Say(r.Problem) ?? Path.GetFileName(r.Exe);
                 if (h != null && h.Confidence == "niedrig") ver = "? " + ver;
                 TextRenderer.DrawText(g, ver, Theme.Ui, new Rectangle(xVer, y, verW - 8, RowH), unknown ? Theme.Faint : Theme.Text, hf);
                 string lat = h != null ? h.Latest : "";
                 TextRenderer.DrawText(g, lat, Theme.Ui, new Rectangle(xLat, y, latW - 8, RowH),
                     r.Status == "patch" ? Theme.Mix(Theme.Amber, Theme.Text, 0.4f) : Theme.Dim, hf);
                 TextRenderer.DrawText(g, Src(r.Source), Theme.Small, new Rectangle(xSrc, y, SrcW, RowH), Theme.Faint, hf);
-                string chk = unknown ? "" : r.Problem != null ? "Fehler" : r.Confirmed ? "geprüft" : r.Md5 == null ? "..." : "anders";
+                string chk = unknown ? "" : r.Problem != null ? T("error") : r.Confirmed ? T("checked") : r.Md5 == null ? "..." : T("differs");
                 TextRenderer.DrawText(g, chk, Theme.Small, new Rectangle(xChk, y, CheckW, RowH),
                     r.Confirmed ? Theme.Accent : r.Problem != null ? Theme.Red : Theme.Faint, hf);
             }

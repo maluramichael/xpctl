@@ -11,6 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\Core\Holds.cs" Link="Holds.cs" />
+    <Compile Include="..\..\Core\Lang.cs" Link="Lang.cs" />
+    <Compile Include="..\..\Core\LangTexts.cs" Link="LangTexts.cs" />
     <Compile Include="..\..\Core\LockFolder.cs" Link="LockFolder.cs" />
     <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
   </ItemGroup>

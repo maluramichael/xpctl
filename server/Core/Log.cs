@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using static XpServer.Lang;
 
 namespace XpServer
 {
@@ -13,6 +14,9 @@ namespace XpServer
         public string Text;
         public LogKind Kind;
         public string Client;   // IP oder null
+
+        /// <summary>The text in the language of the window. Commands stay as they came.</summary>
+        public string Shown { get { return Kind == LogKind.Op ? Text : Lang.Say(Text); } }
     }
 
     /// <summary>Log in xpserver.log (UTF-8, wie bisher) und ein Ringpuffer für das Fenster.</summary>
@@ -29,7 +33,7 @@ namespace XpServer
         public static void Write(string msg, LogKind kind = LogKind.Info, string client = null)
         {
             var l = new LogLine { Time = DateTime.Now, Text = msg, Kind = kind, Client = client };
-            string line = l.Time.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg;
+            string line = l.Time.ToString("yyyy-MM-dd HH:mm:ss") + "  " + l.Shown;
             lock (Lock)
             {
                 Ring.Add(l);
@@ -77,11 +81,13 @@ namespace XpServer
 
         static LogKind Guess(string m)
         {
-            if (m.StartsWith("ABGELEHNT")) return LogKind.Denied;
-            if (m.StartsWith("  Fehler:") || m.StartsWith("Verbindungsfehler") || m.StartsWith("ABSTURZ") || m.StartsWith("UI-Fehler")) return LogKind.Error;
+            if (m.StartsWith("ABGELEHNT") || m.StartsWith("REFUSED")) return LogKind.Denied;
+            if (m.StartsWith("  Fehler:") || m.StartsWith("Verbindungsfehler") || m.StartsWith("ABSTURZ") || m.StartsWith("UI-Fehler") ||
+                m.StartsWith("  Error:") || m.StartsWith("Connection error") || m.StartsWith("CRASH") || m.StartsWith("UI error")) return LogKind.Error;
             if (m.StartsWith("  exit=")) return LogKind.Ok;
             if (m.StartsWith(" ") || m.StartsWith("xpserver v") || m.StartsWith("beendet") || m.StartsWith("Absturz") ||
-                m.StartsWith("Rollback") || m.StartsWith("Strg+C") || m.StartsWith("Neustart") || m.StartsWith("Verbindungen ")) return LogKind.System;
+                m.StartsWith("Rollback") || m.StartsWith("Strg+C") || m.StartsWith("Neustart") || m.StartsWith("Verbindungen ") ||
+                m.StartsWith("ended.") || m.StartsWith("Crash,") || m.StartsWith("Restart") || m.StartsWith("Connections ")) return LogKind.System;
             return LogKind.Op;
         }
 

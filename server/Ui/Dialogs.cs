@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
@@ -167,7 +168,7 @@ namespace XpServer.Ui
 
     public static class Dialogs
     {
-        public static void Error(string msg) { Show("Achtung", msg, Theme.Red); }
+        public static void Error(string msg) { Show(T("Attention"), msg, Theme.Red); }
         public static void Info(string title, string msg) { Show(title, msg, Theme.Accent); }
 
         static void Show(string title, string msg, Color c)
@@ -189,8 +190,8 @@ namespace XpServer.Ui
             using (var d = new DarkDialog(title, null, 420, 160))
             {
                 d.AddText(msg, DarkDialog.Top0, 34, Theme.Text);
-                d.AddButton("Ja", 18, true, DialogResult.Yes);
-                d.AddButton("Abbrechen", 126, false, DialogResult.No);
+                d.AddButton(T("Yes"), 18, true, DialogResult.Yes);
+                d.AddButton(T("Cancel"), 126, false, DialogResult.No);
                 return d.ShowDialog() == DialogResult.Yes;
             }
         }
@@ -198,12 +199,12 @@ namespace XpServer.Ui
         public static string AskPassword(out bool remember)
         {
             remember = false;
-            using (var d = new DarkDialog("Passwort", "Für die Anmeldung von xpctl", 400, 220))
+            using (var d = new DarkDialog(T("Password"), T("For the login of xpctl"), 400, 220))
             {
-                var f = d.AddField("PASSWORT", DarkDialog.Top0 + 2, true);
-                var c = d.AddCheck("Merken (xpctl.key neben xpserver.exe)", null, DarkDialog.Top0 + 60, true);
-                d.AddButton("Starten", 18, true, DialogResult.OK);
-                d.AddButton("Abbrechen", 128, false, DialogResult.Cancel);
+                var f = d.AddField(T("PASSWORD"), DarkDialog.Top0 + 2, true);
+                var c = d.AddCheck(T("Remember it (xpctl.key next to xpserver.exe)"), null, DarkDialog.Top0 + 60, true);
+                d.AddButton(T("Start"), 18, true, DialogResult.OK);
+                d.AddButton(T("Cancel"), 128, false, DialogResult.Cancel);
                 d.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { d.DialogResult = DialogResult.OK; d.Close(); } };
                 d.Shown += (s, e) => f.Box.Focus();
                 if (d.ShowDialog() != DialogResult.OK) return null;
@@ -256,37 +257,44 @@ namespace XpServer.Ui
         /// <summary>Zeigt den Assistenten. Liefert false bei Abbruch.</summary>
         public static bool Run(string cfgPath, string keyPath, bool needKey)
         {
-            using (var d = new DarkDialog("Willkommen bei xpserver", "Einmal einrichten, danach läuft alles von selbst.", 480, needKey ? 420 : 360))
+            var typed = new[] { "", "", Program.Show(GuessNet()) };
+            DialogResult r;
+            do r = Show(cfgPath, keyPath, needKey, typed); while (r == DialogResult.Retry);     // Retry: other language, same input
+            return r == DialogResult.OK;
+        }
+
+        static DialogResult Show(string cfgPath, string keyPath, bool needKey, string[] typed)
+        {
+            using (var d = new DarkDialog(T("Welcome to xpserver"), T("Set it up once, then it runs by itself."), 480, needKey ? 420 : 360))
             {
                 int y = DarkDialog.Top0;
-                d.AddText("Dieser Rechner (" + Program.Show(MyIp()) + ") wird damit per xpctl fernsteuerbar. Nur Rechner aus dem erlaubten Netz " +
-                          "mit dem richtigen Passwort kommen rein.", y, 32, Theme.Dim);
+                d.AddText(T("This computer ({0}) can then be controlled remotely with xpctl. Only computers from the allowed network with the right password get in.", Program.Show(MyIp())), y, 32, Theme.Dim);
                 y += 40;
                 Field pw = null, pw2 = null;
                 if (needKey)
                 {
-                    pw = d.AddField("PASSWORT (gleiches Passwort im Client)", y, true); y += 52;
-                    pw2 = d.AddField("PASSWORT WIEDERHOLEN", y, true); y += 56;
+                    pw = d.AddField(T("PASSWORD (use the same one in the client)"), y, true); y += 52;
+                    pw2 = d.AddField(T("REPEAT THE PASSWORD"), y, true); y += 56;
                 }
-                var net = d.AddField("ERLAUBTES NETZ (CIDR, mehrere mit Komma)", y, false); y += 56;
-                net.Box.Text = Program.Show(GuessNet());
-                var auto = d.AddCheck("Mit Windows starten", "Eintrag unter HKCU\\...\\Run für diesen Benutzer", y, true); y += 42;
-                var fw = d.AddCheck("Firewall-Freigabe einrichten", "netsh firewall: xpserver.exe im lokalen Subnetz erlauben", y, true);
+                var net = d.AddField(T("ALLOWED NETWORK (CIDR, several with commas)"), y, false); y += 56;
+                net.Box.Text = typed[2];
+                var auto = d.AddCheck(T("Start with Windows"), T("entry under HKCU\\...\\Run for this user"), y, true); y += 42;
+                var fw = d.AddCheck(T("Set up the firewall exception"), T("netsh firewall: allow xpserver.exe in the local subnet"), y, true);
                 var err = d.AddText("", d.ClientSize.Height - 72, 16, Theme.Red);
-                var ok = d.AddButton("Einrichten und starten", 18, true, DialogResult.None);
-                d.AddButton("Abbrechen", 196, false, DialogResult.Cancel);
+                var ok = d.AddButton(T("Set up and start"), 18, true, DialogResult.None);
+                d.AddButton(T("Cancel"), 196, false, DialogResult.Cancel);
                 ok.Click += (s, e) =>
                 {
-                    if (needKey && pw.Box.Text.Trim().Length < 4) { err.Text = "Passwort: mindestens 4 Zeichen."; return; }
-                    if (needKey && pw.Box.Text != pw2.Box.Text) { err.Text = "Die Passwörter sind verschieden."; return; }
+                    if (needKey && pw.Box.Text.Trim().Length < 4) { err.Text = T("Password: at least 4 characters."); return; }
+                    if (needKey && pw.Box.Text != pw2.Box.Text) { err.Text = T("The passwords are different."); return; }
                     var nets = new List<string>();
                     foreach (var p in net.Box.Text.Split(','))
                     {
                         if (p.Trim().Length == 0) continue;
                         try { new Cidr(p); nets.Add(p.Trim()); }
-                        catch { err.Text = "Ungültiges Netz: " + p.Trim(); return; }
+                        catch { err.Text = T("Invalid network: {0}", p.Trim()); return; }
                     }
-                    if (nets.Count == 0) { err.Text = "Mindestens ein Netz angeben."; return; }
+                    if (nets.Count == 0) { err.Text = T("Enter at least one network."); return; }
                     try
                     {
                         if (File.Exists(cfgPath))
@@ -304,8 +312,25 @@ namespace XpServer.Ui
                     d.DialogResult = DialogResult.OK;
                     d.Close();
                 };
+                if (needKey) { pw.Box.Text = typed[0]; pw2.Box.Text = typed[1]; }
+                for (int i = 0; i < Lang.All.Length; i++)
+                {
+                    string code = Lang.All[i];
+                    var b = new Chip(Lang.Names[i], true) { On = Lang.Current == code };
+                    b.SetBounds(d.ClientSize.Width - 20 - (Lang.All.Length - i) * 66 + 4, 14, 62, 22);
+                    b.Click += (s, e) =>
+                    {
+                        if (Lang.Current == code) return;
+                        Desk.Language = Lang.Current = code;
+                        if (needKey) { typed[0] = pw.Box.Text; typed[1] = pw2.Box.Text; }
+                        typed[2] = net.Box.Text;
+                        d.DialogResult = DialogResult.Retry;
+                        d.Close();
+                    };
+                    d.Controls.Add(b);
+                }
                 d.Shown += (s, e) => { if (pw != null) pw.Box.Focus(); };
-                return d.ShowDialog() == DialogResult.OK;
+                return d.ShowDialog();
             }
         }
     }

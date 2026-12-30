@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
@@ -56,6 +57,25 @@ namespace XpServer.Ui
             catch { }
         }
 
+        /// <summary>Language set by hand ("en", "de"), null = as Windows.</summary>
+        public static string Language
+        {
+            get
+            {
+                try { using (var k = Registry.CurrentUser.OpenSubKey(UiKey)) return k == null ? null : k.GetValue("lang") as string; }
+                catch { return null; }
+            }
+            set
+            {
+                try
+                {
+                    using (var k = Registry.CurrentUser.CreateSubKey(UiKey))
+                        if (value != null) k.SetValue("lang", value); else k.DeleteValue("lang", false);
+                }
+                catch { }
+            }
+        }
+
         /// <summary>Autostart über HKCU\...\Run (nur dieser Benutzer).</summary>
         public static bool Autostart
         {
@@ -91,7 +111,7 @@ namespace XpServer.Ui
         public static void Open(string path)
         {
             try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-            catch (Exception e) { Dialogs.Error("Lässt sich nicht öffnen: " + e.Message); }
+            catch (Exception e) { Dialogs.Error(T("Cannot be opened: {0}", e.Message)); }
         }
     }
 }

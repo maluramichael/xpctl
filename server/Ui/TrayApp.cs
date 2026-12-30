@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
@@ -13,7 +14,7 @@ namespace XpServer.Ui
         readonly NotifyIcon _icon = new NotifyIcon();
         readonly Timer _anim = new Timer { Interval = 90 };
         readonly Activity _act = new Activity();
-        readonly ToolStripMenuItem _head, _held, _take, _give, _locked, _notify, _autostart, _fps;
+        ToolStripMenuItem _head, _held, _take, _give, _locked, _notify, _autostart, _fps;
         Dashboard _dash;
         IntPtr _hicon;
         float _phase;
@@ -33,81 +34,13 @@ namespace XpServer.Ui
             _ui = new WindowsFormsSynchronizationContext();
             System.Threading.SynchronizationContext.SetSynchronizationContext(_ui);
 
-            var m = new ContextMenuStrip { Renderer = new DarkMenu(), ShowImageMargin = true, Font = Theme.Ui };
-            m.BackColor = Theme.Panel;
-            _head = new ToolStripMenuItem("xpserver") { Enabled = false, Tag = "head", Font = Theme.UiBold };
-            m.Items.Add(_head);
-            _held = new ToolStripMenuItem { Enabled = false, Tag = "held" };
-            m.Items.Add(_held);
-            m.Items.Add(new ToolStripSeparator());
-            var open = new ToolStripMenuItem("Live-Fenster öffnen", null, (s, e) => ShowDash()) { Font = Theme.UiBold };
-            m.Items.Add(open);
-            _take = new ToolStripMenuItem("Rechner zurücknehmen für");
-            _take.DropDown.Renderer = new DarkMenu();
-            _take.DropDown.BackColor = Theme.Panel;
-            foreach (var x in new[] { 30, 60, 120, 240 })
-            {
-                int min = x;
-                _take.DropDownItems.Add(min < 60 ? min + " Minuten" : min == 60 ? "1 Stunde" : min / 60 + " Stunden", null, (s, e) => TakeBack(min));
-            }
-            m.Items.Add(_take);
-            _give = new ToolStripMenuItem("Rechner wieder freigeben", null, (s, e) => TakeBack(0));
-            m.Items.Add(_give);
-            _locked = new ToolStripMenuItem("Verbindungen sperren", null, (s, e) => SetLocked(!Server.Locked));
-            m.Items.Add(_locked);
-            _notify = new ToolStripMenuItem("Hinweis bei jedem Befehl", null, (s, e) =>
-            {
-                Desk.SetFlag("notify", !Desk.GetFlag("notify", false));
-            });
-            m.Items.Add(_notify);
-            _fps = new ToolStripMenuItem("FPS-Anzeige im Spiel", null, (s, e) => Fps.Enabled = !Fps.Enabled);
-            m.Items.Add(_fps);
-            m.Items.Add(new ToolStripSeparator());
-            var more = new ToolStripMenuItem("Einrichtung");
-            more.DropDown.Renderer = new DarkMenu();
-            more.DropDown.BackColor = Theme.Panel;
-            _autostart = new ToolStripMenuItem("Mit Windows starten", null, (s, e) =>
-            {
-                try { Desk.Autostart = !Desk.Autostart; }
-                catch (Exception ex) { Dialogs.Error("Autostart nicht geändert: " + ex.Message); }
-            });
-            more.DropDownItems.Add(_autostart);
-            more.DropDownItems.Add("Firewall-Freigabe einrichten", null, (s, e) =>
-                Dialogs.Info("Firewall", Desk.AllowFirewall()));
-            more.DropDownItems.Add("Konfiguration öffnen (xpserver.json)", null, (s, e) => Desk.Open(EnsureConfig()));
-            more.DropDownItems.Add("Log-Datei öffnen", null, (s, e) => Desk.Open(Log.FilePath));
-            more.DropDownItems.Add("Ordner öffnen", null, (s, e) => Desk.Open(Program.Here));
-            m.Items.Add(more);
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Neu starten", null, (s, e) => Supervisor.Restart());
-            m.Items.Add("Beenden", null, (s, e) =>
-            {
-                if (Dialogs.Confirm("xpserver beenden?", "Danach ist der Rechner nicht mehr per xpctl erreichbar."))
-                    Quit(0);
-            });
-            Space(m);
-            Space(more.DropDown);
-            Space(_take.DropDown);
-            m.Opening += (s, e) =>
-            {
-                _head.Text = "xpserver v" + Program.Version + "  ·  Port " + Program.ShownPort;
-                var h = Holds.Current();
-                _held.Visible = h != null;
-                if (h != null) _held.Text = h.Text(DateTime.UtcNow) + (h.Reason.Length > 0 ? "  ·  " + HoldInfo.Short(h.Reason, 50) : "");
-                _give.Visible = h != null && h.Local;
-                _locked.Checked = Server.Locked;
-                _notify.Checked = Desk.GetFlag("notify", false);
-                _autostart.Checked = Desk.Autostart;
-                _fps.Checked = Fps.Enabled;
-            };
-
-            _icon.ContextMenuStrip = m;
+            _icon.ContextMenuStrip = Menu();
             _icon.DoubleClick += (s, e) => ShowDash();
             _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowDash(); };
             Server.OpStarted += (ip, desc, x) =>
             {
                 _act.Hit();
-                if (Desk.GetFlag("notify", false)) Post(() => Balloon("Befehl von " + ip, desc, ToolTipIcon.None));
+                if (Desk.GetFlag("notify", false)) Post(() => Balloon(T("Command from {0}", ip), desc, ToolTipIcon.None));
             };
             Server.OpFinished += (ip, op, ok) => { if (!ok) _errorUntil = DateTime.Now.AddSeconds(8); };
             _anim.Tick += (s, e) => Animate();
@@ -129,8 +62,107 @@ namespace XpServer.Ui
             else if (!Program.Opt.AfterUpdate && Program.Opt.CrashCount == 0 && !Desk.GetFlag("welcomed", false))
             {
                 Desk.SetFlag("welcomed", true);
-                Balloon("xpserver läuft", "Port " + Program.Opt.Port + ". Klick auf das Symbol zeigt das Live-Fenster.", ToolTipIcon.Info);
+                Balloon(T("xpserver is running"), T("Port {0}. A click on the icon shows the live window.", Program.Opt.Port), ToolTipIcon.Info);
             }
+        }
+
+        ContextMenuStrip Menu()
+        {
+            var m = new ContextMenuStrip { Renderer = new DarkMenu(), ShowImageMargin = true, Font = Theme.Ui };
+            m.BackColor = Theme.Panel;
+            _head = new ToolStripMenuItem("xpserver") { Enabled = false, Tag = "head", Font = Theme.UiBold };
+            m.Items.Add(_head);
+            _held = new ToolStripMenuItem { Enabled = false, Tag = "held" };
+            m.Items.Add(_held);
+            m.Items.Add(new ToolStripSeparator());
+            var open = new ToolStripMenuItem(T("Open live window"), null, (s, e) => ShowDash()) { Font = Theme.UiBold };
+            m.Items.Add(open);
+            _take = new ToolStripMenuItem(T("Take the computer back for"));
+            _take.DropDown.Renderer = new DarkMenu();
+            _take.DropDown.BackColor = Theme.Panel;
+            foreach (var x in new[] { 30, 60, 120, 240 })
+            {
+                int min = x;
+                _take.DropDownItems.Add(min < 60 ? T("{0} minutes", min) : min == 60 ? T("1 hour") : T("{0} hours", min / 60), null, (s, e) => TakeBack(min));
+            }
+            m.Items.Add(_take);
+            _give = new ToolStripMenuItem(T("Give the computer back"), null, (s, e) => TakeBack(0));
+            m.Items.Add(_give);
+            _locked = new ToolStripMenuItem(T("Lock connections"), null, (s, e) => SetLocked(!Server.Locked));
+            m.Items.Add(_locked);
+            _notify = new ToolStripMenuItem(T("Notify on every command"), null, (s, e) =>
+            {
+                Desk.SetFlag("notify", !Desk.GetFlag("notify", false));
+            });
+            m.Items.Add(_notify);
+            _fps = new ToolStripMenuItem(T("FPS counter in the game"), null, (s, e) => Fps.Enabled = !Fps.Enabled);
+            m.Items.Add(_fps);
+            m.Items.Add(new ToolStripSeparator());
+            var more = new ToolStripMenuItem(T("Setup"));
+            more.DropDown.Renderer = new DarkMenu();
+            more.DropDown.BackColor = Theme.Panel;
+            _autostart = new ToolStripMenuItem(T("Start with Windows"), null, (s, e) =>
+            {
+                try { Desk.Autostart = !Desk.Autostart; }
+                catch (Exception ex) { Dialogs.Error(T("Autostart not changed: {0}", ex.Message)); }
+            });
+            more.DropDownItems.Add(_autostart);
+            var lang = new ToolStripMenuItem(T("Language"));
+            lang.DropDown.Renderer = new DarkMenu();
+            lang.DropDown.BackColor = Theme.Panel;
+            string set = Desk.Language;
+            lang.DropDownItems.Add(new ToolStripMenuItem(T("As Windows"), null, (s, e) => Post(() => SetLanguage(null))) { Checked = !Lang.Known(set) });
+            for (int i = 0; i < Lang.All.Length; i++)
+            {
+                string code = Lang.All[i];
+                lang.DropDownItems.Add(new ToolStripMenuItem(Lang.Names[i], null, (s, e) => Post(() => SetLanguage(code))) { Checked = set == code });
+            }
+            more.DropDownItems.Add(lang);
+            more.DropDownItems.Add(T("Set up the firewall exception"), null, (s, e) =>
+                Dialogs.Info(T("Firewall"), Desk.AllowFirewall()));
+            more.DropDownItems.Add(T("Open the configuration (xpserver.json)"), null, (s, e) => Desk.Open(EnsureConfig()));
+            more.DropDownItems.Add(T("Open the log file"), null, (s, e) => Desk.Open(Log.FilePath));
+            more.DropDownItems.Add(T("Open the folder"), null, (s, e) => Desk.Open(Program.Here));
+            m.Items.Add(more);
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(T("Restart"), null, (s, e) => Supervisor.Restart());
+            m.Items.Add(T("Quit"), null, (s, e) =>
+            {
+                if (Dialogs.Confirm(T("Quit xpserver?"), T("xpctl cannot reach this computer afterwards.")))
+                    Quit(0);
+            });
+            Space(m);
+            Space(more.DropDown);
+            Space(_take.DropDown);
+            Space(lang.DropDown);
+            m.Opening += (s, e) =>
+            {
+                _head.Text = "xpserver v" + Program.Version + "  ·  Port " + Program.ShownPort;
+                var h = Holds.Current();
+                _held.Visible = h != null;
+                if (h != null) _held.Text = h.Text(DateTime.UtcNow) + (h.Reason.Length > 0 ? "  ·  " + HoldInfo.Short(h.Reason, 50) : "");
+                _give.Visible = h != null && h.Local;
+                _locked.Checked = Server.Locked;
+                _notify.Checked = Desk.GetFlag("notify", false);
+                _autostart.Checked = Desk.Autostart;
+                _fps.Checked = Fps.Enabled;
+            };
+
+            return m;
+        }
+
+        /// <summary>Other language at once: new menu, new window. null = as Windows.</summary>
+        void SetLanguage(string code)
+        {
+            Desk.Language = code;
+            Lang.Choose(code);
+            var old = _icon.ContextMenuStrip;
+            _icon.ContextMenuStrip = Menu();
+            if (old != null) old.Dispose();
+            if (_dash == null || _dash.IsDisposed) return;
+            bool open = _dash.Visible;
+            _dash.Dispose();
+            if (open) ShowDash();
         }
 
         void Post(Action a) { _ui.Post(_ => a(), null); }
@@ -161,8 +193,8 @@ namespace XpServer.Ui
                 Render(st);
             }
             else if (st != _shown) Render(st);
-            string tip = string.Format("xpserver :{0}  ·  {1}\n{2} Befehle, {3} Fehler", Program.ShownPort,
-                st == TrayState.Locked ? "gesperrt" : st == TrayState.Busy ? "arbeitet" : "bereit", Server.OpsTotal, Server.ErrorsTotal);
+            string tip = T("xpserver :{0}  ·  {1}\n{2} commands, {3} errors", Program.ShownPort,
+                st == TrayState.Locked ? T("locked") : st == TrayState.Busy ? T("working") : T("ready"), Server.OpsTotal, Server.ErrorsTotal);
             if (Environment.TickCount - _holdLook >= 1000)
             {
                 _holdLook = Environment.TickCount;
@@ -198,7 +230,7 @@ namespace XpServer.Ui
                 Log.Write(minutes == 0 ? "Rechner wieder freigegeben" : "Rechner zurückgenommen für " + minutes + " min" +
                     (h != null && !h.Local ? ", " + h.Text(DateTime.UtcNow) : ""), LogKind.System);
             }
-            catch (Exception e) { Dialogs.Error("Sperre nicht geschrieben: " + e.Message); }
+            catch (Exception e) { Dialogs.Error(T("Hold not written: {0}", e.Message)); }
         }
 
         public static void SetLocked(bool on)

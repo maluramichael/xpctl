@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using static XpServer.Lang;
 
 namespace XpServer.Ui
 {
@@ -59,7 +60,7 @@ namespace XpServer.Ui
         {
             if (_onlyErrors && l.Kind != LogKind.Error && l.Kind != LogKind.Denied) return false;
             if (_filter.Length == 0) return true;
-            return l.Text.IndexOf(_filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            return l.Shown.IndexOf(_filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
                    (l.Client ?? "").IndexOf(_filter, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
@@ -151,7 +152,7 @@ namespace XpServer.Ui
             Theme.Smooth(g);
             if (_view.Count == 0)
             {
-                TextRenderer.DrawText(g, _filter.Length > 0 || _onlyErrors ? "Keine passenden Einträge." : "Noch keine Befehle. Warte auf xpctl ...",
+                TextRenderer.DrawText(g, _filter.Length > 0 || _onlyErrors ? T("No matching entries.") : T("No commands yet. Waiting for xpctl ..."),
                     Theme.Ui, new Rectangle(0, 0, Width, Height), Theme.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }
@@ -172,14 +173,14 @@ namespace XpServer.Ui
                 TextRenderer.DrawText(g, l.Time.ToString("HH:mm:ss"), Theme.Mono, new Point(x, y + 3), Theme.Faint, TextFormatFlags.NoPrefix);
                 x += TimeW;
 
-                string text = Program.Show(l.Text);
+                string text = Program.Show(l.Shown);
                 Color tag = Theme.Dim;
                 string tagText = null;
                 switch (l.Kind)
                 {
                     case LogKind.Op: tagText = OpOf(l); tag = Theme.OpColor(tagText); text = text.Substring(tagText.Length).TrimStart(':', ' '); break;
-                    case LogKind.Error: tagText = "FEHLER"; tag = Theme.Red; text = text.Trim(); if (text.StartsWith("Fehler: ")) text = text.Substring(8); break;
-                    case LogKind.Denied: tagText = "ABGELEHNT"; tag = Theme.Red; text = text.Replace("ABGELEHNT ", ""); break;
+                    case LogKind.Error: tagText = T("ERROR"); tag = Theme.Red; text = text.Trim(); if (text.StartsWith(Lang.Say("Fehler: "))) text = text.Substring(Lang.Say("Fehler: ").Length); break;
+                    case LogKind.Denied: tagText = T("REFUSED"); tag = Theme.Red; text = text.Replace("ABGELEHNT ", "").Replace("REFUSED ", ""); break;
                     case LogKind.Ok: tagText = "ok"; tag = Theme.Accent; text = text.Trim(); break;
                     case LogKind.System: tagText = "server"; tag = Theme.Accent; break;
                 }

@@ -11,6 +11,9 @@ Einrichten:
 3. Beim ersten Start fragt ein Fenster nach Passwort und erlaubtem Netz. "Einrichten und starten" klicken.
    Damit ist alles erledigt: Passwort (xpctl.key), Netz (xpserver.json), Autostart und Firewall-Freigabe.
 
+Die Sprache ist die von Windows, Deutsch oder Englisch. Umstellen kannst du sie in diesem Fenster oben rechts,
+später im Menü unter Einrichtung > Sprache.
+
 Danach sitzt unten rechts im Infobereich ein Symbol mit ">_".
   grün  = bereit
   gelb  = arbeitet gerade einen Befehl ab
