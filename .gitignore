@@ -28,3 +28,5 @@ server/tests/errorcode/bin/
 server/tests/errorcode/obj/
 server/tests/holds/bin/
 server/tests/holds/obj/
+server/tests/frame/bin/
+server/tests/frame/obj/
