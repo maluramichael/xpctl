@@ -133,6 +133,16 @@ class Sync(unittest.TestCase):
         self.assertEqual(xpctl.EXIT_USAGE, srv.cli("sync", str(empty), ROOT, "--delete")[0])
         self.assertEqual([], srv.requests)
 
+    def test_fake_manifest_has_the_form_of_the_real_one(self):
+        req = {"op": "manifest", "path": "C:\\xpctl-net\\m8068", "only": ["A.TXT"]}
+        real = self.server()._replay(req)
+        srv = self.server()
+        srv.files = {"C:\\xpctl-net\\m8068\\a.txt": b"abc\r\n", "C:\\xpctl-net\\m8068\\Data\\b.dat": b"b\r\n"}
+        fake = srv._manifest(None, req)
+        self.assertEqual(real.keys(), fake.keys())
+        self.assertEqual([f.keys() for f in real["files"]], [f.keys() for f in fake["files"]])
+        self.assertEqual({f["name"]: f["md5"] is None for f in real["files"]}, {f["name"]: f["md5"] is None for f in fake["files"]})
+
     # fetch
 
     def test_fetch_only_what_changed(self):

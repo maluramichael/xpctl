@@ -20,8 +20,8 @@ The fields of each op are defined in the client (`client/xpctl.py`, functions `c
 
 Ops that carry file contents run in three steps:
 
-- **put**: client `{"op": "put", "path", "size", "name", "mkdir"}`, server `{"ok": true, "ready": true, "target"}`, client sends `size` bytes in frames (256 KB), server `{"ok": true, "size", "sha256", "target"}`. The data goes to `<target>.part` first and is renamed at the end. After `ready` the server takes all `size` bytes before it reports an error (since v33).
-- **get**: client `{"op": "get", "path"}`, server `{"ok": true, "ready": true, "size"}`, then the frames, then `{"ok": true, "size", "sha256"}`. Exactly `size` bytes are sent, also if the file grows meanwhile; if it gets shorter the rest is zeros and the last answer is an error (since v33).
+- **put**: client `{"op": "put", "path", "size", "name", "mkdir"}`, server `{"ok": true, "ready": true, "target"}`, client sends `size` bytes in frames (256 KB), server `{"ok": true, "size", "sha256", "target"}`. The data goes to `<target>.part` first and is renamed at the end. After `ready` the server takes all `size` bytes before it reports an error (since v34).
+- **get**: client `{"op": "get", "path"}`, server `{"ok": true, "ready": true, "size"}`, then the frames, then `{"ok": true, "size", "sha256"}`. Exactly `size` bytes are sent, also if the file grows meanwhile; if it gets shorter the rest is zeros and the last answer is an error (since v34).
 - **shot** (`source`, `jpeg`, `note` since v33): like get, the payload is zlib-compressed BGR rows (24 bit, `stride` from the first answer, top row first). The client turns it into a PNG. `source` in the request picks the way: `auto` (default), `hook` (the frame of the game in front, copied by the FPS counter, an error if there is none) or `gdi` (the screen). With `hwnd` or `region` it is always `gdi`. `jpeg` (1 to 100) asks for a JPEG with that quality as payload, the answer then has `"format": "jpeg"`. The first answer names the way taken as `source` (`hook` or `gdi`), and as `note` why a game in front gave no frame.
 - **update**: client `{"op": "update", "size", "sha256"}`, server `{"ok": true, "ready": true}`, client sends the new `xpserver.exe`, server `{"ok": true, "restarting": true}` and hands over to the new version.
 
@@ -37,7 +37,7 @@ Ops that carry file contents run in three steps:
 
 The newest 50 jobs are kept, running ones are never deleted.
 
-## manifest (v33)
+## manifest (v34)
 
 `{"op": "manifest", "path": "C:\\Games\\X", "only": ["game.exe", "Data\\a.dat"]}` lists everything below a folder, the client compares it for `sync` and `fetch`. `only` (optional) limits the md5 to these names, the other files get `null`; without it every file is hashed. Known md5 come from the cache of the server (path, size and time must match).
 

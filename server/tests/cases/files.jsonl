@@ -49,6 +49,10 @@
 {"op": "kill", "targets": ["smss.exe"]}
 {"op": "kill", "targets": ["Explorer.EXE", "svchost.exe"]}
 {"op": "kill"}
+# manifest (answers recorded in a folder made for it)
+{"op": "manifest", "path": "C:\\gibtsnicht", "_answer": {"ok": true, "exists": false, "files": [], "dirs": [], "links": [], "errors": []}}
+{"op": "manifest", "path": "C:\\xpctl-net\\m8068", "only": ["A.TXT"], "_answer": {"ok": true, "exists": true, "files": [{"name": "a.txt", "size": 6, "mtime": "2026-12-30 19:32:17", "md5": "20abe48e15deaf253a389062cf29df72"}, {"name": "Data\\b.dat", "size": 3, "mtime": "2026-12-30 19:32:17", "md5": null}], "dirs": ["Data", "Data\\leer"], "links": [], "errors": []}}
+{"op": "manifest", "path": "C:\\xpctl-net\\m8068\\a.txt", "_answer": {"ok": false, "error": "kein Ordner: C:\\xpctl-net\\m8068\\a.txt"}}
 # copy (beide Server schreiben dasselbe Ziel)
 {"op": "copy", "src": "C:\\xpctl-net\\files\\t\\Täst Ö.txt", "dst": "C:\\xpctl-net\\files\\c1\\", "verify": true}
 {"op": "copy", "src": "C:\\xpctl-net\\files\\t\\sub", "dst": "C:\\xpctl-net\\files\\c2", "_ignore": ["dst"]}

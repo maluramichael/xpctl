@@ -141,7 +141,8 @@ class FakeServer:
         root = req["path"].rstrip("\\") + "\\"
         below = {p[len(root):]: d for p, d in self.files.items() if p.lower().startswith(root.lower())}
         if not below:
-            return {"ok": True, "exists": False, "files": [], "dirs": [], "links": [], "errors": []}
+            known = any(c["op"] == "manifest" and c["path"] == req["path"] for c, _ in self.cases)
+            return self._replay(req if known else {"op": "manifest", "path": "C:\\gibtsnicht"})    # no such folder
         only = req.get("only")
         only = None if only is None else {n.lower() for n in only}
         files = [{"name": n, "size": len(d), "mtime": "2026-12-30 20:00:00",

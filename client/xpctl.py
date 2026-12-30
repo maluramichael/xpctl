@@ -10,7 +10,7 @@
   xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
   xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
   xpctl.py get REMOTE LOKAL
-  xpctl.py sync ORDNER REMOTE [--delete] [--dry-run] [--exclude MUSTER]   Ordner auf den XP, nur was sich geändert hat (Server v33)
+  xpctl.py sync ORDNER REMOTE [--delete] [--dry-run] [--exclude MUSTER]   Ordner auf den XP, nur was sich geändert hat (Server v34)
   xpctl.py fetch REMOTE ORDNER [--dry-run] [--exclude MUSTER]             dasselbe zurück, z. B. Logs und Bilder
   xpctl.py ui [--hwnd H] [--all]          Fenster + Controls als Text mit Klick-Koordinaten (zuerst)
   xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full] [--jpeg 90] [--game|--gdi]
@@ -2643,8 +2643,8 @@ def _main() -> int:
     p.set_defaults(fn=cmd_get)
 
     for name, fn, local_first in (("sync", cmd_sync, True), ("fetch", cmd_fetch, False)):
-        p = sub.add_parser(name, help="Ordner auf den XP bringen, nur was sich geändert hat (Server v33)" if local_first else
-                           "Ordner vom XP holen, nur was sich geändert hat (Server v33)")
+        p = sub.add_parser(name, help="Ordner auf den XP bringen, nur was sich geändert hat (Server v34)" if local_first else
+                           "Ordner vom XP holen, nur was sich geändert hat (Server v34)")
         for a in ("local", "remote") if local_first else ("remote", "local"):
             p.add_argument(a, help="Ordner hier" if a == "local" else r"Ordner auf dem XP, z. B. C:\Games\Spiel")
         p.add_argument("--dry-run", action="store_true", help="nur zeigen, was sich ändern würde")

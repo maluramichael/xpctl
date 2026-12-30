@@ -67,7 +67,7 @@ The client waits 30 s for an answer. Ops that take longer have their own limit (
     ./xpctl.py sync LOCAL REMOTE [--delete] [--dry-run] [--exclude GLOB]...
     ./xpctl.py fetch REMOTE LOCAL [--dry-run] [--exclude GLOB]...
 
-Both compare size and md5, transfer new and changed files over one connection, look at the XP machine again afterwards and print one line per file and a summary (server v33). If nothing changed, no file data is sent. The server remembers the md5 of files that stay the same, so only the first run over a big folder is slow.
+Both compare size and md5, transfer new and changed files over one connection, look at the XP machine again afterwards and print one line per file and a summary (server v34). If nothing changed, no file data is sent. The server remembers the md5 of files that stay the same, so only the first run over a big folder is slow.
 
 - **REMOTE** is a full path (`C:\Games\X`, `\\server\share\x`) without `..` and is created if missing. Nothing outside of it is written: names that Windows cannot store or would read as a path, and folders that are a junction on the XP machine, stop the command before the first file.
 - **`--delete`** (sync) removes files on the XP machine that are not in LOCAL, regardless of `rm_roots`. Without it they stay and are only counted. Refused for a whole drive and for an empty LOCAL.
