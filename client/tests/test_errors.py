@@ -111,7 +111,7 @@ class ErrorTest(unittest.TestCase):
             | lnk show a | desk list | deskpos list | mount a | unmount | eject | vol | ripiso a | ripcd a b | toc | pesec a
             | driver list | games | gamecheck | gamecheck --push-db | ls a | cat a | ps | kill 1 | hash a | copy a b | rm a
             | disc | setupapi | uninstall a | ver a | nv | ini k f | install a b | lock me | lock --status | unlock me
-            | get a FILE | put FILE a""".split("|")
+            | start a | job j1 | job --list | get a FILE | put FILE a""".split("|")
         for script in ("close", "half"):
             port = self.server(script)
             todo = commands if script == "close" else commands[:3]
