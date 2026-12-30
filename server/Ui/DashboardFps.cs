@@ -8,7 +8,7 @@ namespace XpServer.Ui
     /// <summary>Reiter FPS: Anzeige an/aus, Screenshot-Ordner, Tasten, Ausnahmen, Zustand und letzte Meldungen.</summary>
     public partial class Dashboard
     {
-        Chip _tabFps, _fpsOn, _shotPick;
+        Chip _fpsOn, _shotPick;
         readonly Field _shotDir = new Field(T("SCREENSHOT FOLDER (has to exist, is not created)"), false);
         readonly Field _keyShot = new Field(T("SCREENSHOT KEY"), false);
         readonly Field _keyOverlay = new Field(T("COUNTER KEY (corner, off)"), false);
@@ -18,8 +18,6 @@ namespace XpServer.Ui
 
         void InitFps()
         {
-            _tabFps = new Chip("FPS", true);
-            _tabFps.Click += (s, e) => SetTab(3);
             _fpsOn = new Chip(T("Counter on"), true) { Visible = false };
             _fpsOn.Click += (s, e) => { Fps.Enabled = !Fps.Enabled; _fpsOn.On = Fps.Enabled; Invalidate(); };
             _shotPick = new Chip(T("Choose ..."), false) { Visible = false };
@@ -32,7 +30,7 @@ namespace XpServer.Ui
                 field.Box.Leave += (s, e) => SaveFps();
             }
             Fps.Changed += OnFpsChanged;
-            Controls.AddRange(new Control[] { _tabFps, _fpsOn, _shotPick, _shotDir, _keyShot, _keyOverlay, _black });
+            Controls.AddRange(new Control[] { _fpsOn, _shotPick, _shotDir, _keyShot, _keyOverlay, _black });
         }
 
         void OnFpsChanged() { OnUi(() => { if (_tab == 3) Invalidate(); }); }
@@ -98,7 +96,7 @@ namespace XpServer.Ui
             int inner = w - 2 * Pad;
             var flags = TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
             int top = FpsListY;
-            Surface(g, new RectangleF(Pad, top, inner, h - Foot - top));
+            Surface(g, new RectangleF(Pad, top, inner, h - Foot - Gap - top));
             int x = Pad + Inner, y = top + Inner;
 
             TextRenderer.DrawText(g, T("RUNNING GAME"), Theme.Small, new Point(x, y), Theme.Dim, TextFormatFlags.NoPadding);
@@ -126,13 +124,13 @@ namespace XpServer.Ui
             lock (Fps.Recent) recent = Fps.Recent.ToArray();
             if (recent.Length == 0)
                 TextRenderer.DrawText(g, T("none"), Theme.Ui, new Point(x, y), Theme.Faint, TextFormatFlags.NoPadding);
-            for (int i = recent.Length - 1; i >= 0 && y + 18 < h - Foot - 40; i--, y += 18)
+            for (int i = recent.Length - 1; i >= 0 && y + 18 < h - Foot - Gap - 40; i--, y += 18)
             {
                 bool bad = recent[i].IndexOf("nicht", StringComparison.OrdinalIgnoreCase) >= 0 || recent[i].IndexOf("fehl", StringComparison.OrdinalIgnoreCase) >= 0;
                 TextRenderer.DrawText(g, Say(recent[i]), Theme.Ui, new Rectangle(x, y, inner - 2 * Inner, 16), bad ? Theme.Red : Theme.Text, flags | TextFormatFlags.PathEllipsis);
             }
 
-            TextRenderer.DrawText(g, T("Probe: {0}", Say(Fps.ProbeText)), Theme.Small, new Rectangle(x, h - Foot - 24, inner - 2 * Inner, 14), Theme.Faint, flags);
+            TextRenderer.DrawText(g, T("Probe: {0}", Say(Fps.ProbeText)), Theme.Small, new Rectangle(x, h - Foot - Gap - 24, inner - 2 * Inner, 14), Theme.Faint, flags);
             TextRenderer.DrawText(g, T("In the game: {0} moves the counter to the next corner or hides it, {1} saves a JPEG without it (<exe>_YYYY-MM-DD_hh-mm-ss.jpg). In the terminal: xpctl.py fps",
                 Say(Fps.KeyName(Fps.KeyOverlay)), Say(Fps.KeyName(Fps.KeyShot))),
                 Theme.Small, new Rectangle(Pad, h - Foot, inner - 20, Foot), Theme.Faint, flags | TextFormatFlags.VerticalCenter);

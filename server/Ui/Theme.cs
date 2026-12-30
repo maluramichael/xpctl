@@ -8,13 +8,21 @@ namespace XpServer.Ui
     /// <summary>Farben und Schriften. XP hat kein Segoe UI/Consolas: Tahoma und Lucida Console.</summary>
     public static class Theme
     {
-        public static readonly Color Bg = Color.FromArgb(17, 19, 24);
-        public static readonly Color Panel = Color.FromArgb(26, 29, 36);
-        public static readonly Color Panel2 = Color.FromArgb(33, 37, 46);
-        public static readonly Color Border = Color.FromArgb(44, 49, 60);
+        // Look C, docs/design/look
+        public static readonly Color Bg = Color.FromArgb(20, 22, 27);           // window, rows
+        public static readonly Color Row2 = Color.FromArgb(25, 28, 35);         // every second row
+        public static readonly Color Panel = Color.FromArgb(26, 29, 36);        // number line, scroll bar
+        public static readonly Color Panel2 = Color.FromArgb(34, 38, 47);       // title bar, column headers, status bar
+        public static readonly Color Deep = Color.FromArgb(13, 15, 19);         // graph, text fields
+        public static readonly Color Button = Color.FromArgb(42, 47, 58);
+        public static readonly Color Edge = Color.FromArgb(74, 81, 98);         // border of buttons and text fields
+        public static readonly Color Border = Color.FromArgb(58, 64, 77);
+        public static readonly Color Grid = Color.FromArgb(38, 43, 53);
+        public static readonly Color Selected = Color.FromArgb(36, 80, 63);
         public static readonly Color Text = Color.FromArgb(222, 226, 233);
-        public static readonly Color Dim = Color.FromArgb(128, 137, 153);
-        public static readonly Color Faint = Color.FromArgb(78, 85, 99);
+        public static readonly Color Dim = Color.FromArgb(163, 173, 189);
+        public static readonly Color Faint = Color.FromArgb(118, 127, 143);
+        public static readonly Color ErrorText = Color.FromArgb(255, 122, 122);
         public static readonly Color Accent = Color.FromArgb(61, 220, 151);    // grün-türkis
         public static readonly Color Amber = Color.FromArgb(245, 165, 36);
         public static readonly Color Red = Color.FromArgb(255, 93, 93);
@@ -65,10 +73,10 @@ namespace XpServer.Ui
             switch (op)
             {
                 case "run": case "start": case "job": case "kill": case "install": case "uninstall": case "update": return Amber;
-                case "put": case "get": case "copy": case "rm": case "ls": case "cat": case "hash": return Blue;
-                case "ui": case "shot": case "click": case "press": case "settext": case "key":
+                case "put": case "get": case "copy": case "rm": case "ls": case "cat": case "hash": case "ver": case "manifest": return Blue;
+                case "ui": case "shot": case "wait": case "click": case "press": case "settext": case "key":
                 case "type": case "focus": case "close": return Violet;
-                case "mount": case "eject": case "ripiso": case "ripcd": case "toc": case "vol": case "disc": return Pink;
+                case "mount": case "unmount": case "eject": case "ripiso": case "ripcd": case "toc": case "vol": case "disc": return Pink;
                 default: return Accent;
             }
         }

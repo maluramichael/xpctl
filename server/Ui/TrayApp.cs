@@ -34,6 +34,7 @@ namespace XpServer.Ui
             _ui = new WindowsFormsSynchronizationContext();
             System.Threading.SynchronizationContext.SetSynchronizationContext(_ui);
 
+            _act.Load(Log.Snapshot());
             _icon.ContextMenuStrip = Menu();
             _icon.DoubleClick += (s, e) => ShowDash();
             _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowDash(); };

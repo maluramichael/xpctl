@@ -158,27 +158,31 @@ namespace XpServer
                         continue;
                     }
                     string desc = Describe(raw);
-                    Log.Write(desc, LogKind.Op, ip);
+                    var row = Log.Write(desc, LogKind.Op, ip, Json.Dump(raw));
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
                     Interlocked.Increment(ref ActiveOps);
                     Interlocked.Increment(ref OpsTotal);
                     Fire(OpStarted, ip, desc, true);
                     J resp;
                     try { resp = Holds.Refuse(req) ?? h(c, req); }
-                    catch (EndOfConnection) { throw; }
-                    catch (SocketException) { throw; }
+                    catch (EndOfConnection) { Log.End(row, watch.ElapsedMilliseconds, null, null, null); throw; }
+                    catch (SocketException) { Log.End(row, watch.ElapsedMilliseconds, null, null, null); throw; }
                     catch (Exception e) { resp = J.Err(ErrText(e), ErrorCode.Of(e)); }
                     finally { Interlocked.Decrement(ref ActiveOps); }
                     bool ok = resp.ContainsKey("ok") && Py.Truthy(resp["ok"]);
+                    string error = null, exit = null;
                     if (!ok)
                     {
                         if (!resp.ContainsKey("code") || resp["code"] == null) resp["code"] = ErrorCode.Failed;
                         Interlocked.Increment(ref ErrorsTotal);
-                        Log.Write("  Fehler: " + Py.Repr(resp.ContainsKey("error") ? resp["error"] : null), LogKind.Error, ip);
+                        error = Py.Repr(resp.ContainsKey("error") ? resp["error"] : null);
                     }
                     else if (op == "run" && resp.ContainsKey("exit"))
-                        Log.Write("  exit=" + Py.Repr(resp["exit"]) + (Py.Truthy(resp["timed_out"]) ? " (TIMEOUT)" : ""), LogKind.Ok, ip);
+                        exit = Py.Repr(resp["exit"]) + (Py.Truthy(resp["timed_out"]) ? " (TIMEOUT)" : "");
+                    string answer = Json.Dump(resp);
+                    Log.End(row, watch.ElapsedMilliseconds, exit, error, op == "productkey" && ok ? null : answer);     // keys are not kept
                     Fire(OpFinished, ip, op, ok);
-                    c.SendJson(resp);
+                    c.SendFrame(Encoding.UTF8.GetBytes(answer));
                 }
             }
             catch (EndOfConnection) { }

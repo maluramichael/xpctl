@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for the log as file and table, Core/Log.cs and Core/LogTable.cs, runs with the dotnet SDK on macOS/Linux/Windows:
+       dotnet run in the folder server/tests/log -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Log.cs" Link="Log.cs" />
+    <Compile Include="..\..\Core\LogTable.cs" Link="LogTable.cs" />
+    <Compile Include="..\..\Core\Lang.cs" Link="Lang.cs" />
+    <Compile Include="..\..\Core\LangTexts.cs" Link="LangTexts.cs" />
+    <Compile Include="..\..\Core\LockFolder.cs" Link="LockFolder.cs" />
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+  </ItemGroup>
+</Project>
