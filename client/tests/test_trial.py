@@ -240,6 +240,14 @@ class TrialTest(unittest.TestCase):
         self.assertEqual([shot], [f["from"] for f in r["files"]])
         self.assertEqual({r"C:\Games\X\x.dat": b"1", old: b"old"}, srv.files)
 
+    def test_a_folder_that_cannot_be_deleted_stays_ours(self):
+        srv = Xp()
+        rm = srv._rm
+        srv._rm = lambda sock, req: {**rm(sock, req), "ok": False, "removed": [], "error": "Access is denied"} if req.get("recurse") else rm(sock, req)
+        rc, r, *_ = self.trial(srv)
+        self.assertEqual((1, [DIR + r"\.xpctl-trial"]), (rc, list(srv.files)))
+        self.assertIn("denied", r["left_behind"][0])
+
     def test_keep_leaves_the_folder(self):
         srv = Xp()
         self.assertEqual(0, self.trial(srv, "--keep")[0])

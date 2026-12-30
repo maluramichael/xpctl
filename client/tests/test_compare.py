@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fakeserver import Drop  # noqa: E402
-from test_trial import Xp  # noqa: E402
+from test_trial import HEAD, Xp  # noqa: E402
 import compare  # noqa: E402  (fakeserver put client/ into the path)
 import xpctl  # noqa: E402
 
@@ -38,6 +38,10 @@ class Pc(Xp):
 
     def op_savebackup(self, req):
         return {"ok": True, "games": self.games} if set(req["games"]) <= {"x"} else {"ok": False, "error": f"unbekanntes Spiel: {req['games']}"}
+
+    def op_mount(self, req):
+        self.disc = req["image"]
+        return {"ok": True, "drive": "G:", "before": None, "label": "X"}
 
     def op_copy(self, req):
         src, dst = req["src"], req["dst"]
@@ -185,6 +189,35 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(b"1", srv.files.pop(DIR + r"-original\mine.txt"))
         self.assert_as_before(srv)
 
+    def test_disc_is_there_for_both_and_gone_afterwards(self):
+        srv, discs = Pc(), []
+        start = srv.op_start
+        srv.op_start = lambda req: (discs.append(srv.disc), start(req))[1]
+        self.assertEqual(0, self.compare(srv, original={"image": r"D:\X.iso"})[0])
+        self.assertEqual(([r"D:\X.iso"] * 2, None), (discs, srv.disc))
+
+    def test_pictures_of_something_else_are_no_comparison(self):
+        srv = Pc()
+        srv.can_focus = False
+        rc, r, *_ = self.compare(srv)
+        self.assertEqual((1, "failed"), (rc, r["verdict"]))
+        self.assertIn("original menu", " ".join(r["reasons"]))
+
+    def test_a_window_is_cut_out_of_the_screen(self):
+        srv = Pc()
+        srv.cases = [({"op": "shot"}, {**HEAD, "source": "gdi"}), *srv.cases]
+        ui = srv.op_ui
+
+        def op_ui(req):                                                 # only the rebuild has borders
+            r = ui(req)
+            for w in r["windows"]:
+                w["client"] = [1, 0, 2, 1] if len(srv.started) == 2 else [0, 0, 2, 1]
+            return r
+        srv.op_ui = op_ui
+        r = self.compare(srv)[1]
+        self.assertEqual([(2, 1), (1, 1)], [(r["pairs"][0][s]["width"], r["pairs"][0][s]["height"]) for s in ("original", "rebuild")])
+        self.assertIn("different size", r["pairs"][0]["why"])
+
     def test_lock_of_the_caller_stays(self):
         srv = Pc(owner=f"me {time.time():.0f} 90")
         self.assertEqual(0, self.compare(srv, owner="me")[0])
@@ -198,6 +231,8 @@ class CompareTest(unittest.TestCase):
         self.assertEqual((2, 2, bytes([30, 20, 10])), (w, h, rgb[:3]))
         share, exact, _ = compare.difference(bytes(12), bytes([0] * 3 + [0, 5, 0] + [0, 0, 16] + [200, 0, 17]))
         self.assertEqual((0.25, 0.75), (share, exact))
+        compare.crop(xpctl, a, 1, 0, 2, 2)
+        self.assertEqual((1, 2, bytes([30, 20, 10, 0, 0, 30])), compare.read_png(a))      # second pixel of each row
         b.write_bytes(a.read_bytes()[:-30])
         with self.assertRaises(Exception):
             compare.read_png(b)

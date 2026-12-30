@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 import trial
 
-OWN = {"dir", "exe", "args", "cwd", "wait", "timeout", "close_timeout", "end", "fetch"}     # keys of "original"
+OWN = {"dir", "exe", "args", "cwd", "wait", "timeout", "close_timeout", "end", "fetch", "image"}     # keys of "original"
 VISIBLE = 16        # a pixel counts as different if a colour channel is off by more than this (of 255)
 MAX_LINES = 2000    # difflib gets slow, a log is compared by its last lines
 SIDES = ("original", "rebuild")
@@ -44,11 +44,13 @@ def load(x, args):
     for ours in (rebuild["remote"], remote):
         if inside(home, ours) or inside(ours, home):
             bad(f"{ours} und der Ordner des Originals {home} dürfen nicht ineinander liegen")
+    if not isinstance(own.get("image", ""), str):
+        bad("original.image ist der Pfad eines Images auf dem XP")
     if len(rebuild["shots"]) < 1:
         bad("shots fehlt, ohne Bilder gibt es nichts zu vergleichen")
-    raw = {**raw, **{k: v for k, v in own.items() if k != "dir"}, "remote": remote, "name": rebuild["name"], "owner": rebuild["owner"]}
+    raw = {**raw, **{k: v for k, v in own.items() if k not in ("dir", "image")}, "remote": remote, "name": rebuild["name"], "owner": rebuild["owner"]}
     original = trial.settle(x, raw, base, from_file, folder=f"{remote}\\{home.rsplit(chr(92), 1)[-1]}")
-    original.update(home=home, keep=True)           # the copy is needed until the end, Compare deletes it
+    original.update(home=home, keep=True, image=own.get("image"))           # the copy is needed until the end, Compare deletes it
     saves = rebuild["saves"]
     if saves is not None and not all(isinstance(v, str) and v for v in saves):
         bad('saves ist eine Liste: Ordner auf dem XP oder Spiele aus "saves backup --list"')
@@ -77,7 +79,23 @@ def differences(want, have):
     return sorted(out)
 
 
-class Original(trial.Trial):
+class Side(trial.Trial):
+    """A run whose pictures show only the inside of the window: one side may be full screen, the other one not."""
+    task = "compare"
+
+    def picture(self, name, at):
+        done = len(self.r["pictures"])
+        super().picture(name, at)
+        for p in self.r["pictures"][done:]:
+            if p["source"] != "hook" and p["in_front"] and self.inside:
+                left, top, right, bottom = self.inside
+                left, top, right, bottom = max(left, 0), max(top, 0), min(right, p["width"]), min(bottom, p["height"])
+                if left < right and top < bottom and (right - left, bottom - top) != (p["width"], p["height"]):
+                    crop(self.x, self.out / p["file"], left, top, right, bottom)
+                    p.update(width=right - left, height=bottom - top)
+
+
+class Original(Side):
     """The original out of a copy of its folder."""
 
     def folder(self):
@@ -122,9 +140,8 @@ class Compare:
         self.root = trial.new_folder(rebuild)
         self.out = self.root / "compare"
         self.a = Original(x, sock, args, original, self.root / "original")
-        self.b = trial.Trial(x, sock, args, rebuild, self.root / "rebuild")
-        self.a.task = self.b.task = "compare"
-        self.saves, self.want, self.touched = [], None, False
+        self.b = Side(x, sock, args, rebuild, self.root / "rebuild")
+        self.saves, self.want, self.touched, self.mounted = [], None, False, False
         self.reasons, self.notes, self.left = [], [], []
         self.r = {"name": rebuild["name"], "verdict": "error", "reasons": self.reasons, "notes": self.notes, "left_behind": self.left,
                   "started": time.strftime("%Y-%m-%d %H:%M:%S"), "folder": {"path": original["home"], "files": None, "bytes": None,
@@ -187,6 +204,15 @@ class Compare:
             self.r["saves"].append({"path": path, "files": len(want["files"]), "changed": {}, "same": None})
             a.say(f"Saves: {path}, {len(want['files'])} Dateien")
 
+    def mount(self):
+        """The disc of the original. It stays for the rebuild, which may want it too."""
+        if image := self.a.s["image"]:
+            self.mounted = True
+            r = self.a.need(op="mount", image=image, drive=None, force=False)
+            self.a.say(f"{r['drive']} {r['label']}")
+            if r["before"]:
+                self.notes.append(f"{r['drive']} held {r['before']} before, it is empty now.")
+
     # ---------- after each run ----------
 
     def put_back(self, side):
@@ -227,6 +253,8 @@ class Compare:
             a.sock = self.x.connect(self.args.host, self.args.port, self.x.load_key())
             if self.touched:
                 self.put_back("broken off run")
+        if self.mounted and not (r := a.ask(op="mount", image=None, drive=None, force=True)).get("ok"):
+            self.left.append(f"{a.s['image']} is still mounted: {r.get('error')}")
         if a.owns_folder and not self.b.s["keep"]:
             for attempt in range(4):
                 r = a.ask(op="rm", paths=[a.s["remote"]], recurse=True, force=True)
@@ -235,6 +263,7 @@ class Compare:
                 time.sleep(0.5)
             else:
                 self.left.append(f"{a.s['remote']}: {r.get('error')}")
+                a.mark()                        # it went with the files that could be deleted, the next compare wants it
 
     # ---------- the run ----------
 
@@ -252,6 +281,7 @@ class Compare:
             a.out.mkdir()
             a.claim()
             self.back_up()
+            self.mount()
             self.one("original", a)
             self.put_back("original")
             if still := a.mirror(a.s["home"], a.dir, self.want):    # the copy is the way back if the rebuild writes there
@@ -305,6 +335,8 @@ class Compare:
             self.reasons.append(f"Pictures without a counterpart: {', '.join(missing)}.")
         if len(self.r["pairs"]) < len(self.b.s["shots"]) and not failure:
             self.reasons.append(f"{len(self.b.s['shots']) - len(self.r['pairs'])} pictures are missing on both sides.")
+        if hidden := [f"{s} {p['name']}" for p in self.r["pairs"] for s in SIDES if p[s] and not p[s]["in_front"]]:
+            self.reasons.append(f"The program was not in front, these pictures show something else: {', '.join(hidden)}.")
         if self.left:
             self.reasons.append("Something stayed on the XP machine or is not as before.")
         self.r["verdict"] = "error" if failure else "failed" if self.reasons else "complete"
@@ -333,6 +365,14 @@ def read_png(path):
     if len(raw) != step * head[1] or any(raw[::step]):
         raise ValueError(f"{path.name} is not a picture of xpctl")
     return head[0], head[1], b"".join(raw[y + 1:y + step] for y in range(0, len(raw), step))
+
+
+def crop(x, path, left, top, right, bottom):
+    """Keeps this part of a picture."""
+    w, _, rgb = read_png(path)
+    cut = bytearray(b"".join(rgb[(y * w + left) * 3:(y * w + right) * 3] for y in range(top, bottom)))
+    cut[0::3], cut[2::3] = cut[2::3], cut[0::3]                     # write_png takes BGR
+    x.write_png(path, right - left, bottom - top, (right - left) * 3, cut)
 
 
 def difference(a, b):

@@ -157,6 +157,11 @@ namespace XpServer
                 d["hung"] = IsHungAppWindow(hwnd);
                 d["minimized"] = IsIconic(hwnd);
                 d["owner"] = H(GetWindow(hwnd, 4));
+                if (GetClientRect(hwnd, out r))         // the picture inside title bar and borders, in screen coordinates
+                {
+                    MapWindowPoints(hwnd, IntPtr.Zero, ref r, 2);
+                    d["client"] = new List<object> { (long)r.left, (long)r.top, (long)r.right, (long)r.bottom };
+                }
             }
             else
             {

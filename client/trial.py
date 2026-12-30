@@ -159,7 +159,7 @@ class Trial:
         self.dir = self.folder()
         self.exe = f"{self.dir}\\{spec['exe']}"
         self.job, self.pids, self.ended, self.over = None, set(), False, False
-        self.owns_folder, self.outside = False, {}
+        self.owns_folder, self.outside, self.inside = False, {}, None
         self.reasons, self.notes, self.left = [], [], []
         self.out = out or new_folder(spec)
         self.r = {"name": spec["name"], "verdict": "error", "reasons": self.reasons, "notes": self.notes,
@@ -244,13 +244,16 @@ class Trial:
         if have["exists"] and MARKER not in have["files"] and (have["files"] or have["dirs"] or have["links"] or have["errors"]):
             raise x.Abort(x.EXIT_USAGE, f"{root} gehört keinem trial ({MARKER} fehlt), der Ordner würde geleert. "
                           "remote muss ein eigener oder neuer Ordner sein.")
-        marker = self.out / MARKER
-        marker.write_text("This folder belongs to xpctl.py trial, which empties and deletes it.\n", encoding="utf-8")
-        error = x._send_file(self.sock, marker, f"{root}\\{MARKER}", True)[0]
-        marker.unlink()
-        if error:
+        if error := self.mark():
             raise x.Abort(x.EXIT_FAILED, f"{root}: {error}")
         self.owns_folder = True
+
+    def mark(self):
+        marker = self.out / MARKER
+        marker.write_text("This folder belongs to xpctl.py trial, which empties and deletes it.\n", encoding="utf-8")
+        error = self.x._send_file(self.sock, marker, f"{self.s['remote']}\\{MARKER}", True)[0]
+        marker.unlink()
+        return error
 
     def bring(self):
         x, root = self.x, self.s["remote"]
@@ -309,7 +312,8 @@ class Trial:
         for attempt in range(2):
             ui = self.need(op="ui", all=True)
             mine = [w for w in ui["windows"] if w["pid"] in self.pids]
-            if any(w["hwnd"] == ui["foreground"] for w in mine):
+            if front := [w for w in mine if w["hwnd"] == ui["foreground"]]:
+                self.inside = front[0].get("client")        # server v40
                 return True
             top = [w for w in mine if not w["owner"] and w["text"]]
             if attempt or not top or not self.ask(op="focus", hwnd=top[0]["hwnd"]).get("ok"):
@@ -470,6 +474,8 @@ class Trial:
                 time.sleep(0.5 if attempt < 3 else 0)
             else:
                 self.left.append(f"{', '.join(paths)}: {r.get('error')}")
+                if recurse:
+                    self.mark()                 # it went with the files that could be deleted, the next trial wants it
 
     # ---------- the run ----------
 

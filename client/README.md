@@ -176,6 +176,25 @@ Takes the [lock](#sharing-the-machine-lock), syncs the build into a folder of it
 
 The result is a new folder `trials/<name>-<time>/` (`out`): `result.json`, the pictures, the logs, the crash dump and `index.html` with all of it on one page. Verdicts: `passed` (exit code 0, everything asked for is there), `failed`, `crashed`, `hung`, `error` (the trial itself broke off); `reasons` says why. The program gets a time limit on the server: if the client is killed, xpserver ends the program at its limit and removes the lock when its time is up. Only the trial folder stays then, the next trial empties it.
 
+### Compare: original and rebuild side by side
+
+    ./xpctl.py compare trial.json              # exit 0 only for the verdict "complete"
+
+Runs the same trial twice, first the original, then the rebuild, with the same wait and the same shot moments, and writes one page: per moment both pictures, a slider over the two, a picture of the differences and the share of pixels that differ, below that FPS, exit codes and the differences of the logs. It takes the `trial.json` from above with two more keys (`trial` ignores them):
+
+```json
+  "original": {"dir": "C:\\Games\\Gruntz", "exe": "GRUNTZ.EXE", "args": [], "wait": {"window": "Gruntz"}, "image": "D:\\Images\\Gruntz.iso"},
+  "saves": ["C:\\Documents and Settings\\All Users\\Application Data\\NFS Underground", "nfsu"]
+```
+
+- **`original`** needs `dir` and `exe`. `args`, `cwd`, `wait`, `timeout`, `close_timeout`, `end` and `fetch` are those of the trial unless they are named here, `{dir}` is the folder the original runs in. `image` is a disc image that is mounted for both runs and unmounted afterwards.
+- **The original's folder is never used to run anything.** It is copied on the XP machine to `<remote>-original`, the original starts there, and the copy is deleted at the end (`--keep` leaves it, then the next run only copies what changed). A program can still write into the real folder, over a path in the registry for example: after each run its [manifest](../docs/protocol.md#manifest-v34) has to be the one from before, and what changed is copied back with its old time and named on the page. Only a file that was changed in both places cannot be put back, then the verdict is `failed` or `error` and `left_behind` names it.
+- **`saves`** are folders, or ids from `saves backup --list`. They are backed up before (also to `saves/` in the result folder) and set back after each run, so both start from the same saves. Without the key the game is looked up by its folder, a note says if no save folder is known. Registry values are not backed up.
+- **Pixels** count as different if a colour channel is off by more than 16 of 255; `exact` in `result.json` counts every difference. A game in a window is cut out of the screen (server v40), so it can be compared with a full screen one of the same resolution. Pictures of different sizes get no share.
+- **Verdict**: `complete` if every picture exists on both sides and shows the program, the rebuild passed its trial and the machine is as before. A crash of the original is only a note. How alike the pictures are does not count, that is for you to judge.
+
+The result is `trials/<name>-<time>/` with `compare/index.html`, `compare/result.json` and the complete trials in `original/` and `rebuild/`.
+
 ### Files, processes, discs
 
     ./xpctl.py ls PATH [-r [DEPTH]] [-p *.exe *.iso] [--files]
