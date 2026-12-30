@@ -54,11 +54,10 @@ namespace XpServer
     {
         const string GogKey = @"SOFTWARE\GOG.com\Games";
         static readonly object RunLock = new object();
-        static readonly object CacheLock = new object();
-        static Dictionary<string, string[]> _cache;   // pfad (klein) -> [size, ticks, md5]
         public static volatile GameScanResult Last;
 
-        static string CachePath { get { return Path.Combine(Program.Here, "xpserver-md5.tsv"); } }
+        /// <summary>md5 cache of the server, also used by the op manifest.</summary>
+        public static readonly Md5Cache Cache = new Md5Cache(Path.Combine(Program.Here, "xpserver-md5.tsv"), t => Log.Write("  " + t, LogKind.Error));
 
         /// <summary>Findet die Spiele (schnell, ohne Hash). Wirft nichts außer bei unlesbarer Datenbank.</summary>
         public static GameScanResult Find()
@@ -168,17 +167,8 @@ namespace XpServer
                     }
                 }
                 if (row.Hit != null && source != "lnk") row.Name = row.Hit.Game;
-                lock (CacheLock)
-                {
-                    LoadCache();
-                    string[] c;
-                    if (_cache.TryGetValue(row.Exe.ToLowerInvariant(), out c) && c[0] == row.Size.ToString(CultureInfo.InvariantCulture) &&
-                        c[1] == row.Ticks.ToString(CultureInfo.InvariantCulture))
-                    {
-                        Confirm(res.Db, row, c[2]);
-                        res.Cached++;
-                    }
-                }
+                string md5 = Cache.Get(row.Exe, row.Size, row.Ticks);
+                if (md5 != null) { Confirm(res.Db, row, md5); res.Cached++; }
             }
             else row.Problem = "Exe fehlt";
             res.Rows.Add(row);
@@ -231,7 +221,7 @@ namespace XpServer
                         md5 = Server.Hex(h.Hash);
                     }
                     Confirm(res.Db, r, md5);
-                    lock (CacheLock) { LoadCache(); _cache[r.Exe.ToLowerInvariant()] = new[] { r.Size.ToString(CultureInfo.InvariantCulture), r.Ticks.ToString(CultureInfo.InvariantCulture), md5 }; }
+                    Cache.Set(r.Exe, r.Size, r.Ticks, md5);
                     res.Hashed++;
                 }
                 catch (Exception e) { r.Problem = "nicht lesbar: " + e.Message; }
@@ -240,7 +230,7 @@ namespace XpServer
             }
             res.HashDone = true;
             res.HashMs = sw.ElapsedMilliseconds;
-            SaveCache();
+            Cache.Save();
         }
 
         /// <summary>Ein kompletter Lauf (für den Op und den Reiter), nie zwei gleichzeitig.</summary>
@@ -256,42 +246,6 @@ namespace XpServer
                     res.Rows.Count, res.Rows.FindAll(r => r.Hit != null).Count, res.FindMs, res.Hashed, res.HashMs, res.Cached), LogKind.System);
                 return res;
             }
-        }
-
-        // ---------- md5-Cache: Zeilen "pfad<TAB>größe<TAB>ticks<TAB>md5" ----------
-
-        static void LoadCache()
-        {
-            if (_cache != null) return;
-            _cache = new Dictionary<string, string[]>();
-            try
-            {
-                if (!File.Exists(CachePath)) return;
-                foreach (var line in File.ReadAllLines(CachePath, Encoding.UTF8))
-                {
-                    var p = line.Split('\t');
-                    if (p.Length == 4 && p[3].Length == 32) _cache[p[0]] = new[] { p[1], p[2], p[3] };
-                }
-            }
-            catch (Exception e) { Log.Write("  md5-Cache unlesbar, fange neu an: " + e.Message, LogKind.Error); _cache.Clear(); }
-        }
-
-        static void SaveCache()
-        {
-            try
-            {
-                var sb = new StringBuilder();
-                lock (CacheLock)
-                {
-                    if (_cache == null) return;
-                    foreach (var kv in _cache) sb.Append(kv.Key).Append('\t').Append(kv.Value[0]).Append('\t').Append(kv.Value[1]).Append('\t').Append(kv.Value[2]).Append("\r\n");
-                }
-                string tmp = CachePath + ".tmp";
-                File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
-                if (File.Exists(CachePath)) File.Delete(CachePath);
-                File.Move(tmp, CachePath);
-            }
-            catch (Exception e) { Log.Write("  md5-Cache nicht gespeichert: " + e.Message, LogKind.Error); }
         }
 
         // ---------- Hilfen ----------

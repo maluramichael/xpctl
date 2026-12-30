@@ -10,6 +10,8 @@
   xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
   xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
   xpctl.py get REMOTE LOKAL
+  xpctl.py sync ORDNER REMOTE [--delete] [--dry-run] [--exclude MUSTER]   Ordner auf den XP, nur was sich geändert hat (Server v33)
+  xpctl.py fetch REMOTE ORDNER [--dry-run] [--exclude MUSTER]             dasselbe zurück, z. B. Logs und Bilder
   xpctl.py ui [--hwnd H] [--all]          Fenster + Controls als Text mit Klick-Koordinaten (zuerst)
   xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full] [--jpeg 90] [--game|--gdi]
                                   PNG (nur wenn ui nicht reicht). Steht ein Spiel mit FPS-Anzeige vorn, kommt das Bild
@@ -68,6 +70,7 @@ GOG-Versionen per SSH (games --gog-ssh): XPCTL_GOG_SSH (SSH-Host), XPCTL_GOG_DIR
 Desktop-Gruppen: --map DATEI oder XPCTL_GROUPS (Zuordnungsdatei, Beispiel desktop-gruppen.example.txt).
 """
 import argparse
+import fnmatch
 import hashlib
 import hmac
 import json
@@ -78,6 +81,7 @@ import socket
 import struct
 import sys
 import time
+import unicodedata
 import zlib
 from pathlib import Path
 
@@ -109,7 +113,7 @@ DEFAULT_SECONDS = 30
 GRACE = 10              # the server gets this much longer than the op itself
 # Seconds an op may stay silent, where 30 is too short: big files, slow discs, dialogs somebody has to answer.
 OP_SECONDS = {
-    "put": 60, "get": 60, "ls": 300, "cat": 60, "ps": 60, "kill": 60, "rm": 600, "hash": 1800, "copy": 7200, "ver": 300,
+    "put": 60, "get": 60, "ls": 300, "cat": 60, "ps": 60, "kill": 60, "rm": 600, "hash": 1800, "manifest": 1800, "copy": 7200, "ver": 300,
     "toc": 60, "vol": 60, "eject": 60, "disc": 300, "pesec": 60, "mount": 150, "ripiso": 7200, "ripcd": 7200,
     "savebackup": 1800, "saverestore": 1800, "driver": 1800, "games": 600, "gamescan": 1800,
     "updates": 120, "programs": 60, "sysinfo": 60, "settings": 60, "temps": 60, "reg": 120, "setupapi": 60,
@@ -375,63 +379,320 @@ def cmd_job(sock, args):
     return 0
 
 
-def cmd_put(sock, args):
-    src = Path(args.local)
-    if not src.is_file():
-        raise Abort(EXIT_USAGE, f"keine Datei: {src}")
+def _send_file(sock, src, remote, mkdir=False):
+    """One put: (error text or None, server's last answer, bytes sent, their md5)."""
     size = src.stat().st_size
-    send_json(sock, {"op": "put", "path": args.remote, "size": size,
-                     "name": src.name, "mkdir": args.mkdir})
-    r = recv_json(sock)
-    if not r.get("ready"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
-        return 1
-    h = hashlib.sha256()
     with src.open("rb") as f:
-        while True:
-            data = f.read(CHUNK)
+        send_json(sock, {"op": "put", "path": remote, "size": size, "name": src.name, "mkdir": mkdir})
+        r = recv_json(sock)
+        if not r.get("ready"):
+            return r.get("error") or "?", r, 0, None
+        h, md5, left = hashlib.sha256(), hashlib.md5(), size
+        while left:
+            data = f.read(min(CHUNK, left))
             if not data:
-                break
+                raise Abort(EXIT_FAILED, f"{src} wurde beim Senden kürzer")
             h.update(data)
+            md5.update(data)
             send_frame(sock, data)
+            left -= len(data)
     r = recv_json(sock)
     if not r.get("ok"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
-        return 1
+        return r.get("error") or "?", r, size, None
     if r["sha256"] != h.hexdigest():
-        print("Prüfsumme stimmt nicht!", file=sys.stderr)
-        return 1
-    print(f"{size} Bytes -> {r['target']} (sha256 ok)")
-    return 0
+        return "Prüfsumme stimmt nicht!", r, size, None
+    return None, r, size, md5.hexdigest()
 
 
-def cmd_get(sock, args):
-    send_json(sock, {"op": "get", "path": args.remote})
+def _recv_file(sock, remote, dst):
+    """One get, dst is only written when everything arrived: (error text or None, size, md5)."""
+    send_json(sock, {"op": "get", "path": remote})
     r = recv_json(sock)
     if not r.get("ready"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
-        return 1
+        return r.get("error") or "?", 0, None
     size = r["size"]
-    dst = Path(args.local)
-    if dst.is_dir():
-        dst = dst / args.remote.replace("\\", "/").rsplit("/", 1)[-1]
-    h = hashlib.sha256()
-    got = 0
+    h, md5, got = hashlib.sha256(), hashlib.md5(), 0
     part = dst.with_name(dst.name + ".part")
     with part.open("wb") as f:
         while got < size:
             data = recv_frame(sock)
             f.write(data)
             h.update(data)
+            md5.update(data)
             got += len(data)
     r = recv_json(sock)
     if not r.get("ok") or r["sha256"] != h.hexdigest():
-        part.unlink(missing_ok=True)
-        print("Prüfsumme stimmt nicht!", file=sys.stderr)
-        return 1
+        part.unlink()
+        return r.get("error") or "Prüfsumme stimmt nicht!", size, None
     part.replace(dst)
+    return None, size, md5.hexdigest()
+
+
+def cmd_put(sock, args):
+    src = Path(args.local)
+    if not src.is_file():
+        raise Abort(EXIT_USAGE, f"keine Datei: {src}")
+    error, r, size, _ = _send_file(sock, src, args.remote, args.mkdir)
+    if error:
+        print("Fehler:", error, file=sys.stderr)
+        return 1
+    print(f"{size} Bytes -> {r['target']} (sha256 ok)")
+    return 0
+
+
+def cmd_get(sock, args):
+    dst = Path(args.local)
+    if dst.is_dir():
+        dst = dst / args.remote.replace("\\", "/").rsplit("/", 1)[-1]
+    error, size, _ = _recv_file(sock, args.remote, dst)
+    if error:
+        print("Fehler:", error, file=sys.stderr)
+        return 1
     print(f"{size} Bytes -> {dst} (sha256 ok)")
     return 0
+
+
+# ---------- sync, fetch ----------
+# Names are relative to the folder, with \\ and in NFC (macOS may hand out decomposed umlauts). Windows ignores case,
+# so files are matched by _key(name).
+
+BAD_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]|[. ]$|^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)', re.I)
+
+
+def _key(name):
+    return name.lower()
+
+
+def _parents(key):
+    parts = key.split("\\")
+    return ["\\".join(parts[:i]) for i in range(1, len(parts))]
+
+
+def _excluded(name, globs):
+    """A glob counts for the path from the root and for every single folder or file name, so *.pdb, .git and data/cache work."""
+    key = _key(name)
+    tries = [p.replace("\\", "/") for p in [*_parents(key), key, *key.split("\\")]]
+    return any(fnmatch.fnmatchcase(t, g.replace("\\", "/").rstrip("/").lower()) for g in globs for t in tries)
+
+
+def _remote_root(path):
+    root = path.replace("/", "\\").rstrip("\\")
+    if not re.match(r"[A-Za-z]:(\\|$)|\\\\[^\\]+\\[^\\]", root) or path[1:].startswith(":") and path[2:3] not in ("\\", "/") \
+            or ".." in root.split("\\"):
+        raise Abort(EXIT_USAGE, f"REMOTE muss ein voller Pfad ohne .. sein, z. B. C:\\Games\\Spiel: {path}")
+    return root
+
+
+def _local_files(root, globs):
+    """{key: (name, path)} of everything below root. Aborts on names that Windows cannot store or would take as a path."""
+    files = {}
+
+    def fail(e):
+        raise e
+
+    for folder, dirs, names in os.walk(root, onerror=fail):
+        rel = Path(folder).relative_to(root).parts
+        for d in sorted(dirs):
+            if (Path(folder) / d).is_symlink() and not _excluded("\\".join([*rel, d]), globs):
+                print(f"übersprungen, Link auf einen Ordner: {Path(folder) / d}", file=sys.stderr)
+        for n in sorted(names):
+            parts = [unicodedata.normalize("NFC", p) for p in (*rel, n)]
+            name = "\\".join(parts)
+            if _excluded(name, globs):
+                continue
+            path = Path(folder) / n
+            if any(BAD_NAME.search(p) for p in parts):
+                raise Abort(EXIT_FAILED, f"dieser Name geht unter Windows nicht: {path} (--exclude lässt ihn weg)")
+            if _key(name) in files:
+                raise Abort(EXIT_FAILED, f"zwei Dateien, für Windows derselbe Name: {files[_key(name)][1]} und {path}")
+            if not path.is_file():
+                raise Abort(EXIT_FAILED, f"keine lesbare Datei: {path} (--exclude lässt sie weg)")
+            files[_key(name)] = (name, path)
+    return files
+
+
+def _md5(path):
+    h = hashlib.md5()
+    with path.open("rb") as f:
+        for data in iter(lambda: f.read(CHUNK), b""):
+            h.update(data)
+    return h.hexdigest()
+
+
+def _manifest(sock, root, only, globs, force=False):
+    """Answer of the op manifest without the excluded names. files, dirs, links and errors become dicts by key."""
+    req = {"op": "manifest", "path": root if len(root) > 2 else root + "\\", "only": only}
+    if force:
+        req["force"] = True
+    send_json(sock, req)
+    r = recv_json(sock)
+    if not r.get("ok"):
+        raise Abort(EXIT_FAILED, r.get("error") or "?")
+    for k in ("files", "errors"):
+        r[k] = {_key(f["name"]): f for f in r[k] if not _excluded(f["name"], globs)}
+    for k in ("dirs", "links"):
+        r[k] = {_key(n): n for n in r[k] if not _excluded(n, globs)}
+    return r
+
+
+def _plan(kind, names, sizes=None):
+    for i, n in enumerate(names):
+        print(f"{kind:9}  {n}" + (f"  ({_size(sizes[i])})" if sizes else ""))
+
+
+def _report(problems):
+    for name, why in problems:
+        print(f"FEHLER     {name}: {why}", file=sys.stderr)
+    return 1 if problems else 0
+
+
+def cmd_sync(sock, args):
+    src, root, globs = Path(args.local), _remote_root(args.remote), args.exclude
+    if not src.is_dir():
+        raise Abort(EXIT_USAGE, f"kein Ordner: {src}")
+    if args.delete and len(root) == 2:
+        raise Abort(EXIT_USAGE, f"--delete nicht auf ein ganzes Laufwerk ({root})")
+    local = _local_files(src, globs)
+    if args.delete and not local:
+        raise Abort(EXIT_USAGE, f"{src} ist leer, --delete würde alles in {root} löschen")
+    names = [name for name, _ in local.values()]
+    before = _manifest(sock, root, names, globs)
+    remote = before["files"]
+    for key, (name, _) in local.items():
+        for p in [*_parents(key), key]:
+            if p in before["links"]:
+                raise Abort(EXIT_FAILED, f"{before['links'][p]} ist auf dem XP eine Verknüpfung (Junction), {name} läge außerhalb von {root}")
+        if key in before["dirs"]:
+            raise Abort(EXIT_FAILED, f"{name} ist hier eine Datei, auf dem XP ein Ordner")
+        for p in _parents(key):
+            if p in remote:
+                raise Abort(EXIT_FAILED, f"{remote[p]['name']} ist hier ein Ordner, auf dem XP eine Datei")
+
+    want = {}                                           # key -> md5 the file must have on the XP machine afterwards
+    new, changed = [], []
+    for key, (_, path) in local.items():
+        have = remote.get(key)
+        if have is None:
+            new.append(key)
+            continue
+        if have.get("size") == path.stat().st_size:
+            want[key] = _md5(path)
+            if want[key] == have.get("md5"):
+                continue
+        changed.append(key)
+    extra = [k for k in remote if k not in local]
+    if args.dry_run:
+        for kind, keys in (("neu", new), ("geändert", changed)):
+            _plan(kind, [local[k][0] for k in keys], [local[k][1].stat().st_size for k in keys])
+        if args.delete:
+            _plan("gelöscht", [remote[k]["name"] for k in extra])
+
+    problems = [(e["name"] or root, e["error"]) for e in before["errors"].values()]
+    failed, sent, total, deleted = set(), 0, 0, 0
+    if not args.dry_run:
+        for kind, keys in (("neu", new), ("geändert", changed)):
+            for key in keys:
+                name, path = local[key]
+                error, _, size, want[key] = _send_file(sock, path, f"{root}\\{name}", True)
+                total += size
+                if error:
+                    problems.append((name, error))
+                    failed.add(key)
+                else:
+                    sent += 1
+                    _plan(kind, [name], [size])
+        if args.delete:
+            for i in range(0, len(extra), 200):
+                part = extra[i:i + 200]
+                send_json(sock, {"op": "rm", "paths": [f"{root}\\{remote[k]['name']}" for k in part], "force": True})
+                r = recv_json(sock)
+                gone = {_key(p) for p in r.get("removed") or []}
+                for k in part:
+                    if _key(f"{root}\\{remote[k]['name']}") in gone:
+                        deleted += 1
+                        _plan("gelöscht", [remote[k]["name"]])
+                if not r.get("ok"):
+                    problems.append(("löschen", r.get("error") or "?"))
+        if new or changed or deleted:                   # look again: the XP machine may have written meanwhile
+            after = _manifest(sock, root, names, globs)
+            for key, (name, _) in local.items():
+                now = after["files"].get(key)
+                if key in failed or now and now.get("md5") == want[key]:
+                    continue
+                problems.append((name, "während des Abgleichs auf dem XP " + ("gelöscht" if now is None else "geändert")
+                                 + (f" ({now['error']})" if now and now.get("error") else "")))
+            if args.delete:
+                problems += [(f["name"], "während des Abgleichs auf dem XP dazugekommen")
+                             for k, f in after["files"].items() if k not in local and k not in remote]
+    if args.dry_run:
+        line = f"Probelauf: {len(new)} neu, {len(changed)} geändert, {len(extra) if args.delete else 0} zu löschen"
+    else:
+        line = f"{sent} gesendet ({_size(total)}), {deleted} gelöscht"
+    line += f", {len(local) - len(new) - len(changed)} unverändert"
+    if extra and not args.delete:
+        line += f", {len(extra)} nur auf dem XP (bleiben, --delete löscht sie)"
+    rc = _report(problems)
+    print(f"{line} -> {root}" + (f", {len(problems)} Fehler" if problems else ""))
+    return rc
+
+
+def cmd_fetch(sock, args):
+    root, dst, globs = _remote_root(args.remote), Path(args.local), args.exclude
+    if dst.exists() and not dst.is_dir():
+        raise Abort(EXIT_USAGE, f"kein Ordner: {dst}")
+    before = _manifest(sock, root, [], globs, args.force)
+    if not before["exists"]:
+        raise Abort(EXIT_FAILED, f"gibt es nicht: {root}")
+    files, paths = before["files"], {}
+    for key, f in files.items():
+        parts = f["name"].split("\\")
+        if any(p in ("", ".", "..") or re.search(r"[/:\x00]", p) for p in parts):
+            raise Abort(EXIT_FAILED, f"unerlaubter Name vom Server: {f['name']!r}")
+        paths[key] = dst.joinpath(*parts)
+        if dst.resolve() not in paths[key].parent.resolve().parents and dst.resolve() != paths[key].parent.resolve():
+            raise Abort(EXIT_FAILED, f"{paths[key].parent} führt aus {dst} hinaus (Link)")
+        if paths[key].is_dir():
+            raise Abort(EXIT_FAILED, f"{f['name']} ist auf dem XP eine Datei, hier ein Ordner")
+    # md5 only where the size alone cannot tell
+    maybe = [k for k, f in files.items() if paths[k].is_file() and paths[k].stat().st_size == f.get("size")]
+    hashes = _manifest(sock, root, [files[k]["name"] for k in maybe], globs, args.force)["files"] if maybe else {}
+    want = {}
+    for k in maybe:
+        md5 = _md5(paths[k])
+        if hashes.get(k, {}).get("md5") == md5:
+            want[k] = md5
+    same = len(want)
+    problems = [(e["name"] or root, e["error"]) for e in before["errors"].values()]
+    problems += [(f["name"], f["error"]) for f in files.values() if f.get("error")]
+    todo = [k for k, f in files.items() if k not in want and not f.get("error")]
+    for name in before["links"].values():
+        print(f"übersprungen, Verknüpfung (Junction): {name}", file=sys.stderr)
+    got = total = 0
+    for k in todo:
+        kind, name = "geändert" if paths[k].exists() else "neu", files[k]["name"]
+        if args.dry_run:
+            _plan(kind, [name], [files[k]["size"]])
+            continue
+        paths[k].parent.mkdir(parents=True, exist_ok=True)
+        error, size, md5 = _recv_file(sock, f"{root}\\{name}", paths[k])
+        total += size
+        if error:
+            problems.append((name, error))
+            continue
+        got += 1
+        want[k] = md5
+        _plan(kind, [name], [size])
+    if got:                                             # look again: a log may have grown meanwhile
+        after = _manifest(sock, root, [files[k]["name"] for k in want], globs, args.force)["files"]
+        for k, md5 in want.items():
+            if after.get(k, {}).get("md5") != md5:
+                problems.append((files[k]["name"], "während des Holens auf dem XP " + ("geändert" if k in after else "gelöscht")
+                                 + ", hier liegt der Stand davor"))
+        problems += [(f["name"], "während des Holens auf dem XP dazugekommen") for k, f in after.items() if k not in files]
+    line = f"Probelauf: {len(todo)} zu holen" if args.dry_run else f"{got} geholt ({_size(total)})"
+    rc = _report(problems)
+    print(f"{line}, {same} unverändert -> {dst}" + (f", {len(problems)} Fehler" if problems else ""))
+    return rc
 
 
 SERVER_DIR = Path(__file__).resolve().parent.parent / "server"
@@ -2380,6 +2641,20 @@ def _main() -> int:
     p.add_argument("remote")
     p.add_argument("local")
     p.set_defaults(fn=cmd_get)
+
+    for name, fn, local_first in (("sync", cmd_sync, True), ("fetch", cmd_fetch, False)):
+        p = sub.add_parser(name, help="Ordner auf den XP bringen, nur was sich geändert hat (Server v33)" if local_first else
+                           "Ordner vom XP holen, nur was sich geändert hat (Server v33)")
+        for a in ("local", "remote") if local_first else ("remote", "local"):
+            p.add_argument(a, help="Ordner hier" if a == "local" else r"Ordner auf dem XP, z. B. C:\Games\Spiel")
+        p.add_argument("--dry-run", action="store_true", help="nur zeigen, was sich ändern würde")
+        p.add_argument("--exclude", action="append", default=[], metavar="MUSTER",
+                       help="weglassen (mehrfach), z. B. *.pdb, .git, data/cache; --delete lässt es auf dem XP liegen")
+        if local_first:
+            p.add_argument("--delete", action="store_true", help="auf dem XP löschen, was hier nicht liegt")
+        else:
+            p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+        p.set_defaults(fn=fn)
 
     p = sub.add_parser("ui", help="Fenster und Controls als Text (billig, zuerst benutzen)")
     p.add_argument("--hwnd", help="Controls dieses Fensters statt des Vordergrundfensters")

@@ -320,7 +320,7 @@ namespace XpServer
             string op = req.ContainsKey("op") ? Py.Repr(req["op"]) : "None";
             if (op == "run")
                 return "run" + (Py.Truthy(req.ContainsKey("detach") ? req["detach"] : null) ? " [detach]" : "") + ": " + Py.Repr(req.ContainsKey("cmd") ? req["cmd"] : null);
-            if (op == "put" || op == "get")
+            if (op == "put" || op == "get" || op == "manifest")
                 return op + ": " + Py.Repr(req.ContainsKey("path") ? req["path"] : null);
             var keys = new List<string>(req.Keys);
             keys.Sort(StringComparer.Ordinal);

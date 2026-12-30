@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for Core/Manifest.cs and Core/Md5Cache.cs, runs with the dotnet SDK on macOS/Linux/Windows:
+       dotnet run in the folder server/tests/manifest -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Manifest.cs" Link="Manifest.cs" />
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+    <Compile Include="..\..\Core\Md5Cache.cs" Link="Md5Cache.cs" />
+  </ItemGroup>
+</Project>

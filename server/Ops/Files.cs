@@ -483,6 +483,23 @@ namespace XpServer
             return J.Ok("algo", algo, "hashes", o);
         }
 
+        // ---------- manifest ----------
+
+        /// <summary>Files below a folder with size, time and md5. A missing folder is no error (exists = false): sync creates it.</summary>
+        [Op("manifest")]
+        static J ManifestOp(Conn c, Req r)
+        {
+            string root = r.Need("path");
+            string stop = root.Length >= 2 && root[1] == ':' ? Common.RipGuard(r, root.Substring(0, 2)) : null;
+            if (stop != null) return J.Err(stop);
+            if (File.Exists(root)) return J.Err("kein Ordner: " + root);
+            var none = new List<object>();
+            if (!Directory.Exists(root))
+                return J.Ok("exists", false, "files", none, "dirs", none, "links", none, "errors", none);
+            var m = new Manifest(root, r.Has("only") ? r.Strs("only") : null, GameScan.Cache);
+            return J.Ok("exists", true, "files", m.Files, "dirs", m.Dirs, "links", m.Links, "errors", m.Errors);
+        }
+
         // ---------- copy ----------
 
         static void WalkFiles(string dir, string rel, List<string[]> o)

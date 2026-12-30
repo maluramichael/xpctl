@@ -247,6 +247,8 @@ The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 
 `tests/framerequest` (`dotnet run` in that folder) runs the frame request of `shot` against a stand-in for the DLL: one frame per request, slow frames, no frame, F10 back in place.
 
+`tests/manifest` checks the `manifest` op and the md5 cache it shares with the game scan (`Core/Manifest.cs`, `Core/Md5Cache.cs`).
+
 `tests/uxtheme` (`dotnet run` in that folder) checks the byte patch and the PE checksum with synthetic data, and with the real file if `~/development/projects/themeloom-fixtures/uxtheme-5512.dll` exists (the Microsoft file is never part of this repo).
 
 `tests/jobs` (`dotnet run` in that folder) checks the job folder logic: ids, state file, output tail, argument quoting.
