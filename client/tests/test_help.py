@@ -82,7 +82,7 @@ class HelpTest(unittest.TestCase):
             self.assertTrue(clihelp.help_text(self.ap, [topic]), topic)
         rc, _, err = cli("help", "lnk", "mak")
         self.assertEqual(2, rc)
-        self.assertIn("Meintest du make?", err)
+        self.assertIn("Did you mean make?", err)
 
     def test_agents_page(self):
         rc, out, _ = cli("help", "agents")
@@ -105,16 +105,16 @@ class DidYouMeanTest(unittest.TestCase):
         return err.getvalue()
 
     def test_command_action_choice_and_option(self):
-        err = self.check(["screenshot"], "Meintest du shot")
+        err = self.check(["screenshot"], "Did you mean shot")
         self.assertLessEqual(len(err.splitlines()), 2)
-        self.check(["lnk", "mkae"], "usage: xpctl.py lnk ", "Meintest du make?", "launcher")
-        self.check(["lnk", "list"], "'list' gibt es nicht. Möglich: show, make, launcher, icon, style")
-        self.check(["driver", "lst"], "Meintest du list?")
-        self.check(["ls", "x", "--patern", "y"], "usage: xpctl.py ls ", "Meintest du --pattern?")
-        self.check(["lnk", "make", "a", "b", "--ico", "c", "--folde", "d", "--nogroup"], "Meintest du --no-group?")
+        self.check(["lnk", "mkae"], "usage: xpctl.py lnk ", "Did you mean make?", "launcher")
+        self.check(["lnk", "list"], "'list' does not exist. Possible: show, make, launcher, icon, style")
+        self.check(["driver", "lst"], "Did you mean list?")
+        self.check(["ls", "x", "--patern", "y"], "usage: xpctl.py ls ", "Did you mean --pattern?")
+        self.check(["lnk", "make", "a", "b", "--ico", "c", "--folde", "d", "--nogroup"], "Did you mean --no-group?")
 
     def test_global_option_after_the_command(self):
-        self.check(["ping", "--host=xp"], "--host gehört vor den Befehl")
+        self.check(["ping", "--host=xp"], "--host belongs before the command")
 
     def test_options_of_the_remote_program_are_left_alone(self):
         args = xpctl.build_parser().parse_args(["start", "a.exe", "--host", "x", "-windwo"])

@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import trial
+from lang import T
 
 OWN = {"dir", "exe", "args", "cwd", "wait", "timeout", "close_timeout", "end", "fetch", "image"}     # keys of "original"
 VISIBLE = 16        # a pixel counts as different if a colour channel is off by more than this (of 255)
@@ -34,26 +35,26 @@ def load(x, args):
     rebuild = trial.settle(x, raw, base, from_file)
     own = rebuild["original"]
     if not own or not isinstance(own.get("dir"), str) or not own.get("exe"):
-        bad('original fehlt: {"dir": "C:\\\\Games\\\\X", "exe": "x.exe"}')
+        bad(T("{} is missing", 'original: {"dir": "C:\\\\Games\\\\X", "exe": "x.exe"}'))
     if unknown := sorted(set(own) - OWN):
-        bad(f"original kennt nicht: {', '.join(unknown)} (bekannt: {', '.join(sorted(OWN))})")
+        bad(T("original does not know: {} (known: {})", ', '.join(unknown), ', '.join(sorted(OWN))))
     home = x._remote_root(own["dir"])
     if len(home) <= 2:
-        bad("original.dir darf kein ganzes Laufwerk sein")
+        bad(T("original.dir must not be a whole drive"))
     remote = rebuild["remote"] + "-original"
     for ours in (rebuild["remote"], remote):
         if inside(home, ours) or inside(ours, home):
-            bad(f"{ours} und der Ordner des Originals {home} dürfen nicht ineinander liegen")
+            bad(T("{} and the folder of the original {} must not lie inside each other", ours, home))
     if not isinstance(own.get("image", ""), str):
-        bad("original.image ist der Pfad eines Images auf dem XP")
+        bad(T("original.image is the path of an image on the XP machine"))
     if len(rebuild["shots"]) < 1:
-        bad("shots fehlt, ohne Bilder gibt es nichts zu vergleichen")
+        bad(T("shots is missing, without pictures there is nothing to compare"))
     raw = {**raw, **{k: v for k, v in own.items() if k not in ("dir", "image")}, "remote": remote, "name": rebuild["name"], "owner": rebuild["owner"]}
     original = trial.settle(x, raw, base, from_file, folder=f"{remote}\\{home.rsplit(chr(92), 1)[-1]}")
     original.update(home=home, keep=True, image=own.get("image"))           # the copy is needed until the end, Compare deletes it
     saves = rebuild["saves"]
     if saves is not None and not all(isinstance(v, str) and v for v in saves):
-        bad('saves ist eine Liste: Ordner auf dem XP oder Spiele aus "saves backup --list"')
+        bad(T("saves is a list: folders on the XP machine or games from \"saves backup --list\""))
     return original, rebuild, saves
 
 
@@ -155,10 +156,10 @@ class Compare:
         a.say(f"Manifest: {a.s['home']}")
         self.want = a.want = m = self.x._manifest(a.sock, a.s["home"], None, [])
         if not m["exists"] or self.x._key(a.s["exe"]) not in m["files"]:
-            raise self.x.Abort(self.x.EXIT_USAGE, f"compare: {a.s['exe']} fehlt in {a.s['home']}")
+            raise self.x.Abort(self.x.EXIT_USAGE, "compare: " + T("{} is missing in {}", a.s['exe'], a.s['home']))
         broken = [e["name"] for e in m["errors"].values()] + [f["name"] for f in m["files"].values() if f.get("error")]
         if m["links"] or broken:
-            raise self.x.Abort(self.x.EXIT_FAILED, f"compare: {a.s['home']} lässt sich nicht vollständig kopieren: "
+            raise self.x.Abort(self.x.EXIT_FAILED, "compare: " + T("{} cannot be copied completely: ", a.s['home'])
                                + ", ".join([*m["links"].values(), *broken][:5]))
         size = sum(f["size"] for f in m["files"].values())
         self.r["folder"].update(files=len(m["files"]), bytes=size)
@@ -184,7 +185,7 @@ class Compare:
         for path in out:
             path = self.x._remote_root(path)
             if len(path) <= 2 or inside(a.s["home"], path):
-                raise self.x.Abort(self.x.EXIT_USAGE, f"compare: saves: {path} ist zu weit oben")
+                raise self.x.Abort(self.x.EXIT_USAGE, "compare: saves: " + T("{} is too far up", path))
             if not inside(path, a.s["home"]) and path.lower() not in [f.lower() for f in folders]:     # there the manifest watches
                 folders.append(path)
         return folders
@@ -199,10 +200,10 @@ class Compare:
                 if rc:
                     raise x.Abort(x.EXIT_FAILED, f"saves: {err or out}")
             if want["exists"] and (still := a.mirror(path, copy, want)):
-                raise x.Abort(x.EXIT_FAILED, f"saves: {path} ließ sich nicht sichern: {still[0][0]}")
+                raise x.Abort(x.EXIT_FAILED, "saves: " + T("{} could not be backed up: {}", path, still[0][0]))
             self.saves.append((path, copy, want, local))
             self.r["saves"].append({"path": path, "files": len(want["files"]), "changed": {}, "same": None})
-            a.say(f"Saves: {path}, {len(want['files'])} Dateien")
+            a.say(T("Saves: {}, {} files", path, len(want['files'])))
 
     def mount(self):
         """The disc of the original. It stays for the rebuild, which may want it too."""
@@ -271,7 +272,7 @@ class Compare:
         x, a, b, held, failure = self.x, self.a, self.b, True, None
         version = a.need(op="ping").get("version")
         if not isinstance(version, int) or version < trial.NEEDS_SERVER:
-            raise x.Abort(x.EXIT_FAILED, f"compare braucht Server v{trial.NEEDS_SERVER} (xpctl.py update)")
+            raise x.Abort(x.EXIT_FAILED, T("compare needs server v{} (xpctl.py update)", trial.NEEDS_SERVER))
         try:
             held = a.take()
             a.check_free()
@@ -285,7 +286,7 @@ class Compare:
             self.one("original", a)
             self.put_back("original")
             if still := a.mirror(a.s["home"], a.dir, self.want):    # the copy is the way back if the rebuild writes there
-                raise x.Abort(x.EXIT_FAILED, f"compare: {a.dir} ist nicht wieder wie das Original: {still[0][0]}")
+                raise x.Abort(x.EXIT_FAILED, "compare: " + T("{} is not like the original again: {}", a.dir, still[0][0]))
             b.sock = a.sock
             self.one("rebuild", b)
             self.put_back("rebuild")
@@ -310,7 +311,7 @@ class Compare:
             (self.out / "index.html").write_text(page(self.r), encoding="utf-8")
             x.note_file(self.out / "index.html")
         for line in self.left:
-            a.say(f"BLEIBT LIEGEN: {line}")
+            a.say(T("LEFT BEHIND: {}", line))
         if self.args.json and self.out.is_dir():
             print(json.dumps({**self.r, "logs": keep, "page": str(self.out / "index.html")}, ensure_ascii=False))
         if failure is not None:
@@ -319,7 +320,7 @@ class Compare:
                 a.say(str(self.out / "index.html"))
             raise failure
         if not self.args.json:
-            lines = [f"  {p['name']}: " + ("fehlt" if p["missing"] else "andere Größe" if p["share"] is None else f"{p['share']:.2%} anders")
+            lines = [f"  {p['name']}: " + (T("missing") if p["missing"] else T("different size") if p["share"] is None else T("{} different", f"{p['share']:.2%}"))
                      for p in self.r["pairs"]]
             print("\n".join([self.r["verdict"], *("  " + t for t in self.reasons), *lines, str(self.out / "index.html")]))
         return 0 if self.r["verdict"] == "complete" else x.EXIT_FAILED

@@ -60,22 +60,22 @@ class HoldTest(unittest.TestCase):
 
     def test_lock(self):
         rc, out, _ = self.cli({"ok": True, "held": HELD}, "lock", "a", "--minutes", "30", "--reason", "tests")
-        self.assertEqual((0, "usagi gehört a für 30 min\n"), (rc, out))
+        self.assertEqual((0, "the machine belongs to a for 30 min\n"), (rc, out))
         self.assertEqual({"op": "hold", "owner": "a", "minutes": 30.0, "reason": "tests"}, self.sent)
 
     def test_busy_is_exit_5(self):
         busy = {"ok": False, "error": "x", "code": "busy", "held": HELD}
         rc, _, err = self.cli(busy, "lock", "b")
-        self.assertEqual((5, "belegt von a seit 19:02, bis 19:32 (tests)\n"), (rc, err))
+        self.assertEqual((5, "held by a since 19:02, until 19:32 (tests)\n"), (rc, err))
         rc, _, err = self.cli(busy, "unlock", "b")
         self.assertEqual(5, rc)
         self.assertIn("--force", err)
 
     def test_status_and_unlock(self):
-        self.assertEqual((0, "frei\n"), self.cli({"ok": True, "held": None}, "lock", "--status")[:2])
+        self.assertEqual((0, "free\n"), self.cli({"ok": True, "held": None}, "lock", "--status")[:2])
         self.assertEqual({"op": "hold"}, self.sent)
-        self.assertIn("belegt von a", self.cli({"ok": True, "held": HELD}, "lock", "--status")[1])
-        self.assertEqual((0, "usagi frei\n"), self.cli({"ok": True, "held": None}, "unlock", "a", "--force")[:2])
+        self.assertIn("held by a", self.cli({"ok": True, "held": HELD}, "lock", "--status")[1])
+        self.assertEqual((0, "the machine is free\n"), self.cli({"ok": True, "held": None}, "unlock", "a", "--force")[:2])
         self.assertEqual({"op": "release", "owner": "a", "force": True}, self.sent)
 
     def test_taken_back_at_the_machine(self):

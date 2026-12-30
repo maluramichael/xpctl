@@ -38,7 +38,7 @@ class Wire(unittest.TestCase):
         srv = self.server()
         rc, _, err = srv.cli("ping", password="wrong")
         self.assertEqual(xpctl.EXIT_AUTH, rc)
-        self.assertIn("Anmeldung abgelehnt", err)
+        self.assertIn("login refused", err)
         self.assertEqual([], srv.requests)
 
     def test_server_that_does_not_know_the_password_is_refused(self):
@@ -47,7 +47,7 @@ class Wire(unittest.TestCase):
         with mock.patch.object(srv, "_mac", lambda role, nonce: right(role, nonce) if role == "client" else "0" * 64):
             rc, _, err = srv.cli("ping")
         self.assertEqual(xpctl.EXIT_AUTH, rc)
-        self.assertIn("nicht ausweisen", err)
+        self.assertIn("could not prove its identity", err)
         self.assertEqual([], srv.requests)
 
     # run and errors, answers recorded on the real machine
@@ -63,7 +63,7 @@ class Wire(unittest.TestCase):
         rc, out, err = self.server().cli("run", "--timeout", "1", "ping -n 5 127.0.0.1")
         self.assertEqual(124, rc)
         self.assertIn("Reply from 127.0.0.1", out)
-        self.assertIn("Timeout nach 1s", err)
+        self.assertIn("time-out after 1s", err)
 
     def test_error_answers(self):
         srv = self.server()
@@ -129,7 +129,7 @@ class Wire(unittest.TestCase):
             with self.subTest(argv[0]):
                 rc, out, err = srv.cli(*argv)
                 self.assertNotEqual(0, rc)
-                self.assertIn("Prüfsumme stimmt nicht", err)
+                self.assertIn("checksum does not match", err)
                 self.assertNotIn("sha256 ok", out)
         self.assertEqual({"src.bin"}, {p.name for p in self.tmp.iterdir()})   # no broken file, no .part
 
@@ -146,7 +146,7 @@ class Wire(unittest.TestCase):
                 srv = self.server(faults={step: "silent"})
                 rc, _, err = srv.cli("--read-timeout", "0.2", "ping")
                 self.assertEqual(xpctl.EXIT_TIMEOUT, rc)
-                self.assertIn("keine Antwort innerhalb von 0.2 s", err)
+                self.assertIn("no answer within 0.2 s", err)
 
     def test_silence_in_the_middle_of_a_get_leaves_no_file(self):
         srv = self.server(files={"C:\\d\\big.bin": BIG}, faults={"get": "silent"})

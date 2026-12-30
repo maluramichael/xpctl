@@ -35,12 +35,12 @@ class WaitTest(unittest.TestCase):
         gone = {"name": "g.exe", "pid": 42, "was_running": True, "exit": 3}
         for condition, seen, argv, field, start in (
                 ("window", WINDOW, ["--window", "Setup"], {"window": "Setup"}, '0x1a2b "My Setup" inst.exe pid=7  (3.25 s)'),
-                ("no_window", {}, ["--no-window", "Setup"], {"no_window": "Setup"}, "Fenster ist weg"),
-                ("process", {"name": "g.exe", "pid": 42}, ["--process", "g"], {"process": "g"}, "g.exe läuft, pid=42"),
-                ("exit", gone, ["--exit", "42"], {"exit": "42"}, "g.exe 42 beendet, exit=3"),
-                ("exit", {**gone, "exit": None}, ["--exit", "42"], {"exit": "42"}, "g.exe 42 beendet, exit=unbekannt"),
-                ("exit", {**gone, "was_running": False}, ["--exit", "g.exe"], {"exit": "g.exe"}, "g.exe lief schon"),
-                ("file", {"path": "a.bmp", "size": 9}, ["--file", "a.bmp", "--stable", "2"], {"file": "a.bmp", "stable": 2.0}, "a.bmp  9 Bytes"),
+                ("no_window", {}, ["--no-window", "Setup"], {"no_window": "Setup"}, "window is gone"),
+                ("process", {"name": "g.exe", "pid": 42}, ["--process", "g"], {"process": "g"}, "g.exe is running, pid=42"),
+                ("exit", gone, ["--exit", "42"], {"exit": "42"}, "g.exe 42 ended, exit=3"),
+                ("exit", {**gone, "exit": None}, ["--exit", "42"], {"exit": "42"}, "g.exe 42 ended, exit=unknown"),
+                ("exit", {**gone, "was_running": False}, ["--exit", "g.exe"], {"exit": "g.exe"}, "g.exe was not running in the first place"),
+                ("file", {"path": "a.bmp", "size": 9}, ["--file", "a.bmp", "--stable", "2"], {"file": "a.bmp", "stable": 2.0}, "a.bmp  9 bytes"),
                 ("log", {"line": "Level 13", "line_no": 2}, ["--log", "g.log", "--grep", "13"], {"log": "g.log", "grep": "13"}, "2: Level 13"),
                 ("fps_above", {"fps": 70, "game": "g.exe", "api": "D3D9", "pid": 42}, ["--fps-above", "60"], {"fps_above": 60.0}, "70 FPS")):
             with self.subTest(argv=argv):

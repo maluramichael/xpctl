@@ -108,7 +108,7 @@ class ErrorTest(unittest.TestCase):
     def test_silent_server_ends_with_124(self):
         for script in ("silent", "login"):
             with self.subTest(script):
-                self.check(124, self.run_client(self.server(script), "--read-timeout", "1", "ping"), "keine Antwort")
+                self.check(124, self.run_client(self.server(script), "--read-timeout", "1", "ping"), "no answer")
                 self.assertLess(self.seconds, 5)
 
     def test_closed_connection_is_one_line_for_every_command(self):
@@ -122,7 +122,7 @@ class ErrorTest(unittest.TestCase):
                         for c in todo]
             for c, job in jobs:
                 with self.subTest(command=c.strip(), script=script):
-                    self.check(3, job.result(), "abgebrochen")
+                    self.check(3, job.result(), "connection lost")
 
     def test_commands_above_are_complete(self):
         src = (CLIENT / "xpctl.py").read_text(encoding="utf-8")
@@ -132,18 +132,18 @@ class ErrorTest(unittest.TestCase):
         self.assertEqual(names - {"help", "completion", "init", "machines"}, listed)     # need no connection, init: test_machines.py
 
     def test_locked_server_and_wrong_password(self):
-        self.check(5, self.run_client(self.server("locked"), "ping"), "gesperrt")
-        self.check(4, self.run_client(self.server("login"), "ping", key="wrong"), "Anmeldung abgelehnt")
+        self.check(5, self.run_client(self.server("locked"), "ping"), "locked")
+        self.check(4, self.run_client(self.server("login"), "ping", key="wrong"), "login refused")
 
     def test_bad_answers_and_local_errors_fail_with_1(self):
-        self.check(1, self.run_client(self.server("login", b'{"ok": true}'), "updates"), "fehlt 'updates'")
+        self.check(1, self.run_client(self.server("login", b'{"ok": true}'), "updates"), "'updates' is missing")
         self.check(1, self.run_client(self.server("login", b"no json"), "ping"))
         ready = json.dumps({"ready": True, "size": 1}).encode()
         self.check(1, self.run_client(self.server("login", ready), "get", "a", self.home + "/missing/file"), "missing")
 
     def test_usage_is_2(self):
         port = self.server("login")
-        self.check(2, self.run_client(port, "put", self.home + "/nothing", "a"), "keine Datei")
+        self.check(2, self.run_client(port, "put", self.home + "/nothing", "a"), "no such file")
         self.assertEqual(2, self.run_client(port, "--read-timeout", "0", "ping").returncode)
 
     def test_refused_port_names_the_last_address(self):
@@ -152,11 +152,11 @@ class ErrorTest(unittest.TestCase):
         with socket.create_server(("127.0.0.1", 0)) as s:
             free = s.getsockname()[1]
         r = self.run_client(free, "ping")
-        self.check(3, r, "der Rechner antwortet, aber")
-        self.assertIn(f"Zuletzt erreichbar: 127.0.0.1:{ok}", r.stderr)
+        self.check(3, r, "the machine answers, but")
+        self.assertIn(f"Last reached: 127.0.0.1:{ok}", r.stderr)
 
     def test_unreachable_says_whether_the_host_answers(self):
-        for trace, text in (("ping", "antwortet auf ping"), ("arp", "ist im Netz"), ("", "antwortet gar nicht")):
+        for trace, text in (("ping", "answers ping"), ("arp", "is on the network"), ("", "does not answer at all")):
             with mock.patch.object(xpctl, "host_trace", return_value=trace), mock.patch.object(xpctl, "last_host", return_value=""):
                 e = xpctl.unreachable("xp", 5050, socket.timeout("timed out"))
             self.assertEqual(3, e.code)

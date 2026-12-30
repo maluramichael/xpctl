@@ -12,106 +12,150 @@ import shutil
 import sys
 import textwrap
 
+import lang
+from lang import N_, T
+
 PROG = "xpctl.py"
 WIDTH, SHORT = 100, 33     # columns of the overview, room for one short line
 
 # group: {command: (short line, example, example)}
 GROUPS = {
     "basics": {
-        "init": ("Rechner mit Namen speichern", "init usagi 192.168.1.50", "init usagi 192.168.1.50 --shots ~/shots"),
-        "machines": ("gespeicherte Rechner", "machines", "machines --json"),
-        "ping": ("Verbindung und Server prüfen", "-m usagi ping", "--host 192.168.1.50 ping"),
-        "run": ("Shell-Befehl, Ausgabe, Exit-Code", r"run 'dir D:\'", r"run --timeout 300 'D:\tools\pack.bat'"),
-        "start": ("Programm starten, gibt Job-Nummer", r"start 'D:\Game\game.exe' -window",
+        "init": (N_("save a machine under a name"), "init usagi 192.168.1.50", "init usagi 192.168.1.50 --shots ~/shots"),
+        "machines": (N_("saved machines"), "machines", "machines --json"),
+        "ping": (N_("check connection and server"), "-m usagi ping", "--host 192.168.1.50 ping"),
+        "run": (N_("shell command, output, exit code"), r"run 'dir D:\'", r"run --timeout 300 'D:\tools\pack.bat'"),
+        "start": (N_("start a program, gives a job no."), r"start 'D:\Game\game.exe' -window",
                   r"start --cwd 'D:\Data' 'D:\Game\game.exe'"),
-        "job": ("Zustand und Ausgabe eines Jobs", "job j3 --tail 50", "job j3 --kill"),
-        "wait": ("auf Fenster, Datei, Log warten", "wait --window Setup --timeout 120",
+        "job": (N_("state and output of a job"), "job j3 --tail 50", "job j3 --kill"),
+        "wait": (N_("wait for window, file, log line"), "wait --window Setup --timeout 120",
                  r"wait --log 'D:\Game\game.log' --grep 'level loaded'"),
-        "do": ("mehrere Befehle, eine Verbindung", "do ui \"press --label 'Weiter >'\" 'wait --window Fertig' shot",
+        "do": (N_("several commands, one connection"), "do ui \"press --label 'Next >'\" 'wait --window Finish' shot",
                "do --keep-going ps 'kill game.exe' ui"),
-        "trial": ("Build testen, Belege holen", "trial trial.json", r"trial --build bin --remote 'C:\Games\X-trial' --exe x.exe --shot 5"),
-        "compare": ("Original neben Rebuild", "compare trial.json", "compare trial.json --out ~/trials --json"),
-        "crash": ("warum ein Programm starb", "crash --exe game.exe", "crash --since 2h --get dumps"),
-        "lock": ("Rechner für dich belegen", "lock mein-name --minutes 30", "lock --status"),
-        "unlock": ("Rechner wieder freigeben", "unlock mein-name", "unlock mein-name --force"),
-        "help": ("Hilfe zu Befehl, Gruppe, agents", "help agents", "help lnk make"),
-        "completion": ("Tab-Vervollständigung zsh, bash", "completion zsh", "completion bash"),
+        "trial": (N_("test a build, fetch the evidence"), "trial trial.json", r"trial --build bin --remote 'C:\Games\X-trial' --exe x.exe --shot 5"),
+        "compare": (N_("original next to the rebuild"), "compare trial.json", "compare trial.json --out ~/trials --json"),
+        "crash": (N_("why a program died"), "crash --exe game.exe", "crash --since 2h --get dumps"),
+        "lock": (N_("take the machine for yourself"), "lock my-name --minutes 30", "lock --status"),
+        "unlock": (N_("release the machine again"), "unlock my-name", "unlock my-name --force"),
+        "help": (N_("help on command, group, agents"), "help agents", "help lnk make"),
+        "completion": (N_("tab completion for zsh, bash"), "completion zsh", "completion bash"),
     },
     "files": {
-        "ls": ("Dateien mit Größe und Datum", r"ls 'D:\Games'", r"ls 'D:\Games' -r 2 -p '*.exe' '*.iso'"),
-        "cat": ("Textdatei lesen und filtern", r"cat 'C:\boot.ini'", r"cat 'D:\Game\game.log' -g error --tail 20"),
-        "put": ("eine Datei auf den XP", r"put setup.exe 'D:\Temp\'", r"put setup.exe 'D:\Neu\' --mkdir"),
-        "get": ("eine Datei vom XP", r"get 'D:\Temp\install.log' .", r"get 'C:\boot.ini' boot.ini"),
-        "sync": ("Ordner auf den XP, nur Neues", r"sync build 'D:\Games\X' --dry-run",
+        "ls": (N_("files with size and date"), r"ls 'D:\Games'", r"ls 'D:\Games' -r 2 -p '*.exe' '*.iso'"),
+        "cat": (N_("read and filter a text file"), r"cat 'C:\boot.ini'", r"cat 'D:\Game\game.log' -g error --tail 20"),
+        "put": (N_("one file to the XP machine"), r"put setup.exe 'D:\Temp\'", r"put setup.exe 'D:\New\' --mkdir"),
+        "get": (N_("one file from the XP machine"), r"get 'D:\Temp\install.log' .", r"get 'C:\boot.ini' boot.ini"),
+        "sync": (N_("folder to XP, only what is new"), r"sync build 'D:\Games\X' --dry-run",
                  r"sync build 'D:\Games\X' --delete --exclude '*.pdb'"),
-        "fetch": ("Ordner vom XP, nur Neues", r"fetch 'D:\Games\X\logs' logs", r"fetch 'D:\Games\X' x --exclude '*.exe'"),
-        "copy": ("auf dem XP kopieren", r"copy 'D:\a.iso' 'E:\Images\' --verify", r"copy 'E:\' 'D:\Games\X' --force"),
-        "rm": ("auf dem XP löschen", r"rm 'D:\Temp\setup.exe'", r"rm 'D:\Temp\alt' -r"),
-        "hash": ("md5 oder sha1", r"hash 'D:\Game\game.exe'", r"hash 'D:\a.iso' 'D:\b.iso' --sha1"),
-        "ps": ("Prozesse", "ps", "ps game --cmdline"),
-        "kill": ("Prozesse beenden", "kill game.exe", "kill 1234 --tree"),
-        "ini": ("Wert in INI oder CONF", r"ini output 'D:\X\dosbox.conf' -s sdl",
+        "fetch": (N_("folder from XP, only what is new"), r"fetch 'D:\Games\X\logs' logs", r"fetch 'D:\Games\X' x --exclude '*.exe'"),
+        "copy": (N_("copy on the XP machine"), r"copy 'D:\a.iso' 'E:\Images\' --verify", r"copy 'E:\' 'D:\Games\X' --force"),
+        "rm": (N_("delete on the XP machine"), r"rm 'D:\Temp\setup.exe'", r"rm 'D:\Temp\old' -r"),
+        "hash": (N_("md5 or sha1"), r"hash 'D:\Game\game.exe'", r"hash 'D:\a.iso' 'D:\b.iso' --sha1"),
+        "ps": (N_("processes"), "ps", "ps game --cmdline"),
+        "kill": (N_("end processes"), "kill game.exe", "kill 1234 --tree"),
+        "ini": (N_("value in INI or CONF"), r"ini output 'D:\X\dosbox.conf' -s sdl",
                 r"ini output 'D:\X\dosbox.conf' -s sdl -v opengl"),
     },
     "windows": {
-        "ui": ("Fenster als Text, zuerst nehmen", "ui", "ui --hwnd 0x1a2b"),
-        "shot": ("Bild, wenn Text nicht reicht", "shot --out bild.png", "shot --game --jpeg 90"),
-        "press": ("Button auslösen", "press --label 'Weiter >' --window Setup", "press 0x1a2b"),
-        "click": ("Mausklick", "click 540 572", "click 540 572 --double"),
-        "type": ("Text ins Fenster mit Fokus", "type 'Hallo Welt'", "type 1234"),
-        "key": ("Tasten", "key ENTER", "key ALT+F4 ENTER"),
-        "settext": ("Text in ein Eingabefeld", r"settext 0x1a2c 'D:\Games\X'", "settext 0x1a2c ''"),
-        "focus": ("Fenster nach vorne", "focus 0x1a2b", "focus 6699"),
-        "close": ("Fenster schließen", "close 0x1a2b", "close 6699"),
-        "win": ("Fenster verschieben, anordnen", "win move 0x1a2b 0 0 800 600", "win tile Explorer --cols 2"),
+        "ui": (N_("windows as text, use it first"), "ui", "ui --hwnd 0x1a2b"),
+        "shot": (N_("picture, if text is not enough"), "shot --out picture.png", "shot --game --jpeg 90"),
+        "press": (N_("trigger a button"), "press --label 'Next >' --window Setup", "press 0x1a2b"),
+        "click": (N_("mouse click"), "click 540 572", "click 540 572 --double"),
+        "type": (N_("text into the focused window"), "type 'Hello world'", "type 1234"),
+        "key": (N_("keys"), "key ENTER", "key ALT+F4 ENTER"),
+        "settext": (N_("text into an input field"), r"settext 0x1a2c 'D:\Games\X'", "settext 0x1a2c ''"),
+        "focus": (N_("bring a window to the front"), "focus 0x1a2b", "focus 6699"),
+        "close": (N_("close a window"), "close 0x1a2b", "close 6699"),
+        "win": (N_("move and arrange windows"), "win move 0x1a2b 0 0 800 600", "win tile Explorer --cols 2"),
     },
     "discs": {
-        "disc": ("Label und Kopierschutz der CD", "disc", "disc E:"),
-        "mount": ("Image einhängen", r"mount 'D:\Images\Spiel.mds'", r"mount 'D:\Images\Spiel.iso' --drive G:"),
-        "unmount": ("Alcohol-Laufwerk leeren", "unmount", "unmount --drive G:"),
-        "eject": ("CD auswerfen", "eject", "eject --drive E:"),
-        "vol": ("Label der Laufwerke", "vol", "vol E: G:"),
-        "toc": ("Spuren der CD", "toc", "toc --drive E:"),
-        "ripiso": ("CD als ISO lesen", r"ripiso 'D:\Images\Spiel.iso'", r"ripiso 'D:\Images\Spiel.iso' --drive E:"),
-        "ripcd": ("CD mit Audiospuren lesen", r"ripcd 'D:\Rips\Spiel' Spiel", r"ripcd 'D:\Rips\Spiel' Spiel --drive F:"),
-        "pesec": ("PE-Sektionen, SafeDisc, SecuROM", r"pesec 'D:\Game\game.exe'", r"pesec 'E:\setup.exe' 'E:\game.exe'"),
+        "disc": (N_("label and copy protection of a CD"), "disc", "disc E:"),
+        "mount": (N_("mount an image"), r"mount 'D:\Images\Game.mds'", r"mount 'D:\Images\Game.iso' --drive G:"),
+        "unmount": (N_("empty the Alcohol drive"), "unmount", "unmount --drive G:"),
+        "eject": (N_("eject a CD"), "eject", "eject --drive E:"),
+        "vol": (N_("labels of the drives"), "vol", "vol E: G:"),
+        "toc": (N_("tracks of the CD"), "toc", "toc --drive E:"),
+        "ripiso": (N_("read a CD as ISO"), r"ripiso 'D:\Images\Game.iso'", r"ripiso 'D:\Images\Game.iso' --drive E:"),
+        "ripcd": (N_("read a CD with audio tracks"), r"ripcd 'D:\Rips\Game' Game", r"ripcd 'D:\Rips\Game' Game --drive F:"),
+        "pesec": (N_("PE sections, SafeDisc, SecuROM"), r"pesec 'D:\Game\game.exe'", r"pesec 'E:\setup.exe' 'E:\game.exe'"),
     },
     "games": {
-        "games": ("Spiele-Icons mit Exe-Version", "games", "games Diablo --json diablo.json"),
-        "gamecheck": ("welche Spiele sind veraltet", "gamecheck", "gamecheck --alle --json"),
-        "install": ("Installer still ausführen", r"install 'D:\setup.exe' 'D:\Games\X'", r"install --detect 'D:\setup.exe' x"),
-        "uninstall": ("Programm deinstallieren", "uninstall Diablo", "uninstall Diablo --run"),
-        "lnk": ("Verknüpfungen", "lnk show Diablo", r"lnk make Spiel 'D:\Games\X\game.exe' --args=-window"),
-        "desk": ("Desktop-Gruppen", "desk list", "desk move Diablo Rollenspiele"),
-        "deskpos": ("Desktop-Icons verschieben", "deskpos list", "deskpos grid Diablo 0 -1"),
-        "fps": ("FPS des laufenden Spiels", "fps", "fps --once --json"),
-        "nv": ("NVIDIA-3D-Einstellungen", "nv", "nv vsync on"),
+        "games": (N_("game icons with exe version"), "games", "games Diablo --json diablo.json"),
+        "gamecheck": (N_("which games are outdated"), "gamecheck", "gamecheck --all --json"),
+        "install": (N_("run an installer silently"), r"install 'D:\setup.exe' 'D:\Games\X'", r"install --detect 'D:\setup.exe' x"),
+        "uninstall": (N_("uninstall a program"), "uninstall Diablo", "uninstall Diablo --run"),
+        "lnk": (N_("shortcuts"), "lnk show Diablo", r"lnk make Game 'D:\Games\X\game.exe' --args=-window"),
+        "desk": (N_("desktop groups"), "desk list", "desk move Diablo RPG"),
+        "deskpos": (N_("move desktop icons"), "deskpos list", "deskpos grid Diablo 0 -1"),
+        "fps": (N_("FPS of the running game"), "fps", "fps --once --json"),
+        "nv": (N_("NVIDIA 3D settings"), "nv", "nv vsync on"),
     },
     "saves": {
-        "saves": ("Spielstände ändern und sichern", "saves nfsu show Player", "saves backup nfsu d2"),
+        "saves": (N_("change and back up save games"), "saves nfsu show Player", "saves backup nfsu d2"),
     },
     "system": {
-        "sysinfo": ("Windows, CPU, RAM, Laufwerke", "sysinfo", "sysinfo --json"),
-        "programs": ("installierte Programme", "programs", "programs --grep nvidia"),
-        "updates": ("installierte Updates", "updates", "updates --grep .NET"),
-        "settings": ("wichtige Einstellungen", "settings", "settings --only region,users --paths"),
-        "reg": ("Registry lesen", r"reg 'HKCU\Control Panel\Mouse'", r"reg 'HKLM\SOFTWARE\GOG.com' --recurse 2 --values"),
-        "ver": ("Version einer Exe oder DLL", r"ver 'D:\Game\game.exe'", r"ver 'C:\WINDOWS\system32\d3d9.dll'"),
-        "temps": ("Temperaturen", "temps", "temps --source hwinfo --json"),
-        "driver": ("Geräte und Treiber", "driver list nvidia", r"driver install 'D:\Treiber\nv4.inf'"),
-        "setupapi": ("letzte Treiberinstallationen", "setupapi", "setupapi -g nvidia --last 2"),
-        "uxtheme": ("fremde Visual Styles erlauben", "uxtheme status", "uxtheme patch"),
-        "visualstyle": ("Visual Style anwenden", "visualstyle status", r"visualstyle apply 'C:\styles\My.msstyles'"),
-        "productkey": ("XP-Schlüssel in eine Datei", "productkey --out key.txt", "productkey --out ~/xp-key.txt"),
+        "sysinfo": (N_("Windows, CPU, RAM, drives"), "sysinfo", "sysinfo --json"),
+        "programs": (N_("installed programs"), "programs", "programs --grep nvidia"),
+        "updates": (N_("installed updates"), "updates", "updates --grep .NET"),
+        "settings": (N_("important settings"), "settings", "settings --only region,users --paths"),
+        "reg": (N_("read the registry"), r"reg 'HKCU\Control Panel\Mouse'", r"reg 'HKLM\SOFTWARE\GOG.com' --recurse 2 --values"),
+        "ver": (N_("version of an exe or DLL"), r"ver 'D:\Game\game.exe'", r"ver 'C:\WINDOWS\system32\d3d9.dll'"),
+        "temps": (N_("temperatures"), "temps", "temps --source hwinfo --json"),
+        "driver": (N_("devices and drivers"), "driver list nvidia", r"driver install 'D:\Drivers\nv4.inf'"),
+        "setupapi": (N_("last driver installations"), "setupapi", "setupapi -g nvidia --last 2"),
+        "uxtheme": (N_("allow third-party visual styles"), "uxtheme status", "uxtheme patch"),
+        "visualstyle": (N_("apply a visual style"), "visualstyle status", r"visualstyle apply 'C:\styles\My.msstyles'"),
+        "productkey": (N_("XP product key into a file"), "productkey --out key.txt", "productkey --out ~/xp-key.txt"),
     },
     "server": {
-        "bench": ("Dauer und MB/s messen", "bench", "bench --mb 1 10 --json"),
-        "update": ("xpserver.exe erneuern", "update", "update --file xpserver.exe --force"),
-        "migrate": ("alten Python-Server ersetzen", "migrate", "migrate --allow 192.168.1.0/24"),
+        "bench": (N_("measure time and MB/s"), "bench", "bench --mb 1 10 --json"),
+        "update": (N_("renew xpserver.exe"), "update", "update --file xpserver.exe --force"),
+        "migrate": (N_("replace the old Python server"), "migrate", "migrate --allow 192.168.1.0/24"),
     },
 }
 
-AGENTS = r"""xpctl für Agenten
+# language: the page of `help agents`
+AGENTS = {"en": r"""xpctl for agents
+
+Text first, then pictures
+  xpctl.py ui                           windows and controls, each line with its click point @x,y
+  xpctl.py press --label 'Next >'       button by its caption, then shows the next dialog
+  xpctl.py shot                         only if ui shows no controls or the picture itself matters
+  Instead of run with dir, type, tasklist, taskkill, xcopy, del: ls, cat, ps, kill, copy, rm.
+
+Several commands in one call, answer as JSON
+  xpctl.py do ui 'press --label OK' shot   one connection, stops at the first error (--keep-going: does not)
+  xpctl.py ps --json                       answer as one line, errors with a fixed "code". The same for all
+                                           commands if --json comes before the command
+
+Which machine
+  -m NAME before the command or XPCTL_MACHINE=NAME, machines lists the names. Never copy address and password into scripts.
+
+Wait instead of polling
+  Never ui, ps or sleep in a loop. One call blocks until it is time (exit 0, 124 = time limit):
+  xpctl.py start 'D:\Game\game.exe'                          prints the job number, e.g. j3
+  xpctl.py wait --window Game --exit j3 --timeout 120        the first condition that is met
+  xpctl.py wait --log 'D:\Game\game.log' --grep 'loaded'     delete old logs first, old lines count too
+  xpctl.py job j3                                            state, exit code, output; --kill ends everything
+  xpctl.py crash --exe game.exe                              after a crash: exception, module, missing DLLs
+  start instead of run --detach: only start keeps exit code and output.
+
+Lock, the machine is shared
+  xpctl.py lock NAME --minutes 30       before every game start, long test, update. Exit 5: held, try later
+  xpctl.py lock --status                who has it, until when
+  xpctl.py unlock NAME                  at once when you are done
+  Reading (ping, ui, shot, ls, reg) needs no lock. You may take over an expired one,
+  never release a valid foreign one with --force. "taken back at the XP machine": somebody sits there, try later.
+
+Files
+  xpctl.py sync build 'D:\Games\X'      whole folder, only what changed (back: fetch)
+  XP paths in single quotes, otherwise the shell eats the \.
+  End the game before sync, a running exe cannot be overwritten.
+
+Exit codes
+  0 ok, 1 failed, 2 wrong call, 3 not reachable, 4 password, 5 held, 124 time limit
+  run passes on the code of the command. After 3 and 124 the command may still have run.
+""", "de": r"""xpctl für Agenten
 
 Zuerst Text, dann Bild
   xpctl.py ui                           Fenster und Controls, jede Zeile mit Klickpunkt @x,y
@@ -151,7 +195,7 @@ Dateien
 Exit-Codes
   0 ok, 1 fehlgeschlagen, 2 Aufruf falsch, 3 nicht erreichbar, 4 Passwort, 5 belegt, 124 Zeitlimit
   run reicht den Code des Befehls durch. Nach 3 und 124 kann der Befehl trotzdem gelaufen sein.
-"""
+"""}
 
 
 def entry(name):
@@ -160,14 +204,14 @@ def entry(name):
 
 def suggest(word, known):
     hit = difflib.get_close_matches(word.lower(), list(known), 3, 0.5)
-    return f" Meintest du {' oder '.join(hit)}?" if hit else ""
+    return T(" Did you mean {}?", T(" or ").join(hit)) if hit else ""
 
 
 class Formatter(argparse.HelpFormatter):
     """Wraps texts as usual, but leaves the examples alone."""
 
     def _fill_text(self, text, width, indent):
-        return text if text.startswith("Beispiele:") else super()._fill_text(text, width, indent)
+        return text if text.startswith(T("Examples:")) else super()._fill_text(text, width, indent)
 
 
 class Parser(argparse.ArgumentParser):
@@ -184,8 +228,8 @@ class Parser(argparse.ArgumentParser):
         if action.choices is None or value in action.choices:
             return
         known = [str(c) for c in action.choices]
-        rest = f" Alle Befehle: {PROG} --help" if self is Parser.root else f" Möglich: {', '.join(known)}"
-        raise argparse.ArgumentError(action, f"'{value}' gibt es nicht.{suggest(str(value), known)}{rest}")
+        rest = T(" All commands: {} --help", PROG) if self is Parser.root else T(" Possible: {}", ', '.join(known))
+        raise argparse.ArgumentError(action, T("'{}' does not exist.{}{}", value, suggest(str(value), known), rest))
 
     def parse_known_args(self, args=None, namespace=None):
         ns, rest = super().parse_known_args(args, namespace)
@@ -193,10 +237,10 @@ class Parser(argparse.ArgumentParser):
             flag = rest[0].split("=")[0]
             hint = ""
             if flag in Parser.root._option_string_actions:
-                hint = f" {flag} gehört vor den Befehl: {PROG} {flag} ..."
+                hint = T(" {} belongs before the command: {} {} ...", flag, PROG, flag)
             elif flag.startswith("-"):
                 hint = suggest(flag, [o for o in self._option_string_actions if o.startswith("--")])
-            self.error(f"unbekannt: {' '.join(rest)}.{hint}")
+            self.error(T("unknown: {}.{}", ' '.join(rest), hint))
         return ns, rest
 
 
@@ -216,7 +260,7 @@ def finish(ap):
         p.description = text
         e = entry(name)
         if e:
-            p.epilog = "Beispiele:\n" + "\n".join(f"  {PROG} {x}" for x in e[1:])
+            p.epilog = T("Examples:\n") + "\n".join(f"  {PROG} {x}" for x in e[1:])
         for q, about in subparsers(p).values():
             q.description = about
         if name == "help":
@@ -229,11 +273,11 @@ def overview(ap, width=None):
     if width is None:
         width = shutil.get_terminal_size().columns if sys.stdout.isatty() else WIDTH
     cmds = subparsers(ap)
-    groups = {g: {n: e[0] for n, e in c.items() if n in cmds} for g, c in GROUPS.items()}
+    groups = {g: {n: T(e[0]) for n, e in c.items() if n in cmds} for g, c in GROUPS.items()}
     new = {n: textwrap.shorten(t, SHORT, placeholder="…") for n, (_, t) in cmds.items() if entry(n) is None}
     if new:
         groups["new"] = new
-    out = [f"{PROG} [-m NAME | --host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...  NAME: siehe init"]
+    out = [T("{} [-m NAME | --host IP] [--port N] [--read-timeout SEC] [--lang en|de] [--json] COMMAND ...", PROG)]
     for g, c in groups.items():
         if width < WIDTH:
             out += textwrap.wrap(" ".join(c), max(width, 40), initial_indent=f"{g:<8}", subsequent_indent=" " * 8)
@@ -242,7 +286,7 @@ def overview(ap, width=None):
         half = (len(cells) + 1) // 2
         for i in range(half):
             out.append(f"{g if i == 0 else '':<8}{' '.join(cells[i::half])}".rstrip())
-    out.append("Mehr: BEFEHL --help (Optionen, Beispiele), help GRUPPE, help agents (eine Seite für Agenten)")
+    out.append(T("More: COMMAND --help (options, examples), help GROUP, help agents (one page for agents)"))
     return "\n".join(out) + "\n"
 
 
@@ -256,14 +300,14 @@ def help_text(ap, words):
         return ap.format_help()
     cmds = subparsers(ap)
     if words == ["agents"]:
-        return AGENTS
+        return AGENTS[lang.current]
     if len(words) == 1 and words[0] in GROUPS and words[0] not in cmds:
-        return "\n".join(f"{n:<12}{e[0]}" for n, e in GROUPS[words[0]].items()) + "\n"
+        return "\n".join(f"{n:<12}{T(e[0])}" for n, e in GROUPS[words[0]].items()) + "\n"
     p, known = ap, topics(ap)
     for w in words:
         if w not in known:
-            ap.error(f"keine Hilfe zu '{w}'.{suggest(w, known)}")
-        p = subparsers(p)[w][0] if w in subparsers(p) else ap.error(f"keine Hilfe zu '{' '.join(words)}'.")
+            ap.error(T("no help on '{}'.{}", w, suggest(w, known)))
+        p = subparsers(p)[w][0] if w in subparsers(p) else ap.error(T("no help on '{}'.", ' '.join(words)))
         known = list(subparsers(p))
     return p.format_help()
 
@@ -346,7 +390,7 @@ def completion(ap, shell):
             if a.option_strings:
                 text = (a.help or "").replace("%%", "%") if a.help != argparse.SUPPRESS else ""
                 if a.dest == "help":
-                    text = "Hilfe"
+                    text = T("help")
                 own += [(o, text) for o in a.option_strings if o.startswith("--") or len(a.option_strings) == 1]
                 if a.nargs != 0 and a.nargs != "?":     # an optional value (--jpeg [90]) may be the next word or not
                     for o in a.option_strings:
@@ -358,7 +402,7 @@ def completion(ap, shell):
                 add(words, f"{path}:{pos}", [(str(c), "") for c in getattr(a, "topics", None) or a.choices or []])
                 pos += 1
         add(flags, path, own)
-        add(words, f"{path}:0", [(n, t if path else (entry(n) or [t])[0]) for n, (_, t) in subs.items()])
+        add(words, f"{path}:0", [(n, t if path else T((entry(n) or [t])[0])) for n, (_, t) in subs.items()])
         if not subs and not pos:
             add(words, f"{path}:0", own)
         for n, (q, _) in subs.items():

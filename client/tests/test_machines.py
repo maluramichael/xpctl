@@ -71,7 +71,7 @@ class MachinesTest(unittest.TestCase):
             os.execve(sys.executable, [sys.executable, XPCTL, "--port", self.port, "init", "usagi", "127.0.0.1"], self.env())
         out = b""
         with open(fd, "r+b", buffering=0) as term:
-            while b"Passwort f" not in out or not out.endswith(b": "):
+            while b"Password f" not in out or not out.endswith(b": "):
                 out += term.read(1024)
             term.write(PASSWORD.encode() + b"\n")
             try:
@@ -87,7 +87,7 @@ class MachinesTest(unittest.TestCase):
         self.assertNotIn(PASSWORD.encode(), out)
 
     def test_refused_password_changes_nothing(self):
-        self.assertIn("Nichts gespeichert", self.init(stdin="wrong\n", want=4))
+        self.assertIn("Nothing saved", self.init(stdin="wrong\n", want=4))
         self.assertFalse((self.config / "hosts.ini").exists())
         self.init()
         self.init(stdin="wrong\n", want=4)
@@ -96,8 +96,8 @@ class MachinesTest(unittest.TestCase):
 
     def test_machine_that_is_off_is_saved(self):
         out = self.cli("--port", self.free_port(), "init", "usagi", "127.0.0.1", stdin=PASSWORD, want=3)
-        self.assertIn("gespeichert", out)
-        self.assertIn("noch nie erreicht", self.cli("machines"))
+        self.assertIn("saved", out)
+        self.assertIn("never reached", self.cli("machines"))
 
     def test_do_and_json(self):
         r = json.loads(self.init("usagi", "--json"))
@@ -124,12 +124,12 @@ class MachinesTest(unittest.TestCase):
         self.assertEqual(1, len(list((self.home / "pics").glob("xp-*.png"))))
 
     def test_machines_shows_the_last_contact_without_network(self):
-        self.assertIn("init NAME ADRESSE", self.cli("machines"))
+        self.assertIn("init NAME ADDRESS", self.cli("machines"))
         self.init()
         (self.config / "last" / "usagi").unlink()
         self.cli("--host", "127.0.0.1", "--port", self.port, "ping", XPCTL_KEY=PASSWORD)     # the old way counts too
         seen = len(self.srv.requests)
-        self.assertRegex(self.cli("machines"), rf"^usagi  127\.0\.0\.1:{self.port} +zuletzt erreichbar 20\d\d-\d\d-\d\d \d\d:\d\d\n$")
+        self.assertRegex(self.cli("machines"), rf"^usagi  127\.0\.0\.1:{self.port} +last reached 20\d\d-\d\d-\d\d \d\d:\d\d\n$")
         self.assertEqual(seen, len(self.srv.requests))
 
     def test_what_wins(self):
@@ -138,17 +138,17 @@ class MachinesTest(unittest.TestCase):
         self.cli("ping", **old)
         stale = {"XPCTL_HOST": "192.0.2.1", "XPCTL_PORT": "1", "XPCTL_KEY": "wrong"}
         self.cli("-m", "usagi", "ping", **stale)
-        self.assertIn("widersprechen", self.cli("ping", XPCTL_MACHINE="usagi", want=2, **stale))
+        self.assertIn("contradict", self.cli("ping", XPCTL_MACHINE="usagi", want=2, **stale))
         self.cli("--host", "127.0.0.1", "ping", want=4, XPCTL_MACHINE="usagi", XPCTL_PORT=self.port, XPCTL_KEY="wrong")
         self.cli("-m", "usagi", "--port", self.free_port(), "ping", want=3)
 
     def test_usage_errors(self):
         self.init()
-        self.assertIn("Meintest du usagi?", self.cli("-m", "usagj", "ping", want=2))
+        self.assertIn("Did you mean usagi?", self.cli("-m", "usagj", "ping", want=2))
         for name, address in (("../x", "127.0.0.1"), ("a b", "127.0.0.1"), ("DEFAULT", "127.0.0.1"), ("x", "127.0.0.1:5050"), ("x", "a\nb")):
             self.cli("init", name, address, stdin=PASSWORD, want=2)
         (self.config / "usagi.key").unlink()
-        self.assertIn("usagi.key fehlt", self.cli("-m", "usagi", "ping", want=2, XPCTL_KEY=PASSWORD))
+        self.assertIn("usagi.key is missing", self.cli("-m", "usagi", "ping", want=2, XPCTL_KEY=PASSWORD))
         for broken in ("address = 1\n", "[x]\nport = 1\n", "[x]\naddress = a\nport = b\n"):
             self.hosts(broken)
             self.assertIn("hosts.ini", self.cli("machines", want=2))

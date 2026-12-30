@@ -38,7 +38,7 @@ class Bench(unittest.TestCase):
     def test_failed_transfer_is_an_error_and_cleans_up(self):
         srv, rc, _, err = self.bench("bench", "--mb", "1", faults={"get": "corrupt"})
         self.assertEqual(1, rc)
-        self.assertIn("get 1 MB: Prüfsumme", err)
+        self.assertIn("get 1 MB: checksum", err)
         self.assertEqual({}, srv.files)
 
 
