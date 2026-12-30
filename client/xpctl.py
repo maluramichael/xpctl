@@ -8,7 +8,7 @@
   xpctl.py run [--timeout 60] [--cwd DIR] [--detach] BEFEHL...
   xpctl.py start [--cwd DIR] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v32)
   xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
-  xpctl.py crash [--since 1h|ZEIT] [--exe NAME|PFAD] [--get ORDNER] [--json]   warum ein Programm gestorben ist (Server v33)
+  xpctl.py crash [--since 1h|ZEIT] [--exe NAME|PFAD] [--get ORDNER] [--json]   warum ein Programm gestorben ist (Server v35)
   xpctl.py crash --setup | --undo             Dr. Watson als Debugger, Dumps nach C:\\xpctl\\dumps, und zurück
   xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
   xpctl.py get REMOTE LOKAL
@@ -2922,7 +2922,7 @@ def _main() -> int:
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_gamecheck)
 
-    p = sub.add_parser("crash", help="warum ein Programm gestorben ist: Ereignisse, Dr. Watson, Dump, Exit-Code, fehlende DLLs (Server v33)")
+    p = sub.add_parser("crash", help="warum ein Programm gestorben ist: Ereignisse, Dr. Watson, Dump, Exit-Code, fehlende DLLs (Server v35)")
     p.add_argument("--since", default="1d", metavar="ZEIT", help="30s, 10m, 2h, 1d oder 'YYYY-MM-DD hh:mm' (Uhr des XP, Standard 1d)")
     p.add_argument("--exe", metavar="NAME", help="nur dieses Programm, Name oder Pfad (mit Pfad auch ohne Absturz die Importe prüfen)")
     p.add_argument("--json", action="store_true")

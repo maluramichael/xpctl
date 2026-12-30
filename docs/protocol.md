@@ -43,7 +43,7 @@ The newest 50 jobs are kept, running ones are never deleted.
 
 Answer: `exists` (`false` and empty lists if the folder is missing), `files` with `name` (relative, with `\`), `size`, `mtime` (`YYYY-MM-DD hh:mm:ss`, local time) and `md5`, or `name` and `error` for a file that cannot be read, `dirs` and `links` (relative names; links are junctions and are not entered) and `errors` (`name`, `error`: folders that cannot be read). More than 50000 files are an error.
 
-## crash (v33)
+## crash (v35)
 
 `{"op": "crash", "since": 3600, "exe": "game.exe"}` returns what Windows knows about programs that died. `since` is a number (seconds back from now) or a local time `YYYY-MM-DD[ hh:mm[:ss]]`, default 24 hours. `exe` is a file name or a path, without it everything counts. Answer:
 
