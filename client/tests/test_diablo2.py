@@ -84,7 +84,7 @@ class D2sFormatTest(unittest.TestCase):
         self.assertEqual((v["name"], v["class"], v["headlevel"], v["level"]), ("Testheld", 1, 5, 5))
         self.assertEqual((v["strength"], v["gold"], v["hitpoints"], v["experience"]), (15, 1234, 40, 900))
         self.assertEqual(v["status"], "Expansion")
-        self.assertEqual(v["difficulty"], "Normal Akt 1 (aktiv)")
+        self.assertEqual(v["difficulty"], "Normal act 1 (active)")
 
     def test_set_keeps_length_and_fixes_checksum(self):
         raw = d2s()
@@ -131,7 +131,7 @@ class D2sFormatTest(unittest.TestCase):
         self.assertTrue(f.repair())
         self.assertEqual(f.problems(), [])
         cut = D2s("x.d2s", d2s()[:-2])
-        self.assertTrue(any("Dateigröße" in p for p in cut.problems()))
+        self.assertTrue(any("file size" in p for p in cut.problems()))
 
     def test_not_a_d2s(self):
         with self.assertRaises(SaveError):

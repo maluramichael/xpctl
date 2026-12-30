@@ -23,6 +23,8 @@ from __future__ import annotations
 import re
 import struct
 
+from lang import N_, T
+
 from .core import Field, Game, OpaqueFile, Profile, Remote, SaveError, SaveFile, adler32, join
 
 SHELL_FOLDERS = r"HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders"
@@ -33,28 +35,28 @@ SHELL_FOLDERS = r"HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell 
 # Schlüssel der .cfg: Beschriftung, bekannte Werte. Nur die Bedeutungen mit verified=True
 # sind im Spiel gesehen, der Rest ist Rohwert.
 CFG_KEYS = {
-    "BPP": ("Farbtiefe (Bit)", {}),
-    "RES": ("Auflösung (Index)", {4: "1280x1024"}),
-    "PERFORMANCE": ("Leistungsstufe", {}),
-    "ENVMAP": ("Umgebungsspiegelung Autos", {}),
-    "WORLDENVMAP": ("Umgebungsspiegelung Welt", {}),
-    "SHADOW": ("Schatten", {}),
-    "HEADLIGHTS": ("Scheinwerfer", {}),
-    "CARLIGHTING": ("Auto-Beleuchtung", {}),
-    "DAMAGE": ("Schadensmodell sichtbar", {}),
-    "CROWD": ("Zuschauer", {}),
-    "ROADREFLECTION": ("Straßenspiegelung", {}),
-    "FOG": ("Nebel", {}),
-    "MOTIONBLUR": ("Bewegungsunschärfe", {}),
-    "LIGHTSTREAKS": ("Lichtschlieren", {}),
-    "LIGHTGLOW": ("Licht-Glow", {}),
-    "ANIMATEDTEXTURE": ("animierte Texturen", {}),
-    "PARTICLESYSTEMS": ("Partikel", {}),
-    "DEPTHOFFIELD": ("Tiefenschärfe", {}),
-    "WORLDLOD": ("Detailstufe Welt", {}),
-    "CARLOD": ("Detailstufe Autos", {}),
-    "SOUNDPERF": ("Tonqualität", {}),
-    "SOUNDENABLE": ("Ton an", {}),
+    "BPP": (N_("color depth (bits)"), {}),
+    "RES": (N_("resolution (index)"), {4: "1280x1024"}),
+    "PERFORMANCE": (N_("performance level"), {}),
+    "ENVMAP": (N_("environment reflection, cars"), {}),
+    "WORLDENVMAP": (N_("environment reflection, world"), {}),
+    "SHADOW": (N_("shadows"), {}),
+    "HEADLIGHTS": (N_("headlights"), {}),
+    "CARLIGHTING": (N_("car lighting"), {}),
+    "DAMAGE": (N_("damage visible"), {}),
+    "CROWD": (N_("crowd"), {}),
+    "ROADREFLECTION": (N_("road reflection"), {}),
+    "FOG": (N_("fog"), {}),
+    "MOTIONBLUR": (N_("motion blur"), {}),
+    "LIGHTSTREAKS": (N_("light streaks"), {}),
+    "LIGHTGLOW": (N_("light glow"), {}),
+    "ANIMATEDTEXTURE": (N_("animated textures"), {}),
+    "PARTICLESYSTEMS": (N_("particles"), {}),
+    "DEPTHOFFIELD": (N_("depth of field"), {}),
+    "WORLDLOD": (N_("level of detail, world"), {}),
+    "CARLOD": (N_("level of detail, cars"), {}),
+    "SOUNDPERF": (N_("sound quality"), {}),
+    "SOUNDENABLE": (N_("sound on"), {}),
 }
 # Mit set geändert, Spiel geladen, Wirkung im Spiel gesehen (2026-11-23).
 CFG_VERIFIED = {"LIGHTSTREAKS"}
@@ -66,7 +68,7 @@ class NfsuCfg(SaveFile):
     Byte für Byte erhalten, ebenso Reihenfolge, Schreibweise und Zeilenenden."""
 
     kind = "cfg"
-    label = "Grafik und Ton"
+    label = N_("graphics and sound")
 
     def parse(self, data: bytes) -> None:
         self.lines = data.split(b"\r\n")
@@ -91,12 +93,12 @@ class NfsuCfg(SaveFile):
         try:
             v = int(value)
         except ValueError:
-            raise SaveError(f"{key}: Zahl erwartet, nicht {value!r}")
+            raise SaveError(T("{}: expected a number, not {!r}", key, value))
         for i, k, _ in self._items():
             if k.lower() == key.lower():
                 self.lines[i] = f"{k}: {v}".encode("ascii")
                 return
-        raise SaveError(f"{self.name}: kein Schlüssel {key}")
+        raise SaveError(T("{}: no key {}", self.name, key))
 
 
 class _Adler(SaveFile):
@@ -108,7 +110,7 @@ class _Adler(SaveFile):
 
     def parse(self, data: bytes) -> None:
         if len(data) < self.start + 4:
-            raise SaveError(f"{self.path}: zu kurz ({len(data)} Byte)")
+            raise SaveError(T("{}: too short ({} bytes)", self.path, len(data)))
         self.data = bytearray(data)
 
     def serialize(self) -> bytes:
@@ -129,17 +131,17 @@ class _Adler(SaveFile):
     def fields(self) -> list[Field]:
         ok = self.stored == self.computed
         return [
-            Field("name", "Name im Kopf", self.head_name(), "text"),
-            Field("checksum", "Prüfsumme (Adler-32)", self.stored, "checksum", verified=True,
-                  note="stimmt" if ok else f"falsch, richtig wäre 0x{self.computed:08x}"),
+            Field("name", N_("name in the header"), self.head_name(), "text"),
+            Field("checksum", N_("checksum (Adler-32)"), self.stored, "checksum", verified=True,
+                  note=T("correct") if ok else T("wrong, 0x{:08x} would be right", self.computed)),
         ]
 
     def problems(self) -> list[str]:
         out = []
         if self.size and len(self.data) != self.size:
-            out.append(f"Größe {len(self.data)} statt {self.size} Byte")
+            out.append(T("size {} instead of {} bytes", len(self.data), self.size))
         if self.stored != self.computed:
-            out.append(f"Prüfsumme 0x{self.stored:08x}, richtig wäre 0x{self.computed:08x}")
+            out.append(T("checksum 0x{:08x}, 0x{:08x} would be right", self.stored, self.computed))
         return out
 
     def repair(self) -> bool:
@@ -151,24 +153,24 @@ class _Adler(SaveFile):
 
 class NfsuOpt(_Adler):
     kind = "opt"
-    label = "Optionen"
+    label = N_("options")
     start, name_at, size = 4, 8, 749
 
 
 class NfsuUgd(_Adler):
     kind = "ugd"
-    label = "Karriere"
+    label = N_("career")
     start, name_at, size = 47, 4, 63123
 
 
 class NfsuAutosave(NfsuUgd):
     kind = "autosave"
-    label = "Karriere (Autosave)"
+    label = N_("career (autosave)")
 
 
 class NfsuOnline(OpaqueFile):
     kind = "online"
-    label = "Online-Profil (Zugangsdaten, wird nicht angezeigt)"
+    label = N_("online profile (login data, not shown)")
     sensitive = True
 
 
@@ -176,7 +178,7 @@ class NfsuProfiles(SaveFile):
     """``Profiles.usr``: uint32 Anzahl, dann je 32 Byte pro Profil."""
 
     kind = "usr"
-    label = "Profilliste"
+    label = N_("list of profiles")
     REC = 32
 
     def parse(self, data: bytes) -> None:
@@ -193,12 +195,12 @@ class NfsuProfiles(SaveFile):
         return self.data
 
     def fields(self) -> list[Field]:
-        return [Field("profiles", "Profile", ", ".join(self.names), "text")]
+        return [Field("profiles", N_("profiles"), ", ".join(self.names), "text")]
 
     def problems(self) -> list[str]:
         n = struct.unpack_from("<I", self.data, 0)[0] if len(self.data) >= 4 else 0
         want = 4 + n * self.REC
-        return [] if len(self.data) == want else [f"Größe {len(self.data)} statt {want} Byte für {n} Profile"]
+        return [] if len(self.data) == want else [T("size {} instead of {} bytes for {} profiles", len(self.data), want, n)]
 
 
 # --------------------------------------------------------------------------- Spiel
@@ -210,13 +212,10 @@ class NfsUnderground(Game):
     title = "Need for Speed: Underground"
     exe = "Speed.exe"
     force_ok = False
-    force_refusal = ("das Spiel schreibt .cfg, .opt und Profiles.usr beim Profilwechsel und beim Beenden "
-                     "aus dem Speicher neu und überschreibt die Änderung (gesehen 2026-11-23).")
+    force_refusal = (N_("the game writes .cfg, .opt and Profiles.usr anew from memory when the profile changes and when it ends, and overwrites the change (seen 2026-11-23)."))
     notes = [
-        "Ein Absturz beim Laden eines Profils lag einmal an einer Grafikeinstellung in der .cfg "
-        "(Verdacht auf einer GeForce 7800 GTX: RES 3, ENVMAP 3 oder MOTIONBLUR 1; LIGHTSTREAKS 1 "
-        "ist ausgeschlossen). Test: die Werte eines frischen Profils übernehmen.",
-        "Schreiben nur bei beendetem Spiel, --force wird abgelehnt (das Spiel überschreibt die Dateien selbst).",
+        N_("A crash while loading a profile once came from a graphics setting in the .cfg (suspects on a GeForce 7800 GTX: RES 3, ENVMAP 3 or MOTIONBLUR 1; LIGHTSTREAKS 1 is ruled out). Test: take over the values of a fresh profile."),
+        N_("Writing only while the game is not running, --force is refused (the game overwrites the files itself)."),
     ]
 
     @classmethod
@@ -230,7 +229,7 @@ class NfsUnderground(Game):
     def save_dir(self) -> str:
         base = self.remote.reg(SHELL_FOLDERS, "Common AppData")
         if not base:
-            raise SaveError("Common AppData nicht in der Registry")
+            raise SaveError(T("Common AppData is not in the registry"))
         return join(base, "NFS Underground")
 
     def _listing(self) -> dict[str, str]:
@@ -271,7 +270,7 @@ class NfsUnderground(Game):
                 out.append(cls(p, self.remote.read(p)))
                 real_name = real_name or files[want][:len(name)]
         if not out:
-            raise SaveError(f"kein Profil {name}. Vorhanden: " + ", ".join(self.profiles()))
+            raise SaveError(T("no profile {}. Available: ", name) + ", ".join(self.profiles()))
         return Profile(real_name or name, out)
 
 

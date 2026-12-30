@@ -152,7 +152,7 @@ class FormatTest(unittest.TestCase):
         f = NfsuProfiles("Profiles.usr", usr("Spieler", "Gast"))
         self.assertEqual(f.names, ["Spieler", "Gast"])
         self.assertEqual(f.problems(), [])
-        self.assertEqual(NfsuProfiles("p", usr("a")[:-3]).problems()[0][:5], "Größe")
+        self.assertEqual(NfsuProfiles("p", usr("a")[:-3]).problems()[0][:5], "size ")
 
 
 class GameTest(unittest.TestCase):
@@ -226,7 +226,7 @@ class GameTest(unittest.TestCase):
             g.store(p, r"C:\xpctl\backup\saves")
         with self.assertRaises(SaveError) as e:                          # --force hilft bei NFSU nicht
             g.store(p, r"C:\xpctl\backup\saves", ignore_running=True)
-        self.assertIn("hilft --force nicht", str(e.exception))
+        self.assertIn("--force does not help", str(e.exception))
         self.assertEqual(r.writes, [])
 
     def test_not_installed(self):

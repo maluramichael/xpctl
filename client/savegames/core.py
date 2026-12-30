@@ -20,6 +20,8 @@ import zlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
+from lang import N_, T
+
 
 class SaveError(Exception):
     """Fehler, den der Nutzer lesen soll (kein Stacktrace)."""
@@ -87,7 +89,7 @@ class Field:
         if self.kind == "checksum":
             return f"0x{v:08x}" if isinstance(v, int) else str(v)
         meaning = self.choices.get(v)
-        return f"{v} ({meaning})" if meaning else str(v)
+        return f"{v} ({T(meaning)})" if meaning else str(v)
 
 
 # --------------------------------------------------------------------------- Dateien
@@ -96,7 +98,7 @@ class SaveFile(ABC):
     """Eine Datei eines Spielstands. Unterklassen setzen ``kind`` (kurzer Name, z. B. ``cfg``)."""
 
     kind = "datei"
-    label = "Datei"
+    label = N_("file")
     sensitive = False            # Inhalt nie anzeigen (z. B. Online-Zugangsdaten)
 
     def __init__(self, path: str, data: bytes):
@@ -118,7 +120,7 @@ class SaveFile(ABC):
         return []
 
     def set(self, key: str, value: str) -> None:
-        raise SaveError(f"{self.name}: Feld {key} ist nicht schreibbar")
+        raise SaveError(T("{}: field {} cannot be written", self.name, key))
 
     def problems(self) -> list[str]:
         return []
@@ -136,7 +138,7 @@ class OpaqueFile(SaveFile):
     """Datei, deren Inhalt das Format nicht deutet; wird nur durchgereicht."""
 
     kind = "roh"
-    label = "nicht gedeutet, wird mitgesichert"
+    label = N_("not decoded, is backed up too")
 
     def parse(self, data: bytes) -> None:
         self.data = data
@@ -168,15 +170,15 @@ class Profile:
         hits = [(f, x) for f, x in self.fields()
                 if want in (x.key.lower(), f"{f.kind}.{x.key}".lower(), f"{f.name}.{x.key}".lower())]
         if not hits:
-            raise SaveError(f"kein Feld {key} in Profil {self.name}")
+            raise SaveError(T("no field {} in profile {}", key, self.name))
         if len(hits) > 1:
-            raise SaveError(f"{key} ist mehrdeutig: " + ", ".join(f"{f.kind}.{x.key}" for f, x in hits))
+            raise SaveError(T("{} is ambiguous: ", key) + ", ".join(f"{f.kind}.{x.key}" for f, x in hits))
         return hits[0]
 
     def set(self, key: str, value: str) -> None:
         f, x = self.find(key)
         if not x.writable:
-            raise SaveError(f"{f.kind}.{x.key} ist nicht schreibbar")
+            raise SaveError(T("{}.{} cannot be written", f.kind, x.key))
         f.set(x.key, value)
 
     def problems(self) -> list[tuple[SaveFile, str]]:
@@ -236,8 +238,8 @@ class Game(ABC):
         if self.writable:
             return f"{self.version} ({type(self).__name__})"
         if self.md5:
-            return f"unbekannte Exe (md5 {self.md5[:12]}), nur lesen"
-        return "Exe nicht gefunden, nur lesen"
+            return T("unknown exe (md5 {}), read-only", self.md5[:12])
+        return T("exe not found, read-only")
 
     # --- von Spielen umzusetzen
 
@@ -262,17 +264,14 @@ class Game(ABC):
         ``ignore_running``, z. B. Spiel steht im Hauptmenü), Sicherung angelegt. Danach wird jede Datei
         zurückgelesen und verglichen. Gibt (Sicherungsordner, Pfade) zurück."""
         if not self.writable:
-            raise SaveError(f"{self.title}: {self.version_text}. Schreiben nur für geprüfte Versionen.")
+            raise SaveError(T("{}: {}. Writing only for checked versions.", self.title, self.version_text))
         for proc in self.processes or (self.exe,):
             if not self.remote.running(proc):
                 continue
             if ignore_running and not self.force_ok:
-                raise SaveError(f"{proc} läuft, und bei {self.title} hilft --force nicht: {self.force_refusal} "
-                                f"Erst das Spiel ganz beenden.")
+                raise SaveError(T("{} is running, and for {} --force does not help: {} Quit the game completely first.", proc, self.title, T(self.force_refusal)))
             if not ignore_running:
-                raise SaveError(f"{proc} läuft. Erst das Spiel beenden, es überschreibt die Dateien sonst "
-                                f"(heißt ein anderes Programm genauso, ebenfalls beenden). Steht das Spiel "
-                                f"nur im Hauptmenü und das Profil ist nicht geladen: --force.")
+                raise SaveError(T("{} is running. Quit the game first, otherwise it overwrites the files (if another program has the same name, quit that too). If the game is only in the main menu and the profile is not loaded: --force.", proc))
         changed = profile.dirty()
         if not changed:
             return "", []
@@ -284,7 +283,7 @@ class Game(ABC):
             data = f.serialize()
             self.remote.write(f.path, data)
             if self.remote.read(f.path) != data:
-                raise SaveError(f"{f.path}: Zurücklesen ergibt andere Bytes. Sicherung liegt in {bdir}")
+                raise SaveError(T("{}: reading back gives other bytes. The backup is in {}", f.path, bdir))
             f.original = data
             written.append(f.path)
         return bdir, written
@@ -317,7 +316,7 @@ def find_game(game_id: str) -> type[Game]:
     for g in games():
         if g.id == game_id.lower():
             return g
-    raise SaveError(f"unbekanntes Spiel {game_id}. Bekannt: " + ", ".join(g.id for g in games()))
+    raise SaveError(T("unknown game {}. Known: ", game_id) + ", ".join(g.id for g in games()))
 
 
 def resolve(remote: Remote, family: type[Game]) -> Game | None:

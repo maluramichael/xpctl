@@ -2,80 +2,10 @@
 # /// script
 # requires-python = ">=3.9"
 # ///
-"""xpctl: Client für xpserver auf dem Retro-XP-Rechner.
+"""xpctl: client for xpserver on a retro Windows XP machine.
 
-  xpctl.py init NAME ADRESSE     Rechner unter einem Namen speichern (fragt nach dem Passwort), danach: xpctl.py -m NAME ping
-  xpctl.py machines [--json]     gespeicherte Rechner und wann sie zuletzt erreichbar waren
-  xpctl.py ping
-  xpctl.py run [--timeout 60] [--cwd DIR] [--detach] BEFEHL...
-  xpctl.py start [--cwd DIR] [--limit SEK] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v32)
-  xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
-  xpctl.py crash [--since 1h|ZEIT] [--exe NAME|PFAD] [--get ORDNER] [--json]   warum ein Programm gestorben ist (Server v35)
-  xpctl.py crash --setup | --undo             Dr. Watson als Debugger, Dumps nach C:\\xpctl\\dumps, und zurück
-  xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
-  xpctl.py get REMOTE LOKAL
-  xpctl.py sync ORDNER REMOTE [--delete] [--dry-run] [--exclude MUSTER]   Ordner auf den XP, nur was sich geändert hat (Server v34)
-  xpctl.py fetch REMOTE ORDNER [--dry-run] [--exclude MUSTER]             dasselbe zurück, z. B. Logs und Bilder
-  xpctl.py trial trial.json [--out ORDNER] [--json]   Build hinbringen, starten, Bilder, FPS, Logs, Absturz holen, aufräumen (Server v37)
-  xpctl.py ui [--hwnd H] [--all]          Fenster + Controls als Text mit Klick-Koordinaten (zuerst)
-  xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full] [--jpeg 90] [--game|--gdi]
-                                  PNG (nur wenn ui nicht reicht). Steht ein Spiel mit FPS-Anzeige vorn, kommt das Bild
-                                  direkt aus dem Spiel (--game: nur so, volle Größe; --gdi: immer der Bildschirm)
-  xpctl.py click X Y [--right] [--double] | press HWND | settext HWND TEXT
-  xpctl.py type TEXT | key ENTER ALT+F4 ... | focus HWND | close HWND
-  xpctl.py wait --window REGEX | --no-window REGEX | --process NAME | --exit PID|NAME|JOB | --file PFAD [--stable 2]
-                | --log DATEI --grep TEXT | --fps-above N  [--timeout 60] [--json]
-                                               blockiert, bis es so weit ist (Exit 0, 124 = Timeout), statt ui/ps/sleep in Schleife (Server v31)
-  xpctl.py do 'ui' 'press --label "Weiter >"' 'wait --window Fertig' 'shot' [--keep-going]
-                                               mehrere Befehle über eine Verbindung, hält beim ersten Fehler an
-  xpctl.py --json BEFEHL ...                   die Antwort des Servers als eine Zeile JSON plus "exit", für jeden Befehl
-  xpctl.py updates [--grep TEXT] [--json]      Hotfixes/Updates, SP-Stand, POSReady
-  xpctl.py programs [--all] [--grep TEXT] [--json]   installierte Programme
-  xpctl.py sysinfo [--json]                    Windows, CPU, RAM, Laufwerke, IE, DirectX, .NET
-  xpctl.py temps [--source acpi,smart,nvidia,hwinfo,speedfan] [--json]   Temperaturen (xpserver.exe)
-  xpctl.py uxtheme status|patch|restore [--json]   Signaturprüfung für Visual Styles in uxtheme.dll aus-/einschalten (Server v26)
-  xpctl.py visualstyle status|apply PFAD.msstyles [--color C] [--size S]|restore-previous|classic [--json]   Visual Style anwenden (Server v27)
-  xpctl.py saves [SPIEL [show|set|repair|backup] [PROFIL] [FELD=WERT ...]] [--json] [--dry-run]
-                                               Spielstände und Profile (client/savegames)
-  xpctl.py saves backup [SPIEL ...] [--list] [--to ORDNER] [--no-dialog]   Spielstände auf dem XP als Zip sichern (Server v21)
-  xpctl.py saves restore SPIEL [ZEITPUNKT] [--dry-run]   Sicherungen zeigen oder einen Stand zurückholen (Server v22)
-  xpctl.py saves target [ORDNER]               Zielordner der Sicherung zeigen oder setzen (auf dem XP-Rechner)
-  xpctl.py reg KEY [--values] [--recurse N] [--json]   Registry-Schlüssel lesen (HKLM/HKCU/HKU/HKCR)
-  xpctl.py settings [--only abschnitt,...] [--paths] [--json]   kuratierte Einstellungen
-  xpctl.py productkey --out DATEI              XP-Produktschlüssel nur in Datei (chmod 600)
-  xpctl.py update [--file xpserver.exe]  (Server auf dem XP ersetzen + neu starten)
-  xpctl.py migrate                       (alten Python-Server durch xpserver.exe ersetzen)
-  Spiele-Werkzeuge (Server v6):
-  xpctl.py press --label "Weiter >" [--window REGEX]   Button per Beschriftung, zeigt danach den Dialog
-  xpctl.py lnk show|make|launcher|icon|style ...       Verknüpfungen
-  xpctl.py desk list|move|foldericon|group|ungroup     Gruppenordner nach desktop-gruppen.txt
-  xpctl.py deskpos list|move|grid|row                  Desktop-Icons verschieben
-  xpctl.py mount IMG | unmount | eject | vol           Alcohol-Laufwerk G:, CD-Laufwerk E:
-  xpctl.py ripiso ZIEL.iso | pesec EXE...                CD als ISO lesen, Kopierschutz-Sektionen
-  xpctl.py driver list [FILTER] | install INF [--hwid ID]   Geräte, INF-Treiber (Server v7)
-  xpctl.py games [FILTER] [--db DATEI] [--json DATEI]            Spiele-Icons: Exe-Version, GOG-Info, Uninstall (Server v8)
-  xpctl.py gamecheck [--alle] [--fast] [--push-db]               bekannte Spiele: installiert vs. neuester Stand (Server v17)
-  Dateien/Prozesse/Discs (Server v9, statt run mit dir/findstr/type/tasklist/taskkill/xcopy/del):
-  xpctl.py ls PFAD [-r [TIEFE]] [-p MUSTER...] [--files]   Größe, Datum, Summe
-  xpctl.py cat DATEI [-g TEXT|/regex/] [--head N] [--tail N]
-  xpctl.py ps [FILTER] [--cmdline] | kill NAME|PID... [--tree] [--force]
-  xpctl.py hash DATEI... [--sha1] | copy QUELLE ZIEL [--verify] | rm PFAD... [-r] [--force]
-  xpctl.py disc [E:]          Label, Wurzel, Kopierschutz-Dateien, PE-Sektionen der Exes
-  xpctl.py setupapi [-g TEXT] [--last N]   letzte Treiberinstallationen aus setupapi.log
-  xpctl.py uninstall NAME [--run]          Uninstall-Eintrag zeigen, mit --run Deinstaller starten
-  xpctl.py ver DATEI...                    VERSIONINFO, Größe, Datum, md5
-  xpctl.py toc [--drive E:] | ripcd ORDNER NAME   Spuren zeigen / Mixed-Mode-CD als CUE+ISO+BIN rippen
-  xpctl.py nv [vsync on|off|app] [triplebuffer on|off]  globale NVIDIA-3D-Einstellungen
-  xpctl.py ini KEY DATEI... [-s ABSCHNITT] [-v WERT]   INI/CONF-Wert lesen/setzen
-  xpctl.py install SETUP ZIEL [--kind] [--force]   Installer still (Inno/NSIS/MSI, GOG-EULA), Log geprüft
-
-Rechner: -m NAME oder XPCTL_MACHINE (aus hosts.ini, siehe init), sonst --host oder XPCTL_HOST, Port 5050 (XPCTL_PORT).
-Exit: 0 ok, 1 Op fehlgeschlagen, 2 Aufruf falsch, 3 nicht erreichbar, 4 Anmeldung abgelehnt, 5 gesperrt/belegt, 124 Zeitlimit
-(run reicht den Exit-Code des Befehls durch). Zeitlimit ohne Antwort: --read-timeout oder XPCTL_READ_TIMEOUT.
-Passwort: XPCTL_KEY oder die Datei aus XPCTL_KEY_FILE (Standard: Datei "key" im Ordner xpctl der Benutzer-Konfiguration).
-Screenshots: --out oder XPCTL_SHOTS (Ordner, sonst xpctl-shots im Home-Ordner).
-GOG-Versionen per SSH (games --gog-ssh): XPCTL_GOG_SSH (SSH-Host), XPCTL_GOG_DIR (Ordner mit <slug>/setup_*.exe).
-Desktop-Gruppen: --map DATEI oder XPCTL_GROUPS (Zuordnungsdatei, Beispiel desktop-gruppen.example.txt).
+All commands: xpctl.py --help, one with its options and examples: xpctl.py COMMAND --help. More: client/README.md.
+Texts are English here, German comes from lang_de.py (--lang de or XPCTL_LANG=de), see lang.py.
 """
 import argparse
 import configparser
@@ -101,6 +31,8 @@ import zlib
 from pathlib import Path
 
 import clihelp
+import lang
+from lang import N_, T
 
 MAX_FRAME = 16 * 1024 * 1024
 CHUNK = 256 * 1024
@@ -124,8 +56,7 @@ class Lost(Abort):
     """The connection broke, the server may or may not have finished the op."""
 
     def __init__(self, why):
-        super().__init__(EXIT_UNREACHABLE, f"Verbindung abgebrochen ({why}). "
-                         "Der Befehl kann auf dem XP trotzdem gelaufen sein.")
+        super().__init__(EXIT_UNREACHABLE, T("connection lost ({}). The command may still have run on the XP machine.", why))
 
 
 READ_TIMEOUT = None     # --read-timeout, replaces every limit below
@@ -162,8 +93,7 @@ def _wire(sock, fn, *a):
         return fn(*a)
     except socket.timeout as e:
         if e.errno is None:
-            raise Abort(EXIT_TIMEOUT, f"keine Antwort innerhalb von {sock.gettimeout():g} s. Der Befehl kann auf dem XP "
-                        "weiterlaufen (längeres Limit: --read-timeout)") from None
+            raise Abort(EXIT_TIMEOUT, T("no answer within {:g} s. The command may go on running on the XP machine (longer limit: --read-timeout)", sock.gettimeout())) from None
         raise Lost(e.strerror) from None            # ETIMEDOUT: keep-alive gave up
     except OSError as e:
         raise Lost(e.strerror or e) from None
@@ -174,7 +104,7 @@ def recv_exact(sock, n):
     while len(buf) < n:
         chunk = _wire(sock, sock.recv, min(n - len(buf), 1024 * 1024))
         if not chunk:
-            raise Lost("vom Server geschlossen")
+            raise Lost(T("closed by the server"))
         buf.extend(chunk)
     return bytes(buf)
 
@@ -186,7 +116,7 @@ def send_frame(sock, data):
 def recv_frame(sock):
     (n,) = struct.unpack(">I", recv_exact(sock, 4))
     if n > MAX_FRAME:
-        raise ValueError(f"Frame zu groß: {n}")
+        raise ValueError(T("frame too large: {}", n))
     return recv_exact(sock, n)
 
 
@@ -242,9 +172,9 @@ def machines():
         for name in ini.sections():
             m = ini[name]
             if not MACHINE_NAME.fullmatch(name):
-                raise ValueError(f"[{name}] ist kein gültiger Name")
+                raise ValueError(T("[{}] is not a valid name", name))
             if not m.get("address"):
-                raise ValueError(f"[{name}] hat keine address")
+                raise ValueError(T("[{}] has no address", name))
             # a relative path counts from the folder of hosts.ini
             path = {k: f.parent / Path(m[k]).expanduser() if m.get(k) else None for k in ("key_file", "shots")}
             found[name] = {"address": m["address"], "port": int(m.get("port") or 5050), **path}
@@ -293,12 +223,11 @@ def choose_machine(args):
     if name:
         known = machines()
         if name not in known:
-            hint = clihelp.suggest(name, known) or (f" Bekannt: {', '.join(known)}." if known else "")
-            raise Abort(EXIT_USAGE, f"kein Rechner '{name}' in {config_dir() / 'hosts.ini'}.{hint} Anlegen: xpctl.py init NAME ADRESSE")
+            hint = clihelp.suggest(name, known) or (T(" Known: {}.", ', '.join(known)) if known else "")
+            raise Abort(EXIT_USAGE, T("no machine '{}' in {}.{} Add it: xpctl.py init NAME ADDRESS", name, config_dir() / 'hosts.ini', hint))
         MACHINE = {"name": name, **known[name]}
         if not args.machine and env_host and env_host != MACHINE["address"]:
-            raise Abort(EXIT_USAGE, f"XPCTL_MACHINE={name} ({MACHINE['address']}) und XPCTL_HOST={env_host} widersprechen sich: "
-                        "eine der beiden Variablen löschen oder -m NAME angeben")
+            raise Abort(EXIT_USAGE, T("XPCTL_MACHINE={} ({}) and XPCTL_HOST={} contradict each other: unset one of the two variables or pass -m NAME", name, MACHINE['address'], env_host))
         args.host = args.host or MACHINE["address"]
         args.port = args.port or MACHINE["port"]
     args.host = args.host or env_host
@@ -309,7 +238,7 @@ def env_port():
     try:
         return int(os.environ.get("XPCTL_PORT") or 5050)
     except ValueError:
-        raise Abort(EXIT_USAGE, "XPCTL_PORT ist keine Zahl") from None
+        raise Abort(EXIT_USAGE, T("XPCTL_PORT is not a number")) from None
 
 
 def load_key() -> bytes:
@@ -317,15 +246,14 @@ def load_key() -> bytes:
         p = MACHINE["key_file"]
         if p.exists():
             return p.read_bytes().strip()
-        raise Abort(EXIT_USAGE, f"Kein Passwort: die Datei {p} fehlt. Neu anlegen: xpctl.py init {MACHINE['name']} {MACHINE['address']}")
+        raise Abort(EXIT_USAGE, T("no password: the file {} is missing. Create it again: xpctl.py init {} {}", p, MACHINE['name'], MACHINE['address']))
     k = os.environ.get("XPCTL_KEY")
     if k:
         return k.strip().encode()
     p = Path(os.environ.get("XPCTL_KEY_FILE") or config_dir() / "key")
     if p.exists():
         return p.read_bytes().strip()
-    raise Abort(EXIT_USAGE, f"Kein Passwort: xpctl.py init NAME ADRESSE aufrufen, XPCTL_KEY setzen oder Datei {p} anlegen "
-                "(XPCTL_KEY_FILE ändert den Pfad).")
+    raise Abort(EXIT_USAGE, T("no password: call xpctl.py init NAME ADDRESS, set XPCTL_KEY or create the file {} (XPCTL_KEY_FILE changes the path).", p))
 
 
 def _keepalive(sock):
@@ -353,15 +281,14 @@ def connect(host: str, port: int, key: bytes) -> socket.socket:
         try:
             hello = recv_json(sock, login=True)
         except Lost:
-            raise Abort(EXIT_LOCKED, "xpserver nimmt gerade keine Verbindung an: gesperrt (Tray-Menü auf dem XP) "
-                        "oder diese Adresse ist nicht erlaubt (allow in xpserver.json)") from None
+            raise Abort(EXIT_LOCKED, T("xpserver accepts no connection right now: locked (tray menu on the XP machine) or this address is not allowed (allow in xpserver.json)")) from None
         cnonce = os.urandom(16).hex()
         send_json(sock, {"auth": mac(key, b"client", hello["nonce"]), "cnonce": cnonce})
         resp = recv_json(sock, login=True)
         if not resp.get("ok"):
-            raise Abort(EXIT_AUTH, "Anmeldung abgelehnt (falsches Passwort?)")
+            raise Abort(EXIT_AUTH, T("login refused (wrong password?)"))
         if not hmac.compare_digest(resp.get("auth", ""), mac(key, b"server", cnonce)):
-            raise Abort(EXIT_AUTH, "Server konnte sich nicht ausweisen, Abbruch.")
+            raise Abort(EXIT_AUTH, T("the server could not prove its identity, aborted."))
     except BaseException:
         sock.close()
         raise
@@ -398,7 +325,7 @@ def last_contact(name=None):
 def last_host():
     """Hint for error messages: the address that worked last, "" if none is known."""
     last = last_contact(MACHINE and MACHINE["name"])
-    return f" Zuletzt erreichbar: {last[0]} am {last[1]}." if last else ""
+    return T(" Last reached: {} on {}.", last[0], last[1]) if last else ""
 
 
 def open_connection(host, port, key):
@@ -424,15 +351,15 @@ def cmd_init(args):
     global MACHINE
     name, address = args.name, args.address
     if not MACHINE_NAME.fullmatch(name):
-        raise Abort(EXIT_USAGE, f"'{name}' geht nicht als Name: Buchstaben, Ziffern, Punkt, _ und -, z. B. usagi")
+        raise Abort(EXIT_USAGE, T("'{}' does not work as a name: letters, digits, dot, _ and -, e.g. usagi", name))
     if not re.fullmatch(r"\w[\w.-]*", address):
-        raise Abort(EXIT_USAGE, f"'{address}' ist keine Adresse, z. B. 192.168.1.50 (Port davor: xpctl.py --port N init ...)")
+        raise Abort(EXIT_USAGE, T("'{}' is not an address, e.g. 192.168.1.50 (port first: xpctl.py --port N init ...)", address))
     old = machines().get(name)
     port = args.port or (old["port"] if old else env_port())
     has_key = bool(old and old["key_file"] and old["key_file"].exists())
-    typed = read_password(f"Passwort für {name}{' (leer: das gespeicherte behalten)' if has_key else ''}: ").encode()
+    typed = read_password(T("Password for {}{}: ", name, T(" (empty: keep the saved one)") if has_key else '')).encode()
     if not typed and not has_key:
-        raise Abort(EXIT_USAGE, "Kein Passwort eingegeben, nichts gespeichert")
+        raise Abort(EXIT_USAGE, T("no password entered, nothing saved"))
     fields = {"address": address, "port": port}
     if typed:
         fields["key_file"] = f"{name}.key"
@@ -445,15 +372,15 @@ def cmd_init(args):
         sock = open_connection(address, port, typed or old["key_file"].read_bytes().strip())
     except Abort as e:
         if e.code == EXIT_AUTH:
-            raise Abort(e.code, f"{e} Nichts gespeichert.") from None
+            raise Abort(e.code, T("{} Nothing saved.", e)) from None
         failed = e
     with sock or contextlib.nullcontext():
         if typed:
             _write_private(config_dir() / f"{name}.key", typed)
         save_machine(name, fields)
         if failed:
-            raise Abort(failed.code, f"{failed} {name} ist trotzdem gespeichert, das Passwort ist ungeprüft.")
-        print(f"{name} gespeichert in {config_dir() / 'hosts.ini'}, Aufruf: xpctl.py -m {name} BEFEHL")
+            raise Abort(failed.code, T("{} {} is saved anyway, the password is unchecked.", failed, name))
+        print(T("{} saved in {}, use it: xpctl.py -m {} COMMAND", name, config_dir() / 'hosts.ini', name))
         rc = cmd_ping(sock, args)
         with contextlib.suppress(Abort):
             send_json(sock, {"op": "bye"})
@@ -471,12 +398,12 @@ def cmd_machines(args):
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
     if not rows:
-        print("noch kein Rechner gespeichert: xpctl.py init NAME ADRESSE")
+        print(T("no machine saved yet: xpctl.py init NAME ADDRESS"))
     wide = max((len(r["name"]) for r in rows), default=0)
     for r in rows:
         here = f"{r['address']}:{r['port']}"
-        last = f"zuletzt erreichbar {r['last_contact']}" if r["last_contact"] else "noch nie erreicht"
-        moved = f" unter {r['last_address']}" if r["last_address"] not in (None, here) else ""
+        last = T("last reached {}", r['last_contact']) if r["last_contact"] else T("never reached")
+        moved = T(" at {}", r['last_address']) if r["last_address"] not in (None, here) else ""
         print(f"{r['name']:<{wide}}  {here:<21}  {last}{moved}")
     return 0
 
@@ -509,14 +436,14 @@ def host_trace(host):
 def unreachable(host, port, e):
     """Why there is no TCP connection, as an Abort."""
     if isinstance(e, socket.gaierror):
-        why = f"der Name {host} lässt sich nicht auflösen"
+        why = T("the name {} cannot be resolved", host)
     elif isinstance(e, ConnectionRefusedError):
-        why = f"der Rechner antwortet, aber auf Port {port} lauscht nichts (läuft xpserver?)"
+        why = T("the machine answers, but nothing listens on port {} (is xpserver running?)", port)
     else:
-        why = {"ping": f"der Rechner antwortet auf ping, aber nicht auf Port {port} (läuft xpserver, Firewall?)",
-               "arp": f"der Rechner ist im Netz (ARP), aber Port {port} schweigt (läuft xpserver, Firewall, oder gerade erst aus?)",
-               "": "der Rechner antwortet gar nicht (aus, im Ruhezustand oder andere Adresse?)"}[host_trace(host)]
-    return Abort(EXIT_UNREACHABLE, f"keine Verbindung zu {host}:{port}: {why}.{last_host()}")
+        why = {"ping": T("the machine answers ping, but not on port {} (is xpserver running, firewall?)", port),
+               "arp": T("the machine is on the network (ARP), but port {} is silent (is xpserver running, firewall, or just switched off?)", port),
+               "": T("the machine does not answer at all (off, asleep or another address?)")}[host_trace(host)]
+    return Abort(EXIT_UNREACHABLE, T("no connection to {}:{}: {}.{}", host, port, why, last_host()))
 
 
 def cmd_ping(sock, args):
@@ -537,15 +464,15 @@ def cmd_run(sock, args):
     send_json(sock, req)
     r = recv_json(sock)
     if not r.get("ok"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
+        print(T("Error:"), r.get("error"), file=sys.stderr)
         return 1
     if r.get("detached"):
-        print(f"gestartet (pid {r['pid']}, das ist die cmd.exe; Exit-Code und Ausgabe behält nur: start EXE)")
+        print(T("started (pid {}, that is cmd.exe; only start EXE keeps the exit code and the output)", r['pid']))
         return 0
     sys.stdout.write(r["stdout"])
     sys.stderr.write(r["stderr"])
     if r["timed_out"]:
-        print(f"[Timeout nach {args.timeout:g}s, Prozess beendet]", file=sys.stderr)
+        print(T("[time-out after {:g}s, process ended]", args.timeout), file=sys.stderr)
         return 124
     return r["exit"]
 
@@ -564,12 +491,12 @@ def cmd_start(sock, args):
     return 0
 
 
-NTSTATUS = {0xC0000005: "Zugriffsverletzung", 0xC0000094: "Division durch 0", 0xC00000FD: "Stapelüberlauf",
-            0xC0000135: "DLL fehlt", 0xC0000139: "Funktion fehlt in einer DLL", 0xC0000142: "DLL-Start fehlgeschlagen",
-            0xC000013A: "Strg+C", 0xC0000409: "Stapel beschädigt", 0x80000003: "Haltepunkt",
-            0xC0000006: "Lesefehler beim Nachladen", 0xC000001D: "ungültiger Befehl", 0xC000007B: "falsches Programmformat",
-            0xC0000095: "Ganzzahl-Überlauf", 0xC0000096: "privilegierter Befehl", 0xC0000138: "Ordinal fehlt in einer DLL",
-            0xC0000374: "Heap beschädigt", 0xC0150002: "Side-by-Side-Baugruppe fehlt"}
+NTSTATUS = {0xC0000005: N_("access violation"), 0xC0000094: N_("division by 0"), 0xC00000FD: N_("stack overflow"),
+            0xC0000135: N_("DLL missing"), 0xC0000139: N_("function missing in a DLL"), 0xC0000142: N_("DLL failed to initialize"),
+            0xC000013A: N_("Ctrl+C"), 0xC0000409: N_("stack corrupted"), 0x80000003: N_("breakpoint"),
+            0xC0000006: N_("read error while paging in"), 0xC000001D: N_("illegal instruction"), 0xC000007B: N_("bad image format"),
+            0xC0000095: N_("integer overflow"), 0xC0000096: N_("privileged instruction"), 0xC0000138: N_("ordinal missing in a DLL"),
+            0xC0000374: N_("heap corrupted"), 0xC0150002: N_("side-by-side assembly missing")}
 
 
 def job_line(j):
@@ -578,8 +505,8 @@ def job_line(j):
     text = "exit ?" if code is None else f"exit {code}"
     if code is not None and code < 0:
         code &= 0xFFFFFFFF
-        text += f" (0x{code:08X}{', ' + NTSTATUS[code] if code in NTSTATUS else ''})"
-    state = {"running": "läuft", "killed": f"beendet, Zeitlimit {j.get('limit')} s" if j.get("expired") else "beendet per --kill", "lost": "zu Ende, Exit-Code verloren (Server lief nicht)"}.get(j["state"], text)
+        text += f" (0x{code:08X}{', ' + T(NTSTATUS[code]) if code in NTSTATUS else ''})"
+    state = {"running": T("running"), "killed": T("ended, time limit {} s", j.get('limit')) if j.get("expired") else T("ended by --kill"), "lost": T("over, exit code lost (server was not running)")}.get(j["state"], text)
     return f"{j['id']}  {state}  pid {j['pid']}  {j['started']}  {j['seconds']:g} s  {' '.join([j['exe'], *j['args']])}"
 
 
@@ -596,13 +523,13 @@ def cmd_job(sock, args):
         return 0
     if args.list:
         for j in r["jobs"]:
-            print(job_line(j) + (f"  ({len(j['procs'])} Prozesse)" if j["procs"] else ""))
+            print(job_line(j) + (T("  ({} processes)", len(j['procs'])) if j["procs"] else ""))
         if not r["jobs"]:
-            print("keine Jobs")
+            print(T("no jobs"))
         return 0
     print(job_line(r))
     if r["procs"]:
-        print("Prozesse: " + ", ".join(f"{p['name']} {p['pid']}" for p in r["procs"]))
+        print(T("Processes: ") + ", ".join(f"{p['name']} {p['pid']}" for p in r["procs"]))
     for name in ("stdout", "stderr"):
         o = r[name]
         if o["size"]:
@@ -623,7 +550,7 @@ def _send_file(sock, src, remote, mkdir=False):
         while left:
             data = f.read(min(CHUNK, left))
             if not data:
-                raise Abort(EXIT_FAILED, f"{src} wurde beim Senden kürzer")
+                raise Abort(EXIT_FAILED, T("{} got shorter while sending", src))
             h.update(data)
             md5.update(data)
             send_frame(sock, data)
@@ -632,7 +559,7 @@ def _send_file(sock, src, remote, mkdir=False):
     if not r.get("ok"):
         return r.get("error") or "?", r, size, None
     if r["sha256"] != h.hexdigest():
-        return "Prüfsumme stimmt nicht!", r, size, None
+        return T("checksum does not match!"), r, size, None
     return None, r, size, md5.hexdigest()
 
 
@@ -651,35 +578,35 @@ def code_text(code, name):
 def print_crash(r):
     for c in r["crashes"]:
         print(f"{c['time']}  {c['exe']}  pid {c['pid']}  {code_text(c['code'], c['name'])}")
-        where = f"{c['module']} + {c['offset']}" if c["module"] else "in keinem Modul"
-        print(f"  Stelle: {where}  (Adresse {c['address'] or '?'}{', ' + c['function'] if c['function'] else ''})")
+        where = f"{c['module']} + {c['offset']}" if c["module"] else T("in no module")
+        print(T("  At: {}  (address {}{})", where, c['address'] or '?', ', ' + c['function'] if c['function'] else ''))
         if c["fault"]:
-            print(f"  Befehl: {c['fault']}")
+            print(T("  Instruction: {}", c['fault']))
         for f in c["stack"]:
             print(f"    {f}")
     for e in r["events"]:
-        print(f"{e['time']}  Ereignis {e['source']} {e['id']}: {one(e['text'], 300)}")
+        print(T("{}  event {} {}: {}", e['time'], e['source'], e['id'], one(e['text'], 300)))
     for j in r["jobs"]:
         print("Job " + job_line(j) + (f"  {j['name']}" if j["name"] else ""))
     d = r["dump"]
     if d:
-        print(f"Dump: {d['path']}  {_size(d['size'])}  {d['time']}  {d['exe'] or 'Programm unbekannt'}")
+        print(f"Dump: {d['path']}  {_size(d['size'])}  {d['time']}  {d['exe'] or T('program unknown')}")
     i = r["imports"]
     if i:
         for m in i["dlls"]:
-            print(f"DLL fehlt: {m['dll']}  (gebraucht von {m['by']})")
+            print(T("DLL missing: {}  (needed by {})", m['dll'], m['by']))
         for m in i["functions"]:
-            print(f"Funktion fehlt: {m['dll']}!{m['function']}  (gebraucht von {m['by']})")
+            print(T("function missing: {}!{}  (needed by {})", m['dll'], m['function'], m['by']))
         for m in i["broken"]:
-            print(f"nicht ladbar: {m['path']}: {m['why']}")
+            print(T("cannot be loaded: {}: {}", m['path'], m['why']))
         if not (i["dlls"] or i["functions"] or i["broken"]):
-            print(f"Importe vollständig: {i['exe']} ({i['modules']} Module)")
+            print(T("imports complete: {} ({} modules)", i['exe'], i['modules']))
     for n in r["notes"]:
-        print("Hinweis: " + n)
+        print(T("Note: ") + n)
     if not (r["crashes"] or r["events"] or r["jobs"]):
-        print(f"kein Absturz seit {r['since']}")
+        print(T("no crash since {}", r['since']))
     if not r["setup"]:
-        print("(crash --setup ist nicht aktiv, Dr. Watson läuft mit den Einstellungen des Rechners)")
+        print(T("(crash --setup is not active, Dr. Watson runs with the settings of the machine)"))
 
 
 def cmd_crash(sock, args):
@@ -690,9 +617,9 @@ def cmd_crash(sock, args):
         if args.json:
             print(json.dumps(r, ensure_ascii=False, indent=2))
         elif args.setup:
-            print(f"Dr. Watson ist der Debugger, Dump und Log nach {r['dumps']}, alte Werte in {r['backup']}" + ("" if r["first"] else " (vom ersten --setup)"))
+            print(T("Dr. Watson is the debugger, dump and log go to {}, old values in {}", r['dumps'], r['backup']) + ("" if r["first"] else T(" (from the first --setup)")))
         else:
-            print(f"{r['restored']} Registry-Werte wie vorher, {r['dumps']} bleibt liegen")
+            print(T("{} registry values as before, {} stays", r['restored'], r['dumps']))
         return 0
     r = rpc(sock, {"op": "crash", "since": since_arg(args.since), "exe": args.exe})
     if r is None:
@@ -705,7 +632,7 @@ def cmd_crash(sock, args):
         return 0
     d = r["dump"]
     if not d:
-        print("kein Dump da" + (f" von {args.exe}" if args.exe else ""), file=sys.stderr)
+        print(T("no dump there") + (T(" of {}", args.exe) if args.exe else ""), file=sys.stderr)
         return 1
     folder = Path(args.get)
     folder.mkdir(parents=True, exist_ok=True)
@@ -734,7 +661,7 @@ def _recv_file(sock, remote, dst):
     r = recv_json(sock)
     if not r.get("ok") or r["sha256"] != h.hexdigest():
         part.unlink()
-        return r.get("error") or "Prüfsumme stimmt nicht!", size, None
+        return r.get("error") or T("checksum does not match!"), size, None
     part.replace(dst)
     return None, size, md5.hexdigest()
 
@@ -742,12 +669,12 @@ def _recv_file(sock, remote, dst):
 def cmd_put(sock, args):
     src = Path(args.local)
     if not src.is_file():
-        raise Abort(EXIT_USAGE, f"keine Datei: {src}")
+        raise Abort(EXIT_USAGE, T("no such file: {}", src))
     error, r, size, _ = _send_file(sock, src, args.remote, args.mkdir)
     if error:
-        print("Fehler:", error, file=sys.stderr)
+        print(T("Error:"), error, file=sys.stderr)
         return 1
-    print(f"{size} Bytes -> {r['target']} (sha256 ok)")
+    print(T("{} bytes -> {} (sha256 ok)", size, r['target']))
     return 0
 
 
@@ -757,10 +684,10 @@ def cmd_get(sock, args):
         dst = dst / args.remote.replace("\\", "/").rsplit("/", 1)[-1]
     error, size, _ = _recv_file(sock, args.remote, dst)
     if error:
-        print("Fehler:", error, file=sys.stderr)
+        print(T("Error:"), error, file=sys.stderr)
         return 1
     note_file(dst)
-    print(f"{size} Bytes -> {dst} (sha256 ok)")
+    print(T("{} bytes -> {} (sha256 ok)", size, dst))
     return 0
 
 
@@ -800,7 +727,7 @@ def cmd_bench(sock, args):
     send_json(sock, {"op": "ping"})
     server = recv_json(sock)
     if not args.json:
-        print(f"{server['host']}, xpserver v{server['version']}, {args.host}:{args.port}. Zeiten in ms, Median, 1 MB = 10^6 Bytes")
+        print(f"{server['host']}, xpserver v{server['version']}, {args.host}:{args.port}. " + T("Times in ms, median, 1 MB = 10^6 bytes"))
         print(f"{'':<28}{'n':>4}{'ms':>10}{'min':>10}{'max':>10}{'MB/s':>9}")
     measure("connect + login", 20, login)
     measure("ping, one connection", 20, lambda: ask(sock, "ping"))
@@ -856,7 +783,7 @@ def _remote_root(path):
     root = path.replace("/", "\\").rstrip("\\")
     if not re.match(r"[A-Za-z]:(\\|$)|\\\\[^\\]+\\[^\\]", root) or path[1:].startswith(":") and path[2:3] not in ("\\", "/") \
             or ".." in root.split("\\"):
-        raise Abort(EXIT_USAGE, f"REMOTE muss ein voller Pfad ohne .. sein, z. B. C:\\Games\\Spiel: {path}")
+        raise Abort(EXIT_USAGE, T("REMOTE must be a full path without .., e.g. C:\\Games\\Game: {}", path))
     return root
 
 
@@ -871,7 +798,7 @@ def _local_files(root, globs):
         rel = Path(folder).relative_to(root).parts
         for d in sorted(dirs):
             if (Path(folder) / d).is_symlink() and not _excluded("\\".join([*rel, d]), globs):
-                print(f"übersprungen, Link auf einen Ordner: {Path(folder) / d}", file=sys.stderr)
+                print(T("skipped, link to a folder: {}", Path(folder) / d), file=sys.stderr)
         for n in sorted(names):
             parts = [unicodedata.normalize("NFC", p) for p in (*rel, n)]
             name = "\\".join(parts)
@@ -879,11 +806,11 @@ def _local_files(root, globs):
                 continue
             path = Path(folder) / n
             if any(BAD_NAME.search(p) for p in parts):
-                raise Abort(EXIT_FAILED, f"dieser Name geht unter Windows nicht: {path} (--exclude lässt ihn weg)")
+                raise Abort(EXIT_FAILED, T("this name does not work on Windows: {} (--exclude leaves it out)", path))
             if _key(name) in files:
-                raise Abort(EXIT_FAILED, f"zwei Dateien, für Windows derselbe Name: {files[_key(name)][1]} und {path}")
+                raise Abort(EXIT_FAILED, T("two files, the same name for Windows: {} and {}", files[_key(name)][1], path))
             if not path.is_file():
-                raise Abort(EXIT_FAILED, f"keine lesbare Datei: {path} (--exclude lässt sie weg)")
+                raise Abort(EXIT_FAILED, T("not a readable file: {} (--exclude leaves it out)", path))
             files[_key(name)] = (name, path)
     return files
 
@@ -919,31 +846,31 @@ def _plan(kind, names, sizes=None):
 
 def _report(problems):
     for name, why in problems:
-        print(f"FEHLER     {name}: {why}", file=sys.stderr)
+        print(T("ERROR      {}: {}", name, why), file=sys.stderr)
     return 1 if problems else 0
 
 
 def cmd_sync(sock, args):
     src, root, globs = Path(args.local), _remote_root(args.remote), args.exclude
     if not src.is_dir():
-        raise Abort(EXIT_USAGE, f"kein Ordner: {src}")
+        raise Abort(EXIT_USAGE, T("not a folder: {}", src))
     if args.delete and len(root) == 2:
-        raise Abort(EXIT_USAGE, f"--delete nicht auf ein ganzes Laufwerk ({root})")
+        raise Abort(EXIT_USAGE, T("no --delete on a whole drive ({})", root))
     local = _local_files(src, globs)
     if args.delete and not local:
-        raise Abort(EXIT_USAGE, f"{src} ist leer, --delete würde alles in {root} löschen")
+        raise Abort(EXIT_USAGE, T("{} is empty, --delete would delete everything in {}", src, root))
     names = [name for name, _ in local.values()]
     before = _manifest(sock, root, names, globs)
     remote = before["files"]
     for key, (name, _) in local.items():
         for p in [*_parents(key), key]:
             if p in before["links"]:
-                raise Abort(EXIT_FAILED, f"{before['links'][p]} ist auf dem XP eine Verknüpfung (Junction), {name} läge außerhalb von {root}")
+                raise Abort(EXIT_FAILED, T("{} is a link (junction) on the XP machine, {} would be outside of {}", before['links'][p], name, root))
         if key in before["dirs"]:
-            raise Abort(EXIT_FAILED, f"{name} ist hier eine Datei, auf dem XP ein Ordner")
+            raise Abort(EXIT_FAILED, T("{} is a file here, a folder on the XP machine", name))
         for p in _parents(key):
             if p in remote:
-                raise Abort(EXIT_FAILED, f"{remote[p]['name']} ist hier ein Ordner, auf dem XP eine Datei")
+                raise Abort(EXIT_FAILED, T("{} is a folder here, a file on the XP machine", remote[p]['name']))
 
     want = {}                                           # key -> md5 the file must have on the XP machine afterwards
     new, changed = [], []
@@ -959,15 +886,15 @@ def cmd_sync(sock, args):
         changed.append(key)
     extra = [k for k in remote if k not in local]
     if args.dry_run:
-        for kind, keys in (("neu", new), ("geändert", changed)):
+        for kind, keys in ((T("new"), new), (T("changed"), changed)):
             _plan(kind, [local[k][0] for k in keys], [local[k][1].stat().st_size for k in keys])
         if args.delete:
-            _plan("gelöscht", [remote[k]["name"] for k in extra])
+            _plan(T("deleted"), [remote[k]["name"] for k in extra])
 
     problems = [(e["name"] or root, e["error"]) for e in before["errors"].values()]
     failed, sent, total, deleted = set(), 0, 0, 0
     if not args.dry_run:
-        for kind, keys in (("neu", new), ("geändert", changed)):
+        for kind, keys in ((T("new"), new), (T("changed"), changed)):
             for key in keys:
                 name, path = local[key]
                 error, _, size, want[key] = _send_file(sock, path, f"{root}\\{name}", True)
@@ -987,49 +914,49 @@ def cmd_sync(sock, args):
                 for k in part:
                     if _key(f"{root}\\{remote[k]['name']}") in gone:
                         deleted += 1
-                        _plan("gelöscht", [remote[k]["name"]])
+                        _plan(T("deleted"), [remote[k]["name"]])
                 if not r.get("ok"):
-                    problems.append(("löschen", r.get("error") or "?"))
+                    problems.append((T("delete"), r.get("error") or "?"))
         if new or changed or deleted:                   # look again: the XP machine may have written meanwhile
             after = _manifest(sock, root, names, globs)
             for key, (name, _) in local.items():
                 now = after["files"].get(key)
                 if key in failed or now and now.get("md5") == want[key]:
                     continue
-                problems.append((name, "während des Abgleichs auf dem XP " + ("gelöscht" if now is None else "geändert")
+                problems.append((name, T("during the sync on the XP machine: ") + (T("deleted") if now is None else T("changed"))
                                  + (f" ({now['error']})" if now and now.get("error") else "")))
             if args.delete:
-                problems += [(f["name"], "während des Abgleichs auf dem XP dazugekommen")
+                problems += [(f["name"], T("added on the XP machine during the sync"))
                              for k, f in after["files"].items() if k not in local and k not in remote]
     if args.dry_run:
-        line = f"Probelauf: {len(new)} neu, {len(changed)} geändert, {len(extra) if args.delete else 0} zu löschen"
+        line = T("dry run: {} new, {} changed, {} to delete", len(new), len(changed), len(extra) if args.delete else 0)
     else:
-        line = f"{sent} gesendet ({_size(total)}), {deleted} gelöscht"
-    line += f", {len(local) - len(new) - len(changed)} unverändert"
+        line = T("{} sent ({}), {} deleted", sent, _size(total), deleted)
+    line += T(", {} unchanged", len(local) - len(new) - len(changed))
     if extra and not args.delete:
-        line += f", {len(extra)} nur auf dem XP (bleiben, --delete löscht sie)"
+        line += T(", {} only on the XP machine (they stay, --delete deletes them)", len(extra))
     rc = _report(problems)
-    print(f"{line} -> {root}" + (f", {len(problems)} Fehler" if problems else ""))
+    print(f"{line} -> {root}" + (T(", {} errors", len(problems)) if problems else ""))
     return rc
 
 
 def cmd_fetch(sock, args):
     root, dst, globs = _remote_root(args.remote), Path(args.local), args.exclude
     if dst.exists() and not dst.is_dir():
-        raise Abort(EXIT_USAGE, f"kein Ordner: {dst}")
+        raise Abort(EXIT_USAGE, T("not a folder: {}", dst))
     before = _manifest(sock, root, [], globs, args.force)
     if not before["exists"]:
-        raise Abort(EXIT_FAILED, f"gibt es nicht: {root}")
+        raise Abort(EXIT_FAILED, T("does not exist: {}", root))
     files, paths = before["files"], {}
     for key, f in files.items():
         parts = f["name"].split("\\")
         if any(p in ("", ".", "..") or re.search(r"[/:\x00]", p) for p in parts):
-            raise Abort(EXIT_FAILED, f"unerlaubter Name vom Server: {f['name']!r}")
+            raise Abort(EXIT_FAILED, T("forbidden name from the server: {!r}", f['name']))
         paths[key] = dst.joinpath(*parts)
         if dst.resolve() not in paths[key].parent.resolve().parents and dst.resolve() != paths[key].parent.resolve():
-            raise Abort(EXIT_FAILED, f"{paths[key].parent} führt aus {dst} hinaus (Link)")
+            raise Abort(EXIT_FAILED, T("{} leads out of {} (link)", paths[key].parent, dst))
         if paths[key].is_dir():
-            raise Abort(EXIT_FAILED, f"{f['name']} ist auf dem XP eine Datei, hier ein Ordner")
+            raise Abort(EXIT_FAILED, T("{} is a file on the XP machine, a folder here", f['name']))
     # md5 only where the size alone cannot tell
     maybe = [k for k, f in files.items() if paths[k].is_file() and paths[k].stat().st_size == f.get("size")]
     hashes = _manifest(sock, root, [files[k]["name"] for k in maybe], globs, args.force)["files"] if maybe else {}
@@ -1043,10 +970,10 @@ def cmd_fetch(sock, args):
     problems += [(f["name"], f["error"]) for f in files.values() if f.get("error")]
     todo = [k for k, f in files.items() if k not in want and not f.get("error")]
     for name in before["links"].values():
-        print(f"übersprungen, Verknüpfung (Junction): {name}", file=sys.stderr)
+        print(T("skipped, link (junction): {}", name), file=sys.stderr)
     got = total = 0
     for k in todo:
-        kind, name = "geändert" if paths[k].exists() else "neu", files[k]["name"]
+        kind, name = T("changed") if paths[k].exists() else T("new"), files[k]["name"]
         if args.dry_run:
             _plan(kind, [name], [files[k]["size"]])
             continue
@@ -1063,12 +990,12 @@ def cmd_fetch(sock, args):
         after = _manifest(sock, root, [files[k]["name"] for k in want], globs, args.force)["files"]
         for k, md5 in want.items():
             if after.get(k, {}).get("md5") != md5:
-                problems.append((files[k]["name"], "während des Holens auf dem XP " + ("geändert" if k in after else "gelöscht")
-                                 + ", hier liegt der Stand davor"))
-        problems += [(f["name"], "während des Holens auf dem XP dazugekommen") for k, f in after.items() if k not in files]
-    line = f"Probelauf: {len(todo)} zu holen" if args.dry_run else f"{got} geholt ({_size(total)})"
+                problems.append((files[k]["name"], T("during the fetch on the XP machine: ") + (T("changed") if k in after else T("deleted"))
+                                 + T(", here is the state before that")))
+        problems += [(f["name"], T("added on the XP machine during the fetch")) for k, f in after.items() if k not in files]
+    line = T("dry run: {} to fetch", len(todo)) if args.dry_run else T("{} fetched ({})", got, _size(total))
     rc = _report(problems)
-    print(f"{line}, {same} unverändert -> {dst}" + (f", {len(problems)} Fehler" if problems else ""))
+    print(T("{}, {} unchanged -> {}", line, same, dst) + (T(", {} errors", len(problems)) if problems else ""))
     return rc
 
 
@@ -1114,8 +1041,7 @@ def cmd_update(sock, args):
     send_json(sock, {"op": "ping"})
     before = recv_json(sock)
     if "sha256" not in before:
-        print("Der Server auf dem XP ist v1 und kennt kein update. Einmal von Hand "
-              "xpserver.py + xpserver.bat auf den XP-Rechner kopieren und neu starten.",
+        print(T("The server on the XP machine is v1 and does not know update. Copy xpserver.py + xpserver.bat to the XP machine by hand once and restart it."),
               file=sys.stderr)
         return 1
     if args.file:
@@ -1123,45 +1049,44 @@ def cmd_update(sock, args):
     elif is_net(before):
         src = default_server_exe()
         if src is None:
-            print("Keine gebaute xpserver.exe gefunden. Erst bauen: cd server && ./build.sh", file=sys.stderr)
+            print(T("No built xpserver.exe found. Build it first: cd server && ./build.sh"), file=sys.stderr)
             return 1
     else:
         src = SERVER_DIR / "legacy-python" / "xpserver.py"
-        print("Hinweis: auf dem XP läuft noch der alte Python-Server. Umstieg auf den .NET-Server: xpctl.py migrate",
+        print(T("Note: the old Python server is still running on the XP machine. Switch to the .NET server: xpctl.py migrate"),
               file=sys.stderr)
     if is_net(before) and src.suffix.lower() != ".exe":
-        print(f"Der Server ist die .NET-Version, {src.name} passt nicht (xpserver.exe schicken).", file=sys.stderr)
+        print(T("The server is the .NET version, {} does not fit (send xpserver.exe).", src.name), file=sys.stderr)
         return 1
     if not is_net(before) and src.suffix.lower() == ".exe":
-        print("Der Python-Server kann sich nicht durch eine Exe ersetzen. Dafür gibt es: xpctl.py migrate", file=sys.stderr)
+        print(T("The Python server cannot replace itself with an exe. Use this instead: xpctl.py migrate"), file=sys.stderr)
         return 1
     data = src.read_bytes()
     want = hashlib.sha256(data).hexdigest()
     if before["sha256"] == want and not args.force:
-        print(f"Server ist schon auf Stand (v{before['version']}, sha256 {want[:12]}), nichts zu tun.")
+        print(T("The server is up to date (v{}, sha256 {}), nothing to do.", before['version'], want[:12]))
         return 0
     send_json(sock, {"op": "update", "size": len(data), "sha256": want})
     r = recv_json(sock)
     if not r.get("ready"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
+        print(T("Error:"), r.get("error"), file=sys.stderr)
         return 1
     for i in range(0, len(data), CHUNK):
         send_frame(sock, data[i:i + CHUNK])
     r = recv_json(sock)
     if not r.get("ok"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
+        print(T("Error:"), r.get("error"), file=sys.stderr)
         return 1
-    print(f"eingespielt (v{before['version']} -> {src.name}), warte auf Neustart ...")
+    print(T("installed (v{} -> {}), waiting for the restart ...", before['version'], src.name))
     sock.close()
     after = wait_for_server(args.host, args.port)
     if after is None:
-        print("Server nach 40 s nicht wieder erreichbar, siehe xpserver.log auf dem XP.", file=sys.stderr)
+        print(T("Server not reachable again after 40 s, see xpserver.log on the XP machine."), file=sys.stderr)
         return 1
     if after["sha256"] == want:
-        print(f"neu gestartet, läuft v{after['version']} (sha256 {want[:12]})")
+        print(T("restarted, v{} is running (sha256 {})", after['version'], want[:12]))
         return 0
-    print(f"Server läuft, aber mit alter/anderer Version (v{after['version']}): "
-          "vermutlich Rollback nach Startfehler, siehe xpserver.log auf dem XP.", file=sys.stderr)
+    print(T("The server is running, but with an old or different version (v{}): probably rolled back after a failed start, see xpserver.log on the XP machine.", after['version']), file=sys.stderr)
     return 1
 
 
@@ -1174,13 +1099,13 @@ def _put_bytes(sock, data, path):
         send_frame(sock, data[i:i + CHUNK])
     r = recv_json(sock)
     if not r.get("ok") or r.get("sha256") != hashlib.sha256(data).hexdigest():
-        raise RuntimeError(f"put {path}: {r.get('error') or 'Prüfsumme falsch'}")
+        raise RuntimeError(f"put {path}: {r.get('error') or T('checksum wrong')}")
 
 
 def _run(sock, cmd, timeout=60):
     r = rpc(sock, {"op": "run", "cmd": cmd, "timeout": timeout})
     if r is None:
-        raise RuntimeError(f"run fehlgeschlagen: {cmd}")
+        raise RuntimeError(T("run failed: {}", cmd))
     return r
 
 
@@ -1189,21 +1114,21 @@ def cmd_migrate(sock, args):
     send_json(sock, {"op": "ping"})
     before = recv_json(sock)
     if is_net(before):
-        print(f"Auf {args.host} läuft schon der .NET-Server (v{before['version']}). Für neue Versionen: xpctl.py update")
+        print(T("The .NET server (v{1}) is already running on {0}. For new versions: xpctl.py update", args.host, before['version']))
         return 0
     src = Path(args.file) if args.file else default_server_exe()
     if src is None or not src.exists():
-        print("Keine gebaute xpserver.exe gefunden. Erst bauen: cd server && ./build.sh", file=sys.stderr)
+        print(T("No built xpserver.exe found. Build it first: cd server && ./build.sh"), file=sys.stderr)
         return 1
     folder = before["script"].rsplit("\\", 1)[0]
     exe = folder + "\\xpserver.exe"
-    print(f"Python-Server v{before['version']} in {folder}")
+    print(T("Python server v{} in {}", before['version'], folder))
 
     # Prozesse: python.exe mit xpserver.py und die cmd.exe der xpserver.bat-Schleife darüber
     r = rpc(sock, {"op": "ps", "filter": "python", "cmdline": True})
     py = [p for p in (r or {}).get("procs", []) if "xpserver.py" in (p.get("cmdline") or "")]
     if len(py) != 1:
-        print(f"python.exe mit xpserver.py nicht eindeutig gefunden ({len(py)} Treffer), Abbruch.", file=sys.stderr)
+        print(T("could not find one single python.exe with xpserver.py ({} hits), aborted.", len(py)), file=sys.stderr)
         return 1
     pypid = py[0]["pid"]
     out = _run(sock, f"wmic process where ProcessId={pypid} get ParentProcessId /value")["stdout"]
@@ -1213,7 +1138,7 @@ def cmd_migrate(sock, args):
         out = _run(sock, f"wmic process where ProcessId={cmdpid} get CommandLine /value")["stdout"]
         if "xpserver.bat" not in out.lower():
             cmdpid = 0
-    print(f"  python.exe PID {pypid}" + (f", xpserver.bat-Schleife PID {cmdpid}" if cmdpid else ", ohne .bat-Schleife"))
+    print(T("  python.exe PID {}", pypid) + (T(", xpserver.bat loop PID {}", cmdpid) if cmdpid else T(", without a .bat loop")))
 
     # Dateien
     _put_bytes(sock, src.read_bytes(), exe)
@@ -1224,14 +1149,14 @@ def cmd_migrate(sock, args):
         net = args.allow or ".".join(ip.split(".")[:3]) + ".0/24"
         cfg = json.dumps({"allow": [net]}, indent=2) + "\n"
         _put_bytes(sock, cfg.encode("utf-8"), folder + "\\xpserver.json")
-        print(f"  xpserver.json angelegt, erlaubt: {net}")
+        print(T("  xpserver.json created, allowed: {}", net))
     if "key" not in has:
         _put_bytes(sock, load_key(), folder + "\\xpctl.key")
-        print("  xpctl.key angelegt (Passwort einmalig unverschlüsselt im LAN übertragen)")
+        print(T("  xpctl.key created (password sent once over the LAN without encryption)"))
 
     # Firewall und Autostart
     fw = _run(sock, f'netsh firewall add allowedprogram program="{exe}" name=xpserver mode=ENABLE scope=SUBNET')
-    print("  Firewall-Freigabe: " + (fw["stdout"].strip() or fw["stderr"].strip() or "?"))
+    print(T("  firewall rule: ") + (fw["stdout"].strip() or fw["stderr"].strip() or "?"))
     if not args.no_autostart:
         moved = []
         for hive, name in (("HKCU", "Startup"), ("HKLM", "Common Startup")):
@@ -1256,14 +1181,14 @@ def cmd_migrate(sock, args):
                     moved.append((pth, dst))
         _run(sock, f'reg add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v xpserver /t REG_SZ /d "\\"{exe}\\"" /f')
         for a_, b_ in moved:
-            print(f"  alter Autostart entfernt: {a_} -> {b_}")
-        print("  Autostart: HKCU\\...\\Run\\xpserver -> xpserver.exe")
+            print(T("  old autostart removed: {} -> {}", a_, b_))
+        print(T("  autostart: HKCU\\...\\Run\\xpserver -> xpserver.exe"))
 
     # Umschalten: Hilfs-Batch beendet .bat-Schleife und Python und startet die Exe
     bat = "\r\n".join([
         "@echo off",
         "ping -n 3 127.0.0.1 >nul",
-        f"taskkill /F /PID {cmdpid} >nul 2>&1" if cmdpid else "rem keine .bat-Schleife",
+        f"taskkill /F /PID {cmdpid} >nul 2>&1" if cmdpid else "rem no .bat loop",
         f"taskkill /F /PID {pypid} >nul 2>&1",
         "ping -n 2 127.0.0.1 >nul",
         f'start "" /d "{folder}" "{exe}"',
@@ -1272,15 +1197,13 @@ def cmd_migrate(sock, args):
     helper = folder + "\\xpctl-migrate.bat"
     _put_bytes(sock, bat.encode("ascii"), helper)
     rpc(sock, {"op": "run", "cmd": f'"{helper}"', "detach": True})
-    print("Umschalten ... (Python-Server wird beendet, xpserver.exe startet)")
+    print(T("Switching over ... (the Python server ends, xpserver.exe starts)"))
     sock.close()
     after = wait_for_server(args.host, args.port, want_net=True, seconds=60)
     if after is None:
-        print("Der .NET-Server meldet sich nicht. Auf dem XP nachsehen (xpserver.log, Symbol im Infobereich). "
-              "Zurück zum alten Server: xpserver.bat starten.", file=sys.stderr)
+        print(T("The .NET server does not answer. Look on the XP machine (xpserver.log, icon in the notification area). Back to the old server: start xpserver.bat."), file=sys.stderr)
         return 1
-    print(f"fertig: .NET-Server v{after['version']} läuft ({after.get('runtime', '')}). "
-          "Die alten Dateien (xpserver.py, xpserver.bat) können weg, wenn alles passt.")
+    print(T("done: .NET server v{} is running ({}). The old files (xpserver.py, xpserver.bat) can go once everything works.", after['version'], after.get('runtime', '')))
     return 0
 
 
@@ -1288,7 +1211,7 @@ def rpc(sock, req):
     send_json(sock, req)
     r = recv_json(sock)
     if not r.get("ok"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
+        print(T("Error:"), r.get("error"), file=sys.stderr)
         return None
     return r
 
@@ -1320,21 +1243,20 @@ def cmd_ui(sock, args):
     if args.json:
         print(json.dumps(r, ensure_ascii=False))
         return 0
-    print(f"Bildschirm {r['screen'][0]}x{r['screen'][1]}, Vordergrund {r['foreground']:#x}. "
-          "Koordinaten = Bildschirm, Klick-Mitte steht bei jedem Eintrag als @x,y")
-    print("Fenster (vorne zuerst):")
+    print(T("Screen {}x{}, foreground {:#x}. Coordinates = screen, each entry has its click point as @x,y", r['screen'][0], r['screen'][1], r['foreground']))
+    print(T("Windows (front first):"))
     n = 0
     for w in r["windows"]:
         if not args.all and w["class"].lower() in HIDE_TOP:
             continue
         n += 1
         if n > 15 and not args.all:
-            print("  ... (weitere mit --all)")
+            print(T("  ... (more with --all)"))
             break
         flags = ("*" if w["hwnd"] == r["foreground"] else " ")
         extra = []
         if w["hung"]:
-            extra.append("HÄNGT")
+            extra.append(T("HUNG"))
         if w["minimized"]:
             extra.append("minimiert")
         if w["owner"]:
@@ -1346,7 +1268,7 @@ def cmd_ui(sock, args):
               f"{l},{t}-{rr},{b} {' '.join(extra)}".rstrip())
     tw = next((w for w in r["windows"] if w["hwnd"] == r["target"]), None)
     title = f" \"{one(tw['text'], 50)}\"" if tw else ""
-    print(f"Controls von {r['target']:#x}{title}:")
+    print(T("Controls of {:#x}{}:", r['target'], title))
     cnt = 0
     for c in r["controls"]:
         interactive = c["class"].lower() in INTERACTIVE
@@ -1357,13 +1279,13 @@ def cmd_ui(sock, args):
         cx, cy = center(c["rect"])
         flags = []
         if not c["enabled"]:
-            flags.append("aus")
+            flags.append(T("off"))
         if c.get("checked") is not None:
-            flags.append("an" if c["checked"] == 1 else "teil" if c["checked"] == 2 else "leer")
+            flags.append(T("on") if c["checked"] == 1 else T("partly") if c["checked"] == 2 else T("empty"))
         print(f"  {c['hwnd']:#x} {c['class']} \"{one(c['text'])}\" @{cx},{cy} {rr - l}x{b - t}"
               f"{' [' + ','.join(flags) + ']' if flags else ''}")
     if cnt == 0:
-        print("  (keine Controls, vermutlich selbstgezeichnetes Fenster: shot benutzen)")
+        print(T("  (no controls, probably a window that draws itself: use shot)"))
     return 0
 
 
@@ -1384,17 +1306,17 @@ def cmd_updates(sock, args):
         print(json.dumps({"state": r["state"], "updates": ups}, ensure_ascii=False, indent=1))
         return 0
     st = r["state"]
-    sp = st["csd"] or "kein Service Pack"
+    sp = st["csd"] or T("no service pack")
     print(f"{st['product']} {st['version']}.{st['build']}, {sp}")
     if st["posready_key"]:
-        print(f"POSReady-Hack: ja (HKLM\\SYSTEM\\WPA\\PosReady vorhanden, Werte {st['posready']})")
+        print(T("POSReady hack: yes (HKLM\\SYSTEM\\WPA\\PosReady exists, values {})", st['posready']))
     else:
-        print("POSReady-Hack: nein (HKLM\\SYSTEM\\WPA\\PosReady fehlt)")
+        print(T("POSReady hack: no (HKLM\\SYSTEM\\WPA\\PosReady missing)"))
     for u in ups:
         print(f"{u['kb'] or '-':<9} {u['date'] or '?':<10}  {u['category']:<15} "
               f"{one(u['product'], 28):<28}  {one(u['title'], 70)}")
-    suffix = f" (Filter: {args.grep})" if args.grep else ""
-    print(f"Summe: {len(ups)} Updates{suffix}")
+    suffix = T(" (filter: {})", args.grep) if args.grep else ""
+    print(T("Total: {} updates{}", len(ups), suffix))
     return 0
 
 
@@ -1414,8 +1336,8 @@ def cmd_programs(sock, args):
         tag = f" [{p['kind']}]" if p["kind"] else ""
         print(f"{one(p['name'], 60):<60} {one(p['version'], 18):<18} {p['date'] or '':<10} "
               f"{one(p['publisher'], 30)}{tag}")
-    extra = "" if args.all else f", {hidden} Updates/Systemkomponenten ausgeblendet (--all)"
-    print(f"Summe: {len(rows)} Programme{extra}")
+    extra = "" if args.all else T(", {} updates/system components hidden (--all)", hidden)
+    print(T("Total: {} programs{}", len(rows), extra))
     return 0
 
 
@@ -1436,11 +1358,11 @@ def cmd_fps(sock, args):
             if args.json:
                 print(json.dumps(r, ensure_ascii=False))
             elif not r["enabled"]:
-                print("FPS-Anzeige ist aus (xpserver: Tray-Menü oder Reiter FPS)")
+                print(T("FPS counter is off (xpserver: tray menu or FPS tab)"))
             elif r.get("game") is None:
-                print("kein Spiel misst gerade" + ("" if r["hooked"] else " (Hook nicht gesetzt, siehe Log)"))
+                print(T("no game is being measured") + ("" if r["hooked"] else T(" (hook not set, see the log)")))
             else:
-                print(f"{r['fps']:4d} FPS  {r['game']}  {r['api']}  {r['frames']} Bilder", flush=True)
+                print(T("{:4d} FPS  {}  {}  {} frames", r['fps'], r['game'], r['api'], r['frames']), flush=True)
             if args.once:
                 return 0
             time.sleep(1)
@@ -1467,14 +1389,14 @@ def cmd_temps(sock, args):
             c, warn, crit = s["celsius"], s.get("warn"), s.get("crit")
             lim = []
             if warn is not None:
-                lim.append(f"drosselt ab {warn:g}")
+                lim.append(T("throttles from {:g}", warn))
             if crit is not None:
-                lim.append(f"kritisch {crit:g}")
-            mark = "  KRITISCH" if crit is not None and c >= crit else "  warm" if warn is not None and c >= warn else ""
+                lim.append(T("critical {:g}", crit))
+            mark = T("  CRITICAL") if crit is not None and c >= crit else "  warm" if warn is not None and c >= warn else ""
             extra = f"  ({', '.join(lim)})" if lim else ""
             print(f"{s['source']:<{ws}}  {s['name']:<{wn}}  {c:5.1f} °C{mark}{extra}")
     else:
-        print("keine Temperatur gefunden")
+        print(T("no temperature found"))
     for st in r["sources"]:
         msg = st.get("note") or st.get("error")
         if msg:
@@ -1494,20 +1416,20 @@ def cmd_uxtheme(sock, args):
         if cp["exists"]:
             print(f"{cp['name']:<17} {cp['state']:<9} {cp['md5']}  {cp.get('version') or ''}")
         else:
-            print(f"{cp['name']:<17} fehlt      {cp['path']}")
+            print(T("{:<17} missing    {}", cp['name'], cp['path']))
     pend = r.get("pending", {})
     if pend.get("system32"):
-        print("Austausch von system32\\uxtheme.dll steht an (beim nächsten Start)" + ("" if pend.get("ours") else ", FREMDER Eintrag"))
+        print(T("replacement of system32\\uxtheme.dll is pending (at the next start)") + ("" if pend.get("ours") else T(", FOREIGN entry")))
     else:
-        print("kein Austausch vorgemerkt")
+        print(T("no replacement pending"))
     b = r.get("backup", {})
-    print(f"Sicherung: {b.get('path')} " + (("(md5 ok)" if b.get("ok") else "(md5 FALSCH)") if b.get("exists") else "(fehlt)"))
+    print(T("backup:   {} ", b.get('path')) + (("(md5 ok)" if b.get("ok") else T("(md5 WRONG)")) if b.get("exists") else T("(missing)")))
     for line in r.get("log", []):
         print("  " + line)
     if r.get("message"):
         print(r["message"])
     if not r.get("ok", True):
-        print("Fehler: " + str(r.get("error")), file=sys.stderr)
+        print(T("Error: ") + str(r.get("error")), file=sys.stderr)
         return 1
     return 0
 
@@ -1519,13 +1441,13 @@ def cmd_visualstyle(sock, args):
     req = {"op": "visualstyle", "action": args.action}
     if args.action == "apply":
         if not args.path:
-            print("apply braucht den Pfad der .msstyles auf dem XP-Rechner", file=sys.stderr)
+            print(T("apply needs the path of the .msstyles on the XP machine"), file=sys.stderr)
             return 2
         req["path"] = args.path
         req["color"] = args.color
         req["size"] = args.size
     elif args.path:
-        print(f"{args.action} nimmt keinen Pfad", file=sys.stderr)
+        print(T("{} takes no path", args.action), file=sys.stderr)
         return 2
     send_json(sock, req)
     r = recv_json(sock)   # kein rpc(): bei Fehlern kommen trotzdem Zustand und Details mit
@@ -1533,26 +1455,26 @@ def cmd_visualstyle(sock, args):
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0 if r.get("ok", True) else 1
     act = r.get("active", {})
-    print(f"aktiv:    {'ja' if act.get('theme_active') else 'nein (klassisch)'}   IsThemeActive: {r.get('is_theme_active')}")
+    print(T("active:   {}   IsThemeActive: {}", T("yes") if act.get('theme_active') else T("no (classic)"), r.get('is_theme_active')))
     print(f"Style:    {act.get('dll_name')}  ({act.get('color_name')} / {act.get('size_name')})")
     f = r.get("file")
     if f:
-        print("Datei:    " + (f"{f['size']} Bytes, md5 {f['md5']}" if f.get("exists") else f"FEHLT ({f['path']})"))
+        print(T("file:     ") + (T("{} bytes, md5 {}", f['size'], f['md5']) if f.get("exists") else T("MISSING ({})", f['path'])))
     ux = r.get("uxtheme", {})
     print(f"uxtheme:  {ux.get('state')}  {ux.get('version')}  md5 {ux.get('md5')}")
     prev = r.get("previous", {})
     if prev.get("exists") and prev.get("state"):
         ps = prev["state"]
-        print(f"vorher:   {'aktiv' if ps.get('theme_active') else 'klassisch'}  {ps.get('dll_name')}  ({ps.get('color_name')} / {ps.get('size_name')})")
+        print(T("before:   {}  {}  ({} / {})", T("active") if ps.get('theme_active') else T("classic"), ps.get('dll_name'), ps.get('color_name'), ps.get('size_name')))
     else:
-        print("vorher:   keine Sicherung")
+        print(T("before:   no backup"))
     d = r.get("details")
     if d:
         print(f"HRESULT:  {d.get('hresult')}")
     if r.get("message"):
         print(r["message"])
     if not r.get("ok", True):
-        print("Fehler: " + str(r.get("error")), file=sys.stderr)
+        print(T("Error: ") + str(r.get("error")), file=sys.stderr)
         return 1
     return 0
 
@@ -1563,7 +1485,7 @@ def _savegames():
     try:
         import savegames
     except ImportError:
-        raise Abort(EXIT_USAGE, "saves braucht den Ordner savegames/ neben xpctl.py (aus dem Repo, client/savegames)")
+        raise Abort(EXIT_USAGE, T("saves needs the folder savegames/ next to xpctl.py (from the repo, client/savegames)"))
     globals()["savegames"] = savegames
     return savegames
 
@@ -1589,7 +1511,7 @@ class XpRemote:
             buf += recv_frame(self.sock)
         end = recv_json(self.sock)
         if not end.get("ok") or end["sha256"] != hashlib.sha256(buf).hexdigest():
-            raise savegames.SaveError(f"{path}: Prüfsumme der Übertragung stimmt nicht")
+            raise savegames.SaveError(T("{}: checksum of the transfer does not match", path))
         return bytes(buf)
 
     def write(self, path, data, mkdir=False):
@@ -1602,7 +1524,7 @@ class XpRemote:
             send_frame(self.sock, data[i:i + CHUNK])
         r = recv_json(self.sock)
         if not r.get("ok") or r.get("sha256") != hashlib.sha256(data).hexdigest():
-            raise savegames.SaveError(f"{path}: {r.get('error') or 'Prüfsumme der Übertragung falsch'}")
+            raise savegames.SaveError(f"{path}: {r.get('error') or T('checksum of the transfer wrong')}")
 
     def files(self, folder):
         r = self._call({"op": "ls", "path": folder, "files_only": True})
@@ -1619,7 +1541,7 @@ class XpRemote:
     def running(self, exe_name):
         r = self._call({"op": "ps", "filter": exe_name})
         if not r.get("ok"):
-            raise savegames.SaveError(f"Prozessliste nicht lesbar ({r.get('error')}), schreibe vorsichtshalber nicht")
+            raise savegames.SaveError(T("process list not readable ({}), not writing to be on the safe side", r.get('error')))
         return any(p["name"].lower() == exe_name.lower() for p in r.get("procs", []))
 
     def reg(self, key, name):
@@ -1640,13 +1562,22 @@ def _saves_call(sock, req):
     send_json(sock, req)
     r = recv_json(sock)
     if not r.get("ok") and str(r.get("error", "")).startswith("unbekannte op"):
-        print(f"{req['op']} braucht xpserver v21 oder neuer (xpctl.py update)", file=sys.stderr)
+        print(T("{} needs xpserver v21 or newer (xpctl.py update)", req['op']), file=sys.stderr)
         return None
     return r
 
 
 def _bytes(n):
     return f"{n} B" if n < 1024 else f"{n / 1024:.1f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB"
+
+
+# what the server answers as "status" of a game, in words
+SAVE_STATES = {"installiert": N_("installed"), "nicht installiert": N_("not installed"), "neu": N_("new"), "unverändert": N_("unchanged"),
+               "leer": N_("empty"), "fehler": N_("error")}
+
+
+def _save_state(status):
+    return T(SAVE_STATES.get(status, status))
 
 
 def _saves_backup(sock, ids, args):
@@ -1661,37 +1592,37 @@ def _saves_backup(sock, ids, args):
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0 if r.get("ok") and not any(g.get("status") == "fehler" for g in r.get("games", [])) else 1
     if not r.get("ok"):
-        print(f"Fehler: {r.get('error')}", file=sys.stderr)
+        print(T("Error: {}", r.get('error')), file=sys.stderr)
         return 1
-    print(f"Ziel: {r['dest']}" + ("  (nur anzeigen)" if args.list else ""))
+    print(T("Target: {}", r['dest']) + (T("  (only shown)") if args.list else ""))
     rc = 0
     for g in r["games"]:
         st, gid = g["status"], g["game"]
         if args.list:
             where = g.get("save_dir") or "-"
-            print(f"  {gid:<6} {g['title']}: {st}" + (f", {g.get('files', 0)} Dateien, {_bytes(g.get('size', 0))} in {where}"
+            print(f"  {gid:<6} {g['title']}: {_save_state(st)}" + (T(", {} files, {} in {}", g.get('files', 0), _bytes(g.get('size', 0)), where)
                                                        if st == "installiert" else ""))
             continue
         if st == "neu":
-            print(f"  {gid:<6} neu: {g['zip']}  ({g['files']} Dateien, {_bytes(g['size'])} -> {_bytes(g['zip_size'])})")
+            print(T("  {:<6} new: {}  ({} files, {} -> {})", gid, g['zip'], g['files'], _bytes(g['size']), _bytes(g['zip_size'])))
         elif st == "unverändert":
-            print(f"  {gid:<6} unverändert seit {g['zip']}")
+            print(T("  {:<6} unchanged since {}", gid, g['zip']))
         elif st == "leer":
-            print(f"  {gid:<6} " + (f"keine Dateien in {g['save_dir']}" if g.get("save_dir")
-                                     else "noch kein Spielstand-Ordner") + ", kein Zip")
+            print(f"  {gid:<6} " + (T("no files in {}", g['save_dir']) if g.get("save_dir")
+                                     else T("no save folder yet")) + T(", no zip"))
         elif st == "fehler":
-            print(f"  {gid:<6} Fehler: {g.get('error')}", file=sys.stderr)
+            print(T("  {:<6} error: {}", gid, g.get('error')), file=sys.stderr)
             rc = 1
         else:
-            print(f"  {gid:<6} {st}")
-            if ids and st == "nicht installiert":
+            print(f"  {gid:<6} {_save_state(st)}")
+            if ids and st == T("not installed"):
                 rc = 1
         if g.get("running"):
-            print(f"         Achtung: {', '.join(g['running'])} lief beim Sichern, eine Datei kann halb geschrieben sein")
+            print(T("         Warning: {} was running during the backup, a file may be half written", ', '.join(g['running'])))
         if g.get("pruned"):
-            print(f"         {len(g['pruned'])} alte Zips gelöscht (höchstens 50 pro Spiel): {', '.join(g['pruned'])}")
+            print(T("         {} old zips deleted (at most 50 per game): {}", len(g['pruned']), ', '.join(g['pruned'])))
         if st == "neu" and g.get("error"):
-            print(f"         Achtung: {g['error']}", file=sys.stderr)
+            print(T("         Warning: {}", g['error']), file=sys.stderr)
     return rc
 
 
@@ -1703,22 +1634,22 @@ def _saves_target(sock, folder, as_json):
     if r is None:
         return 1
     if not r.get("ok"):
-        print(f"Fehler: {r.get('error')}", file=sys.stderr)
+        print(T("Error: {}", r.get('error')), file=sys.stderr)
         return 1
     if as_json:
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     if not r.get("dest"):
-        print("kein Zielordner eingestellt (xpctl.py saves target ORDNER oder im xpserver-Fenster, Reiter Sicherung)")
+        print(T("no target folder set (xpctl.py saves target FOLDER or the Backup tab of the xpserver window)"))
         return 0
-    print(f"Zielordner: {r['dest']}" + ("" if r.get("exists") else "  (gibt es gerade nicht, Sicherung bricht ab)"))
+    print(T("Target folder: {}", r['dest']) + ("" if r.get("exists") else T("  (does not exist right now, the backup stops)")))
     return 0
 
 
 def _saves_restore(sock, gid, when, args):
     """Stand zurückholen (Op saverestore, Server v22): ohne ZEITPUNKT nur die Liste der Sicherungen."""
     if not gid:
-        print("Spiel fehlt: xpctl.py saves restore SPIEL [ZEITPUNKT]", file=sys.stderr)
+        print(T("game missing: xpctl.py saves restore GAME [TIME]"), file=sys.stderr)
         return 2
     req = {"op": "saverestore", "game": gid}
     if when:
@@ -1729,37 +1660,36 @@ def _saves_restore(sock, gid, when, args):
     send_json(sock, req)
     r = recv_json(sock)
     if not r.get("ok") and str(r.get("error", "")).startswith("unbekannte op"):
-        print("saves restore braucht xpserver v22 oder neuer (xpctl.py update)", file=sys.stderr)
+        print(T("saves restore needs xpserver v22 or newer (xpctl.py update)"), file=sys.stderr)
         return 1
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0 if r.get("ok") else 1
     if not r.get("ok"):
-        print(f"Fehler: {r.get('error')}", file=sys.stderr)
+        print(T("Error: {}", r.get('error')), file=sys.stderr)
         return 1
     if not when:
         stands = r.get("stands", [])
-        print(f"{r['title']}: {len(stands)} Sicherung{'' if len(stands) == 1 else 'en'} in {r['dest']}\\{r['game']}  (Ordner: {r.get('save_dir') or '-'})")
+        print(T("{}: {} backup(s) in {}  (folder: {})", r["title"], len(stands), f"{r['dest']}\\{r['game']}", r.get("save_dir") or "-"))
         for s in stands:
-            files = "unlesbar" if s["files"] < 0 else f"{s['files']} Dateien"
+            files = T("unreadable") if s["files"] < 0 else T("{} files", s['files'])
             print(f"  {s['when']}  {s['name']}  ({files}, {_bytes(s['size'])})")
         if stands:
-            print(f"\nZurückholen: xpctl.py saves restore {r['game']} {stands[0]['when'].replace(' ', '_').replace(':', '-')}"
-                  " [--dry-run]")
+            print(T("\nRestore: xpctl.py saves restore {} {} [--dry-run]", r['game'], stands[0]['when'].replace(' ', '_').replace(':', '-')))
         return 0
-    head = "Probelauf, würde zurückholen:" if r.get("dry_run") else "zurückgeholt:"
+    head = T("dry run, would restore:") if r.get("dry_run") else T("restored:")
     print(f"{r['title']} {head} {r['zip']} -> {r['save_dir']}")
     if r.get("zip_save_dir"):
-        print(f"  Hinweis: gesichert wurde aus {r['zip_save_dir']}")
+        print(T("  Note: the backup was made from {}", r['zip_save_dir']))
     b = r.get("backup")
     if b:
-        print(f"  vorher gesichert: {b.get('zip') or '-'} ({b['status']})")
-    verb = ("schreiben", "löschen") if r.get("dry_run") else ("geschrieben", "gelöscht")
+        print(T("  backed up before: {} ({})", b.get('zip') or '-', b['status']))
+    verb = (T("write"), T("delete")) if r.get("dry_run") else (T("written"), T("deleted"))
     for n in r["written"]:
         print(f"  {verb[0]:<11} {n}")
     for n in r["removed"]:
-        print(f"  {verb[1]:<11} {n}  (nicht im Zip)")
-    print(f"  {r['same']} Datei{'' if r['same'] == 1 else 'en'} schon gleich" + ("" if r.get("dry_run") else ", Ordner Byte für Byte gleich dem Zip"))
+        print(T("  {:<11} {}  (not in the zip)", verb[1], n))
+    print(T("  {} file(s) already the same", r["same"]) + ("" if r.get("dry_run") else T(", folder is byte for byte the same as the zip")))
     return 0
 
 
@@ -1777,44 +1707,44 @@ def _saves_overview(rem, as_json):
         return 0
     for r in rows:
         if not r["installed"]:
-            print(f"{r['id']:<8} {r['title']}: nicht installiert")
+            print(T("{:<8} {}: not installed", r['id'], r['title']))
             continue
         print(f"{r['id']:<8} {r['title']}  [{r['version']}]")
-        print(f"         {len(r['profiles'])} Profile: {', '.join(r['profiles']) or '-'}")
-    print("\nDetails: xpctl.py saves SPIEL [PROFIL]   Formate: xpctl.py saves formats")
+        print(T("         {} profiles: {}", len(r['profiles']), ', '.join(r['profiles']) or '-'))
+    print(T("\nDetails: xpctl.py saves GAME [PROFILE]   Formats: xpctl.py saves formats"))
     return 0
 
 
 def _saves_formats():
     for fam in savegames.games():
-        print(f"{fam.id:<8} {fam.title}  (Klasse {fam.__name__}, ohne bekannte Exe nur lesen)")
+        print(T("{:<8} {}  (class {}, read-only without a known exe)", fam.id, fam.title, fam.__name__))
         for v in savegames.versions(fam):
             print(f"         {v.__name__}: {v.version}, md5 {', '.join(sorted(v.exe_md5))}")
     return 0
 
 
 def _field_json(f, x):
-    return {"file": f.name, "key": f"{f.kind}.{x.key}", "label": x.label, "value": x.value,
+    return {"file": f.name, "key": f"{f.kind}.{x.key}", "label": T(x.label), "value": x.value,
             "shown": x.shown(), "writable": x.writable, "verified": x.verified, "note": x.note}
 
 
 def _print_profile(g, p):
-    print(f"{g.title}, Profil {p.name}  [{g.version_text}]")
+    print(T("{}, profile {}  [{}]", g.title, p.name, g.version_text))
     for f in p.files:
         if f.sensitive:
-            print(f"\n  {f.name}: {f.label}")
+            print(f"\n  {f.name}: {T(f.label)}")
             continue
-        print(f"\n  {f.name} ({f.label}, {len(f.original)} Byte)")
+        print(T("\n  {} ({}, {} bytes)", f.name, T(f.label), len(f.original)))
         for x in f.fields():
-            flags = ("schreibbar" if x.writable else "") + (", im Spiel geprüft" if x.verified and x.writable else "")
+            flags = (T("writable") if x.writable else "") + (T(", checked in the game") if x.verified and x.writable else "")
             note = f"  [{x.note}]" if x.note else ""
-            print(f"    {f.kind + '.' + x.key:<22} {x.label:<28} {x.shown()}{note}" + (f"  ({flags})" if flags else ""))
+            print(f"    {f.kind + '.' + x.key:<22} {T(x.label):<28} {x.shown()}{note}" + (f"  ({flags})" if flags else ""))
     probs = p.problems()
     if probs:
-        print("\n  Probleme:")
+        print(T("\n  Problems:"))
         for f, msg in probs:
             print(f"    {f.name}: {msg}")
-        print("  Reparieren: xpctl.py saves " + g.id + " repair " + p.name)
+        print(T("  Repair: xpctl.py saves ") + g.id + " repair " + p.name)
 
 
 def cmd_saves(sock, args):
@@ -1836,7 +1766,7 @@ def cmd_saves(sock, args):
         fam = savegames.find_game(args.game)
         g = savegames.resolve(rem, fam)
         if g is None:
-            print(f"{fam.title} ist auf diesem Rechner nicht installiert (oder die Registry kennt es nicht)")
+            print(T("{} is not installed on this machine (or the registry does not know it)", fam.title))
             return 1
         action, prof = args.action, args.profile
         if action and action not in ("show", "set", "repair", "backup"):
@@ -1847,23 +1777,23 @@ def cmd_saves(sock, args):
                 print(json.dumps({"game": fam.id, "version": g.version_text, "writable": g.writable,
                                   "save_dir": g.save_dir(), "profiles": names}, ensure_ascii=False, indent=1))
                 return 0
-            print(f"{g.title}  [{g.version_text}]\n  Ordner: {g.save_dir()}")
+            print(T("{}  [{}]\n  Folder: {}", g.title, g.version_text, g.save_dir()))
             for n in names:
                 p = g.load(n)
                 probs = p.problems()
-                state = "ok" if not probs else f"{len(probs)} Problem(e)"
+                state = "ok" if not probs else T("{} problem(s)", len(probs))
                 print(f"  {n:<16} {', '.join(f.name for f in p.files)}  [{state}]")
             for note in g.notes:
-                print(f"\n  Hinweis: {note}")
+                print(T("\n  Note: {}", note))
             return 0
         if action == "backup":
             if prof:
-                print(f"backup sichert immer den ganzen Spielstand-Ordner, ohne Profil: xpctl.py saves {fam.id} backup",
+                print(T("backup always saves the whole save folder, without a profile: xpctl.py saves {} backup", fam.id),
                       file=sys.stderr)
                 return 2
             return _saves_backup(sock, [fam.id], args)
         if not prof:
-            print(f"Profil fehlt. Vorhanden: {', '.join(g.profiles())}", file=sys.stderr)
+            print(T("profile missing. Available: {}", ', '.join(g.profiles())), file=sys.stderr)
             return 2
         p = g.load(prof)
         if action == "show":
@@ -1879,11 +1809,11 @@ def cmd_saves(sock, args):
             return 0
         if action == "set":
             if not args.assign:
-                print("set braucht FELD=WERT", file=sys.stderr)
+                print(T("set needs FIELD=VALUE"), file=sys.stderr)
                 return 2
             for a in args.assign:
                 if "=" not in a:
-                    print(f"{a}: FELD=WERT erwartet", file=sys.stderr)
+                    print(T("{}: expected FIELD=VALUE", a), file=sys.stderr)
                     return 2
                 k, v = a.split("=", 1)
                 before = p.find(k)[1].shown()
@@ -1892,21 +1822,21 @@ def cmd_saves(sock, args):
         else:  # repair
             fixed = [f.name for f in p.files if not f.sensitive and f.repair()]
             if not fixed:
-                print("nichts zu reparieren")
+                print(T("nothing to repair"))
                 return 0
-            print("  repariert: " + ", ".join(fixed) + " (dass das Spiel reparierte Binärdateien annimmt, ist nicht geprüft)")
+            print(T("  repaired: ") + ", ".join(fixed) + T(" (not checked whether the game accepts repaired binary files)"))
         if args.dry_run:
-            print("--dry-run: nichts geschrieben (" + ", ".join(f.name for f in p.dirty()) + ")")
+            print(T("--dry-run: nothing written (") + ", ".join(f.name for f in p.dirty()) + ")")
             return 0
         bdir, written = g.store(p, SAVES_BACKUP, ignore_running=args.force)
         if not written:
-            print("keine Änderung")
+            print(T("no change"))
             return 0
-        print(f"geschrieben und zurückgelesen: {', '.join(w.rsplit(chr(92), 1)[-1] for w in written)}")
-        print(f"Sicherung der alten Dateien: {bdir}")
+        print(T("written and read back: {}", ', '.join(w.rsplit(chr(92), 1)[-1] for w in written)))
+        print(T("backup of the old files: {}", bdir))
         return 0
     except savegames.SaveError as e:
-        print(f"Fehler: {e}", file=sys.stderr)
+        print(T("Error: {}", e), file=sys.stderr)
         return 1
 
 
@@ -1918,31 +1848,31 @@ def cmd_sysinfo(sock, args):
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
     w, c = r["windows"], r["cpu"]
-    print(f"Rechner:    {r['host']}")
+    print(T("Machine:    {}", r['host']))
     print(f"Windows:    {w['product']} {w['version']}.{w['build']} {w['sp']}".rstrip()
-          + (", POSReady-Hack" if w["posready"] else ""))
+          + (T(", POSReady hack") if w["posready"] else ""))
     if w["installed"] or w["owner"]:
-        print(f"Installiert: {w['installed']}  Besitzer: {w['owner']}")
+        print(T("Installed:  {}  Owner: {}", w['installed'], w['owner']))
     lg = r.get("language", {})
     if "error" not in lg:
-        print(f"Sprache:    System {lg['system']} ({lg['system_lcid']}), Oberfläche {lg['ui']} ({lg['ui_lcid']})")
+        print(T("Language:   system {} ({}), interface {} ({})", lg['system'], lg['system_lcid'], lg['ui'], lg['ui_lcid']))
     mhz = f", {c['mhz']} MHz" if c["mhz"] else ""
-    print(f"CPU:        {c['name']}{mhz}, {c['cores']} logische(r) Kern(e)")
+    print(T("CPU:        {}{}, {} logical core(s)", c['name'], mhz, c['cores']))
     if "ram" in r:
         m = r["ram"]
-        print(f"RAM:        {_mb(m['total_mb'])} gesamt, {_mb(m['free_mb'])} frei ({m['load_pct']} % belegt)")
+        print(T("RAM:        {} total, {} free ({} % used)", _mb(m['total_mb']), _mb(m['free_mb']), m['load_pct']))
     for d in r["drives"]:
-        size = f"{_mb(d['free_mb'])} frei von {_mb(d['total_mb'])}" if "total_mb" in d else "kein Medium/nicht lesbar"
-        print(f"Laufwerk:   {d['drive']:<4} {d['type']:<8} {size}")
+        size = T("{} free of {}", _mb(d['free_mb']), _mb(d['total_mb'])) if "total_mb" in d else T("no medium/not readable")
+        print(T("Drive:      {:<4} {:<8} {}", d['drive'], d['type'], size))
     print(f"IE:         {r['ie'] or '?'}")
     dx = r["directx"]
-    print(f"DirectX:    {dx['name'] or '?'} (Registry {dx['raw'] or '?'})")
+    print(T("DirectX:    {} (registry {})", dx['name'] or '?', dx['raw'] or '?'))
     if r["dotnet"]:
         for n in r["dotnet"]:
             sp = f" SP{n['sp']}" if n.get("sp") else ""
             print(f".NET:       {n['name']} {n['version']}{sp}")
     else:
-        print(".NET:       keins")
+        print(T(".NET:       none"))
     return 0
 
 
@@ -1950,27 +1880,27 @@ def _reg_line(v):
     d = v["data"]
     if isinstance(d, list):
         d = " | ".join(str(x) for x in d)
-    return f"{v['name'] or '(Standard)'} [{v['type']}] = {d}"
+    return f"{v['name'] or T('(default)')} [{v['type']}] = {d}"
 
 
 def _reg_print(n, indent, top):
     pad = "  " * indent
     name = n["path"].rsplit("\\", 1)[-1] if not top else n["path"]
-    print(f"{pad}[{name or '(Wurzel)'}]")
+    print(f"{pad}[{name or T('(root)')}]")
     if "error" in n:
-        print(f"{pad}  Fehler: {n['error']}")
+        print(T("{}  Error: {}", pad, n['error']))
         return
     for v in n["values"]:
         print(f"{pad}  {_reg_line(v)}")
     if not n["values"] and n.get("nvalues"):
-        print(f"{pad}  ({n['nvalues']} Werte, mit --values anzeigen)")
+        print(T("{}  ({} values, show them with --values)", pad, n['nvalues']))
     if "children" in n:
         for c in n["children"]:
             _reg_print(c, indent + 1, False)
         if n.get("truncated"):
-            print(f"{pad}  ... abgeschnitten (zu viele Schlüssel)")
+            print(T("{}  ... cut off (too many keys)", pad))
     elif n["subkeys"]:
-        print(f"{pad}  Unterschlüssel: {', '.join(n['subkeys'])}")
+        print(T("{}  Subkeys: {}", pad, ', '.join(n['subkeys'])))
 
 
 def cmd_reg(sock, args):
@@ -1994,12 +1924,12 @@ def cmd_settings(sock, args):
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=1))
         return 0
-    print(f"Rechner {r['host']}, Server läuft als Benutzer {r['user']} (HKCU = dieser Benutzer)")
+    print(T("Machine {}, server runs as user {} (HKCU = this user)", r['host'], r['user']))
     for sec in r["sections"]:
         print(f"\n== {sec['title']} ({sec['id']}) ==")
         for it in sec["items"]:
             v = it["v"]
-            v = "(nicht gesetzt)" if v is None else " | ".join(str(x) for x in v) if isinstance(v, list) else v
+            v = T("(not set)") if v is None else " | ".join(str(x) for x in v) if isinstance(v, list) else v
             note = f"  [{it['note']}]" if it.get("note") else ""
             path = f"   <- {it['reg']}" if args.paths and it.get("reg") else ""
             print(f"  {one(it['k'], 70)}: {one(v, 300)}{note}{path}")
@@ -2019,7 +1949,7 @@ def cmd_productkey(sock, args):
     note_file(out)
     parts = r["key"].split("-")
     ok = r["format_ok"] and len(parts) == 5 and all(len(x) == 5 for x in parts)
-    print(f"Key gespeichert in {out}, Format {'ok (5x5)' if ok else 'NICHT ok'}")
+    print(T("key saved in {}, format {}", out, 'ok (5x5)' if ok else T("NOT ok")))
     return 0 if ok else 1
 
 
@@ -2051,7 +1981,7 @@ def _recv_shot(sock, req):
         payload += recv_frame(sock)
     fin = recv_json(sock)
     if not fin.get("ok") or fin["sha256"] != hashlib.sha256(payload).hexdigest():
-        return r, "Prüfsumme stimmt nicht!", None
+        return r, T("checksum does not match!"), None
     return r, None, payload
 
 
@@ -2061,7 +1991,7 @@ def _shot(sock, req, target):
     if error:
         return r, error
     if req.get("source") == "hook" and r.get("source") != "hook":   # a server before this option ignores it and sends the black screen
-        return r, "der Server kennt --game noch nicht (xpctl.py update)"
+        return r, T("the server does not know --game yet (xpctl.py update)")
     jpeg = r.get("format") == "jpeg"
     out = r["file"] = target(jpeg)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -2093,15 +2023,14 @@ def cmd_shot(sock, args):
 
     r, error = _shot(sock, req, target)
     if error:
-        print("Fehler:", error, file=sys.stderr)
+        print(T("Error:"), error, file=sys.stderr)
         return 1
     out, source = r["file"], r.get("source", "gdi")
     l, t, rr, b = r["rect"]
     s = r["scale"]
-    print(f"{out}  ({r['width']}x{r['height']}, Bereich {l},{t}-{rr},{b}, Faktor {s:g}; "
-          f"Bildpunkt (x,y) = Bildschirm ({l}+x/{s:g}, {t}+y/{s:g}))  source: {source}")
+    print(T("{}  ({}x{}, region {},{}-{},{}, factor {:g}; image point (x,y) = screen ({}+x/{:g}, {}+y/{:g}))  source: {}", out, r['width'], r['height'], l, t, rr, b, s, l, s, t, s, source))
     if r.get("note"):
-        print("Kein Bild aus dem Spiel: " + r["note"], file=sys.stderr)
+        print(T("No picture from the game: ") + r["note"], file=sys.stderr)
     return 0
 
 
@@ -2113,15 +2042,15 @@ def _wait_line(condition, s):
     if condition == "window":
         return f"{s['hwnd']:#x} \"{one(s['text'], 70)}\" {s['exe']} pid={s['pid']}"
     if condition == "no_window":
-        return "Fenster ist weg"
+        return T("window is gone")
     if condition == "process":
-        return f"{s['name']} läuft, pid={s['pid']}"
+        return T("{} is running, pid={}", s['name'], s['pid'])
     if condition == "exit":
         if not s["was_running"]:
-            return f"{s['name'] or s['pid']} lief schon zu Beginn nicht"
-        return f"{s['name']}{'' if s['pid'] is None else ' ' + str(s['pid'])} beendet, exit={'unbekannt' if s['exit'] is None else s['exit']}"
+            return T("{} was not running in the first place", s['name'] or s['pid'])
+        return T("{}{} ended, exit={}", s['name'], '' if s['pid'] is None else ' ' + str(s['pid']), T("unknown") if s['exit'] is None else s['exit'])
     if condition == "file":
-        return f"{s['path']}  {s['size']} Bytes"
+        return T("{}  {} bytes", s['path'], s['size'])
     if condition == "log":
         return f"{s['line_no']}: {s['line']}" if s["line_no"] else s["line"]
     return f"{s['fps']} FPS  {s['game']}  {s['api']}"
@@ -2142,7 +2071,7 @@ def cmd_wait(sock, args):
         print(f"{_wait_line(r['condition'], r['seen'])}  ({r['waited']:g} s)")
     else:
         for k, last in r["last"].items():
-            print(f"[Timeout nach {args.timeout:g}s] --{k.replace('_', '-')}: {last}", file=sys.stderr)
+            print(T("[time-out after {:g}s] --{}: {}", args.timeout, k.replace('_', '-'), last), file=sys.stderr)
     return 0 if r["met"] else 124
 
 
@@ -2151,7 +2080,7 @@ def cmd_trial(sock, args):
     try:
         import trial
     except ImportError:
-        raise Abort(EXIT_USAGE, "trial braucht trial.py neben xpctl.py (aus dem Repo, client/trial.py)")
+        raise Abort(EXIT_USAGE, T("trial needs trial.py next to xpctl.py (from the repo, client/trial.py)"))
     return trial.run(sys.modules[__name__], sock, args)
 
 
@@ -2177,7 +2106,7 @@ def cmd_key(sock, args):
 def cmd_focus(sock, args):
     r = rpc(sock, {"op": "focus", "hwnd": int(args.hwnd, 0)})
     if r:
-        print("im Vordergrund" if r["foreground"] else "nicht im Vordergrund (XP-Fokussperre), ggf. per click")
+        print(T("in the foreground") if r["foreground"] else T("not in the foreground (XP focus lock), try click"))
     return 0 if r else 1
 
 
@@ -2208,13 +2137,13 @@ def cmd_win(sock, args):
     rx = re.compile(args.title, re.I)
     wins = [w for w in u["windows"] if rx.search(w["text"]) and (not args.exe or w["exe"].lower() == args.exe.lower())]
     if not wins:
-        raise Abort(EXIT_FAILED, f"kein Fenster passt auf {args.title!r}", "not_found")
+        raise Abort(EXIT_FAILED, T("no window matches {!r}", args.title), "not_found")
     wins.sort(key=lambda w: w["text"].lower())
     sw, sh = u["screen"]
     rc = 0
     for w, (x, y, ww, hh) in zip(wins, tile_rects(len(wins), args.cols, sw, sh, bottom=args.taskbar, gap=args.gap)):
         r = rpc(sock, {"op": "winmove", "hwnd": w["hwnd"], "x": x, "y": y, "w": ww, "h": hh})
-        print(f"{w['hwnd']:#x} \"{one(w['text'], 50)}\" -> {x},{y} {ww}x{hh}" if r else f"{w['hwnd']:#x}: Fehler")
+        print(f"{w['hwnd']:#x} \"{one(w['text'], 50)}\" -> {x},{y} {ww}x{hh}" if r else T("{:#x}: error", w['hwnd']))
         rc |= 0 if r else 1
     return rc
 
@@ -2227,16 +2156,16 @@ GROUPS_FILE = Path(os.environ["XPCTL_GROUPS"]) if os.environ.get("XPCTL_GROUPS")
 def _lnk_print(links):
     for l in links:
         print(l["path"])
-        print(f"  Ziel:    {l['target']}")
+        print(T("  Target:  {}", l['target']))
         if l["args"]:
             print(f"  Args:    {l['args']}")
-        print(f"  Ordner:  {l['dir']}")
-        print(f"  Icon:    {l['icon']}" + (f"  (angezeigt: {l['icon_used']})" if l["icon"].startswith(",") else ""))
-        print(f"  Fenster: {ws_name(l['show'])}")
+        print(T("  Folder:  {}", l['dir']))
+        print(f"  Icon:    {l['icon']}" + (T("  (shown: {})", l['icon_used']) if l["icon"].startswith(",") else ""))
+        print(T("  Window:  {}", ws_name(l['show'])))
 
 
 def ws_name(n):
-    return {1: "normal", 3: "maximiert", 7: "minimiert"}.get(n, str(n))
+    return {1: "normal", 3: T("maximized"), 7: T("minimized")}.get(n, str(n))
 
 
 def _group_after(sock, args):
@@ -2287,16 +2216,16 @@ def cmd_desk(sock, args):
     elif a == "group":
         mf = Path(args.map) if args.map else GROUPS_FILE
         if mf is None:
-            raise Abort(EXIT_USAGE, "desk group: nicht konfiguriert, --map DATEI oder XPCTL_GROUPS setzen")
+            raise Abort(EXIT_USAGE, T("desk group: not configured, set --map FILE or XPCTL_GROUPS"))
         req["map"] = mf.read_text(encoding="utf-8")
     r = rpc(sock, req)
     if r is None:
         return 1
     if a == "list":
         for l in r["links"]:
-            bad = "" if l["icon_ok"] else "  [Icon-Datei fehlt]"
+            bad = "" if l["icon_ok"] else T("  [icon file missing]")
             print(f"{l['folder']} | {l['name']} | {l['icon']}{bad}")
-        print(f"Summe: {len(r['links'])}")
+        print(T("Total: {}", len(r['links'])))
     else:
         for m in r["messages"]:
             print(m)
@@ -2313,15 +2242,15 @@ def cmd_deskpos(sock, args):
     elif a == "row":
         req.update(row=args.row, rest=args.rest, names=args.names)
         if not args.rest and not args.names:
-            raise Abort(EXIT_USAGE, "row braucht Namen oder --rest")
+            raise Abort(EXIT_USAGE, T("row needs names or --rest"))
     r = rpc(sock, req)
     if r is None:
         return 1
     if r.get("warning"):
-        print("WARNUNG:", r["warning"])
+        print(T("WARNING:"), r["warning"])
     for i in r["icons"]:
-        print(f"{one(i['name'], 40):<40} x={i['x']:>4} y={i['y']:>4}  Spalte {i['col']} Zeile {i['row']}")
-    print(f"Raster {r['grid'][0]}x{r['grid'][1]}, Desktop {r['work'][0]}x{r['work'][1]}")
+        print(T("{:<40} x={:>4} y={:>4}  column {} row {}", one(i['name'], 40), i['x'], i['y'], i['col'], i['row']))
+    print(T("grid {}x{}, desktop {}x{}", r['grid'][0], r['grid'][1], r['work'][0], r['work'][1]))
     return 0
 
 
@@ -2329,7 +2258,7 @@ def cmd_mount(sock, args):
     r = rpc(sock, {"op": "mount", "image": args.image, "drive": args.drive, "force": args.force})
     if r is None:
         return 1
-    print(f"{r['drive']} vorher: {r['before'] or '(leer)'}, jetzt: {r['label'] or '(leer)'}")
+    print(T("{} before: {}, now: {}", r['drive'], r['before'] or T("(empty)"), r['label'] or T("(empty)")))
     return 0
 
 
@@ -2337,7 +2266,7 @@ def cmd_unmount(sock, args):
     r = rpc(sock, {"op": "mount", "image": None, "drive": args.drive, "force": args.force})
     if r is None:
         return 1
-    print(f"{r['drive']} ausgehängt (vorher: {r['before'] or '(leer)'})")
+    print(T("{} unmounted (before: {})", r['drive'], r['before'] or T("(empty)")))
     return 0
 
 
@@ -2350,7 +2279,7 @@ def cmd_vol(sock, args):
     if r is None:
         return 1
     for d, l in sorted(r["drives"].items()):
-        print(f"{d} {l if l is not None else '(kein Medium)'}")
+        print(f"{d} {l if l is not None else T('(no medium)')}")
     return 0
 
 
@@ -2358,9 +2287,9 @@ def cmd_ripiso(sock, args):
     r = rpc(sock, {"op": "ripiso", "force": args.force, "drive": args.drive, "target": args.target})
     if r is None:
         return 1
-    print(f"{r['target']}: Label {r['label']}, {r['sectors']} Sektoren, md5 {r['md5']}, {r['seconds']} s")
+    print(T("{}: label {}, {} sectors, md5 {}, {} s", r['target'], r['label'], r['sectors'], r['md5'], r['seconds']))
     if r["padded"]:
-        print(f"Auslauf unlesbar, mit Nullen gefüllt: Sektor {r['padded'][0]} bis {r['padded'][1]} ({r['padded'][2]})")
+        print(T("lead-out unreadable, filled with zeros: sector {} to {} ({})", r['padded'][0], r['padded'][1], r['padded'][2]))
     return 0
 
 
@@ -2379,19 +2308,19 @@ def cmd_driver(sock, args):
         if r is None:
             return 1
         for d in r["devices"]:
-            state = "läuft" if d["started"] else f"Problem {d['problem']}"
-            print(f"{d['desc'] or '?'} | {state} | Dienst {d['service'] or '-'} | {d['ids'][0] if d['ids'] else '-'}")
-        print(f"{len(r['devices'])} Geräte")
+            state = T("running") if d["started"] else T("problem {}", d['problem'])
+            print(T("{} | {} | service {} | {}", d['desc'] or '?', state, d['service'] or '-', d['ids'][0] if d['ids'] else '-'))
+        print(T("{} devices", len(r['devices'])))
         return 0
     if not args.target:
-        raise Abort(EXIT_USAGE, "driver install braucht den INF-Pfad auf dem XP")
+        raise Abort(EXIT_USAGE, T("driver install needs the INF path on the XP machine"))
     r = rpc(sock, {"op": "driver", "action": "install", "inf": args.target, "hwid": args.hwid})
     if r is None:
         return 1
     for d in r["devices"]:
-        print(f"{d['hwid']}: {'ok' if d['ok'] else 'Fehler %#x' % d['error']}{' (Neustart nötig)' if d['reboot'] else ''}")
+        print(f"{d['hwid']}: " + ("ok" if d["ok"] else T("error {:#x}", d["error"])) + (T(" (restart needed)") if d["reboot"] else ""))
     if r.get("oeminf"):
-        print(f"kein Gerät angeschlossen, INF im Treiberspeicher: {r['oeminf']['path']}")
+        print(T("no device connected, INF is in the driver store: {}", r['oeminf']['path']))
     return 0
 
 
@@ -2409,7 +2338,7 @@ def gog_index(games):
     host = os.environ.get("XPCTL_GOG_SSH")
     base = os.environ.get("XPCTL_GOG_DIR", "").rstrip("/")
     if not host or not base:
-        raise Abort(EXIT_USAGE, "games --gog-ssh braucht XPCTL_GOG_SSH (SSH-Host) und XPCTL_GOG_DIR (Ordner mit <slug>/setup_*.exe)")
+        raise Abort(EXIT_USAGE, T("games --gog-ssh needs XPCTL_GOG_SSH (SSH host) and XPCTL_GOG_DIR (folder with <slug>/setup_*.exe)"))
     out = subprocess.run(["ssh", host, "bash -c " + shlex.quote("ls -1 " + shlex.quote(base) + "/*/setup_*.exe")],
                          capture_output=True, text=True).stdout
     setups = {}
@@ -2433,7 +2362,7 @@ def gog_index(games):
 def game_version(g):
     """Beste Versionsangabe aus den Rohdaten: GOG-Info, Uninstall, Exe-Strings, feste Exe-Version."""
     if g.get("gog_setup"):
-        return f"GOG {g['gog_setup']}", "GOG-Setup"
+        return f"GOG {g['gog_setup']}", T("GOG setup")
     for rel, val in (g.get("markers") or {}).items():
         if rel.lower().endswith("gameinfo") and isinstance(val, str):
             lines = [l.strip() for l in val.splitlines() if l.strip()]
@@ -2449,7 +2378,7 @@ def game_version(g):
         if st.get(k):
             return st[k], f"exe {k}"
     if ei.get("file_version") and ei["file_version"] != "0.0.0.0":
-        return ei["file_version"], "exe fest"
+        return ei["file_version"], T("exe fixed")
     return "", ""
 
 
@@ -2457,7 +2386,7 @@ def load_db(path):
     p = Path(path) if path else Path(__file__).resolve().with_name("game-versions.json")
     if not p.exists():
         if path:
-            raise Abort(EXIT_USAGE, f"Datenbank nicht gefunden: {p}")
+            raise Abort(EXIT_USAGE, T("database not found: {}", p))
         return []
     data = json.loads(p.read_text(encoding="utf-8"))
     return data["games"] if isinstance(data, dict) else data
@@ -2485,9 +2414,9 @@ def db_text(e):
     latest = e.get("latest", "")
     if e.get("status"):
         same = e["status"] != "patch"
-        return f"bekannt: {cur}" + (f" ({e['status']})" if same else f", neuester: {latest}"), not same
+        return T("known: {}", cur) + (f" ({e['status']})" if same else T(", latest: {}", latest)), not same
     same = latest.lower().startswith("gleich") or _core_version(cur) == _core_version(latest)
-    return f"bekannt: {cur}" + (" (aktuell)" if same else f", neuester: {latest}"), not same
+    return T("known: {}", cur) + (T(" (current)") if same else T(", latest: {}", latest)), not same
 
 
 def _core_version(v):
@@ -2509,17 +2438,17 @@ def cmd_games(sock, args):
             g["db"] = {k: hit.get(k) for k in ("game", "version", "latest", "confidence", "status")}
     if args.json:
         Path(args.json).write_text(json.dumps(games, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"{len(games)} Verknüpfungen nach {args.json}")
+        print(T("{} shortcuts to {}", len(games), args.json))
         return 0
     for g in games:
         if g.get("error"):
-            print(f"{g['name']}: Fehler {g['error']}")
+            print(T("{}: error {}", g['name'], g['error']))
             continue
         if g.get("skip"):
             continue
         ei = g.get("exe_info") or {}
         exe = g["exe"].rsplit("\\", 1)[-1]
-        miss = " [Exe fehlt]" if ei.get("missing") else ""
+        miss = T(" [exe missing]") if ei.get("missing") else ""
         print(f"{g['name']} | {g['version_guess'] or '?'} ({g['version_source'] or '-'}) | {exe} "
               f"{ei.get('size', '?')} B {ei.get('date', '')}{miss}")
         if g.get("db"):
@@ -2545,11 +2474,11 @@ def cmd_ls(sock, args):
         if e.get("dir"):
             print(f"{'<DIR>':>10}  {'':16}  {e['path']}")
         elif e.get("error"):
-            print(f"{'FEHLER':>10}  {'':16}  {e['path']}: {e['error']}")
+            print(f"{T('ERROR'):>10}  {'':16}  {e['path']}: {e['error']}")
         else:
             files += 1
             print(f"{_size(e['size']):>10}  {e['mtime']}  {e['path']}")
-    print(f"{files} Dateien, {_size(r['total'])}" + (" (abgeschnitten, --limit)" if r["truncated"] else ""))
+    print(T("{} files, {}", files, _size(r['total'])) + (T(" (cut off, --limit)") if r["truncated"] else ""))
     return 0
 
 
@@ -2558,7 +2487,7 @@ def cmd_cat(sock, args):
     if r is None:
         return 1
     if r["cut"]:
-        print(f"(Datei {_size(r['size'])}, nur die letzten 4 MB gelesen)", file=sys.stderr)
+        print(T("(file {}, only the last 4 MB read)", _size(r['size'])), file=sys.stderr)
     print("\n".join(r["lines"]))
     return 0
 
@@ -2571,7 +2500,7 @@ def cmd_ps(sock, args):
         extra = f"  {p['cmdline']}" if p.get("cmdline") else ""
         print(f"{p['pid']:>6}  {p['mem_kb']:>8} KB  {p['name']}{extra}")
     if not r["procs"]:
-        print("kein Prozess" + (f" mit '{args.filter}'" if args.filter else ""))
+        print(T("no process") + (T(" with '{}'", args.filter) if args.filter else ""))
     return 0
 
 
@@ -2580,7 +2509,7 @@ def cmd_kill(sock, args):
     if r is None:
         return 1
     for k in r["killed"]:
-        state = "läuft noch" if k["still_running"] else "beendet"
+        state = T("still running") if k["still_running"] else T("ended")
         print(f"{k['name']} {k['pid']}: {state}")
     return 0
 
@@ -2601,14 +2530,14 @@ def cmd_copy(sock, args):
     send_json(sock, req)
     r = recv_json(sock)
     for f in r.get("failed") or []:
-        print(f"NICHT kopiert: {f['src']}: {f['error']}", file=sys.stderr)
+        print(T("NOT copied: {}: {}", f['src'], f['error']), file=sys.stderr)
     if "copied" in r:
-        print(f"{len(r['copied'])} Dateien, {_size(r['bytes'])} in {r['seconds']} s nach {r['dst']}"
-              + (", md5 geprüft" if args.verify else ""))
+        print(T("{} files, {} in {} s to {}", len(r['copied']), _size(r['bytes']), r['seconds'], r['dst'])
+              + (T(", md5 checked") if args.verify else ""))
         if args.verify and len(r["copied"]) == 1:
             print(f"md5 {r['copied'][0]['md5']}")
     elif r.get("error"):
-        print("Fehler:", r["error"], file=sys.stderr)
+        print(T("Error:"), r["error"], file=sys.stderr)
     return 0 if r.get("ok") else 1
 
 
@@ -2617,7 +2546,7 @@ def cmd_rm(sock, args):
     if r is None:
         return 1
     for p in r["removed"]:
-        print(f"gelöscht: {p}")
+        print(T("deleted: {}", p))
     return 0
 
 
@@ -2625,23 +2554,23 @@ def cmd_disc(sock, args):
     r = rpc(sock, {"op": "disc", "force": args.force, "drive": args.drive})
     if r is None:
         return 1
-    print(f"{r['drive']} Label {r['label']}")
-    print("Wurzel: " + ", ".join(r["root"]))
+    print(T("{} label {}", r['drive'], r['label']))
+    print(T("Root: ") + ", ".join(r["root"]))
     if r["protection"]:
         for k, v in r["protection"].items():
-            print(f"Schutz {k}: {', '.join(v[:8])}" + (f" (+{len(v) - 8})" if len(v) > 8 else ""))
+            print(T("protection {}: {}", k, ', '.join(v[:8])) + (f" (+{len(v) - 8})" if len(v) > 8 else ""))
     else:
-        print("Schutz: keine bekannten Dateien/Sektionen (dann ripiso, bei Lesefehlern Alcohol)")
+        print(T("Protection: no known files/sections (then ripiso, Alcohol on read errors)"))
     for e, sl in r["sections"].items():
         print(f"  {e}: {sl}")
     known = disc_lookup(r["label"], args.db)
     for d in known:
-        flag = "" if d.get("verified", True) else " (nicht verifiziert)"
-        print(f"Bekannt: {d['game']} {'/'.join(d['disc'])}: {d['protection']}{flag}, Image {d['image']}"
-              + (f", Alcohol-Datentyp {d['alcohol_datatype']}" if d.get("alcohol_datatype") else ""))
-        print(f"  Merkmal: {d['evidence']}" + (f"\n  Hinweis: {d['notes']}" if d.get("notes") else ""))
+        flag = "" if d.get("verified", True) else T(" (not verified)")
+        print(T("Known: {} {}: {}{}, image {}", d['game'], '/'.join(d['disc']), d['protection'], flag, d['image'])
+              + (T(", Alcohol data type {}", d['alcohol_datatype']) if d.get("alcohol_datatype") else ""))
+        print(T("  Sign: {}", d['evidence']) + (T("\n  Note: {}", d['notes']) if d.get("notes") else ""))
     if not known:
-        print("Label nicht in disc-protection.json: nach dem Prüfen dort ergänzen")
+        print(T("Label not in disc-protection.json: add it there after checking"))
     return 0
 
 
@@ -2697,15 +2626,15 @@ def _install_eula(sock, args, res):
         if w and w["rect"][2] - w["rect"][0] > 300:
             break
     if not w:
-        print("Setup-Fenster nicht gefunden", file=sys.stderr)
+        print(T("setup window not found"), file=sys.stderr)
         return 1
     l, t, rgt, b = w["rect"]
     rpc(sock, {"op": "click", "x": (l + rgt) // 2 - 88, "y": b - 28, "button": "left"})
     time.sleep(1)
     if not _press_label(sock, r"\.tmp$", {"installieren", "install"}):
-        print("Button Installieren nicht gefunden (Checkbox nicht getroffen?), per shot prüfen", file=sys.stderr)
+        print(T("button Install not found (checkbox missed?), check with shot"), file=sys.stderr)
         return 1
-    print("EULA angehakt, installiere ...")
+    print(T("EULA ticked, installing ..."))
     deadline = time.time() + args.timeout
     while time.time() < deadline:
         time.sleep(5)
@@ -2716,7 +2645,7 @@ def _install_eula(sock, args, res):
     _press_label(sock, r"\.tmp$", {"verlassen", "exit", "fertigstellen", "finish"})
     r = rpc(sock, {"op": "cat", "path": res["log"], "grep": "Installation process succeeded"})
     ok = bool(r and r.get("lines"))
-    print("fertig: Installation process succeeded" if ok else f"nicht bestätigt, Log prüfen: {res['log']}")
+    print(T("done: Installation process succeeded") if ok else T("not confirmed, check the log: {}", res['log']))
     return 0 if ok else 1
 
 
@@ -2727,25 +2656,25 @@ def cmd_install(sock, args):
     if r is None:
         return 1
     if args.detect:
-        print(f"Typ: {r['kind']}")
+        print(T("Type: {}", r['kind']))
         return 0
     if r["status"] == "unbekannt":
-        print(f"Typ {r['kind']}: {r['hint']}")
+        print(T("Type {}: {}", r['kind'], r['hint']))
         return 1
     if "exit" not in r:
         # Zeitüberschreitung: Server schickt nur status, kind, cmd, detail
-        print(f"FEHLER: {r.get('detail', r['status'])}\n  {r.get('cmd', '')}")
+        print(T("ERROR: {}\n  {}", r.get('detail', r['status']), r.get('cmd', '')))
         return 1
-    print(f"Typ {r['kind']}, {r['seconds']} s, Exit {r['exit']}, {r['files']} Dateien in {args.dir}, Log {r['log']}")
+    print(T("Type {}, {} s, exit {}, {} files in {}, log {}", r['kind'], r['seconds'], r['exit'], r['files'], args.dir, r['log']))
     if r["status"] == "eula":
-        print("Silent an der EULA-Seite abgebrochen (GOG), interaktiv mit Checkbox")
+        print(T("silent stopped at the EULA page (GOG), interactive with the checkbox"))
         return _install_eula(sock, args, r)
     if r["status"] == "fehler" and r["kind"] == "inno" and r.get("exit") == 0 and r.get("files") and not r.get("tail"):
         # altes Inno Setup (4.x) kennt /LOG nicht: kein Log, dann zählen Exit-Code und Dateien
-        print("ok (kein Inno-Log, altes Setup? Exit 0 und Dateien vorhanden)")
+        print(T("ok (no Inno log, old setup? Exit 0 and the files are there)"))
         return 0
     if r["status"] != "ok":
-        print("FEHLER, Log-Ende:")
+        print(T("ERROR, end of the log:"))
         for l in r["tail"]:
             print("  " + l)
         return 1
@@ -2760,14 +2689,14 @@ def cmd_uninstall(sock, args):
     for e in r["entries"]:
         print(f"{e['name']} {e['version']} [{e['key']}]\n  {e['uninstall']}")
     if r.get("started"):
-        print(f"gestartet: {r['started']} (Dialoge mit ui/press bedienen)")
+        print(T("started: {} (use ui/press for its dialogs)", r['started']))
     elif not r["entries"]:
-        print("kein Eintrag")
+        print(T("no entry"))
     return 0
 
 
 
-GAMECHECK_LABEL = {"patch": "Patch da", "unklar": "unklar", "aktuell": "aktuell", "fehlt": "Exe fehlt", "unbekannt": "unbekannt"}
+GAMECHECK_LABEL = {"patch": N_("patch out"), "unklar": N_("unclear"), "aktuell": N_("current"), "fehlt": N_("exe missing"), "unbekannt": N_("unknown")}
 
 
 def cmd_gamecheck(sock, args):
@@ -2779,8 +2708,7 @@ def cmd_gamecheck(sock, args):
         db = Path(__file__).resolve().with_name("game-versions.json")
         target = r["script"].rsplit("\\", 1)[0] + "\\game-versions.json"
         _put_bytes(sock, db.read_bytes(), target)
-        print(f"Datenbank hochgeladen: {Path(db).name} (Stand {json.loads(db.read_text(encoding='utf-8'))['stand']}). "
-              "Sie gilt nur, wenn ihr Stand neuer ist als der in xpserver.exe eingebaute.")
+        print(T("Database uploaded: {} (as of {}). It only counts if it is newer than the one built into xpserver.exe.", Path(db).name, json.loads(db.read_text(encoding='utf-8'))['stand']))
     r = rpc(sock, {"op": "gamescan", "hash": not args.fast})
     if r is None:
         return 1
@@ -2790,7 +2718,7 @@ def cmd_gamecheck(sock, args):
         return 0
     shown = rows if args.alle else [g for g in rows if g["status"] not in ("aktuell", "unbekannt")]
     for g in shown:
-        lab = GAMECHECK_LABEL.get(g["status"], g["status"])
+        lab = T(GAMECHECK_LABEL.get(g["status"], g["status"]))
         ver = g.get("version") or g.get("problem") or g["exe"].rsplit("\\", 1)[-1]
         if g.get("confidence") == "niedrig":
             ver = "? " + ver
@@ -2801,11 +2729,10 @@ def cmd_gamecheck(sock, args):
     count = {}
     for g in rows:
         count[g["status"]] = count.get(g["status"], 0) + 1
-    print(("\n" if shown else "") + ", ".join(f"{count[s]} {GAMECHECK_LABEL[s]}" for s in GAMECHECK_LABEL if s in count)
-          + f"  (Datenbank Stand {r['stand']}, {r['db_source']}; laden {r['db_ms']} ms, suchen {r['find_ms']} ms, "
-          f"md5 {r['hashed']} neu in {r['hash_ms']} ms, {r['cached']} aus dem Cache)")
+    print(("\n" if shown else "") + ", ".join(f"{count[s]} {T(GAMECHECK_LABEL[s])}" for s in GAMECHECK_LABEL if s in count)
+          + T("  (database as of {}, {}; load {} ms, search {} ms, md5 {} new in {} ms, {} from the cache)", r['stand'], r['db_source'], r['db_ms'], r['find_ms'], r['hashed'], r['hash_ms'], r['cached']))
     if not args.alle:
-        print("Alle zeigen: --alle")
+        print(T("Show all: --all"))
     return 0
 
 
@@ -2815,11 +2742,10 @@ def cmd_ver(sock, args):
         return 1
     for p, v in r["files"].items():
         if v.get("error"):
-            print(f"{p}: Fehler {v['error']}")
+            print(T("{}: error {}", p, v['error']))
             continue
         st = v.get("strings") or {}
-        print(f"{p}\n  Datei {v.get('file_version') or '-'}  Produkt {v.get('product_version') or '-'}  "
-              f"{v.get('size')} B  {v.get('date')}  md5 {v.get('md5') or '-'}")
+        print(T("{}\n  file {}  product {}  {} B  {}  md5 {}", p, v.get('file_version') or '-', v.get('product_version') or '-', v.get('size'), v.get('date'), v.get('md5') or '-'))
         for k in ("ProductName", "FileDescription", "CompanyName", "FileVersion", "ProductVersion"):
             if st.get(k):
                 print(f"  {k}: {st[k]}")
@@ -2836,9 +2762,9 @@ def cmd_ini(sock, args):
         if args.value is None:
             print(f"{path}: {args.key}={r['old']}")
         elif r["changed"]:
-            print(f"{path}: {args.key} {r['old']} -> {args.value} (Sicherung {r['backup']})")
+            print(T("{}: {} {} -> {} (backup {})", path, args.key, r['old'], args.value, r['backup']))
         else:
-            print(f"{path}: {args.key} schon {args.value}")
+            print(T("{}: {} already {}", path, args.key, args.value))
     return rc
 
 
@@ -2860,10 +2786,10 @@ def cmd_toc(sock, args):
     r = rpc(sock, {"op": "toc", "force": args.force, "drive": args.drive})
     if r is None:
         return 1
-    print(f"{args.drive} Label {r['label']}")
+    print(T("{} label {}", args.drive, r['label']))
     for t in r["tracks"]:
-        kind = "Daten" if t["data"] else "Audio"
-        print(f"  Spur {t['track']:2d} {kind:5s} LBA {t['lba']:6d}  {t['sectors']:6d} Sektoren  {t['sectors'] / 75 / 60:5.1f} min")
+        kind = T("data") if t["data"] else T("audio")
+        print(T("  track {:2d} {:5s} LBA {:6d}  {:6d} sectors  {:5.1f} min", t['track'], kind, t['lba'], t['sectors'], t['sectors'] / 75 / 60))
     return 0
 
 
@@ -2871,10 +2797,10 @@ def cmd_ripcd(sock, args):
     r = rpc(sock, {"op": "ripcd", "force": args.force, "drive": args.drive, "folder": args.folder, "name": args.name})
     if r is None:
         return 1
-    print(f"{r['cue']}: Label {r['label']}, {len(r['tracks'])} Spuren, {r['seconds']} s")
+    print(T("{}: label {}, {} tracks, {} s", r['cue'], r['label'], len(r['tracks']), r['seconds']))
     for t in r["tracks"]:
-        bad = f"  {t['bad']} unlesbar ({t['bad_range'][0]}-{t['bad_range'][1]}), Nullen" if t["bad"] else ""
-        print(f"  {t['file']}: {t['sectors']} Sektoren md5 {t['md5']}{bad}")
+        bad = T("  {} unreadable ({}-{}), zeros", t['bad'], t['bad_range'][0], t['bad_range'][1]) if t["bad"] else ""
+        print(T("  {}: {} sectors md5 {}{}", t['file'], t['sectors'], t['md5'], bad))
     return 0
 
 
@@ -2889,7 +2815,7 @@ def cmd_press(sock, args):
             print(f"ok ({r['how']})")
         return 0 if r else 1
     if not args.label:
-        raise Abort(EXIT_USAGE, "press braucht HWND oder --label TEXT")
+        raise Abort(EXIT_USAGE, T("press needs HWND or --label TEXT"))
     import re
     top = rpc(sock, {"op": "ui"})
     if top is None:
@@ -2910,10 +2836,10 @@ def cmd_press(sock, args):
             p = rpc(sock, {"op": "press", "hwnd": hit["hwnd"]})
             if p is None:
                 return 1
-            print(f"gedrückt: \"{hit['text']}\" in {w['hwnd']:#x} \"{one(w['text'], 50)}\"")
+            print(T("pressed: \"{}\" in {:#x} \"{}\"", hit['text'], w['hwnd'], one(w['text'], 50)))
             time.sleep(args.wait)
             return cmd_ui(sock, argparse.Namespace(hwnd=None, all=False, json=False))
-    raise Abort(EXIT_FAILED, f"kein aktiver Button \"{args.label}\" gefunden" + (f" (Fenster ~ {args.window})" if args.window else ""),
+    raise Abort(EXIT_FAILED, T("no active button \"{}\" found", args.label) + (T(" (window ~ {})", args.window) if args.window else ""),
                 "not_found")
 
 
@@ -2939,7 +2865,7 @@ def _holder(sock):
 
 def _lock_line(h):
     until = time.strftime("%H:%M", time.localtime(h[1] + h[2] * 60))
-    return f"belegt von {h[0]} seit {time.strftime('%H:%M', time.localtime(h[1]))}, bis {until}"
+    return T("held by {} since {}, until {}", h[0], time.strftime('%H:%M', time.localtime(h[1])), until)
 
 
 def _hold(sock, req):
@@ -2957,27 +2883,27 @@ def _held_line(h):
     """Who has the machine, from the answer of the server."""
     since, until = h["since"][11:16], h["until"][11:16]
     if h["local"]:
-        return f"am XP zurückgenommen seit {since}, bis {until} (endet dort im Tray-Menü oder von selbst)"
-    who = f"belegt von {h['owner']}" if h["owner"] else "belegt, ohne Besitzer (unlock --force)"
-    return f"{who} seit {since}, bis {until}" + (f" ({h['reason']})" if h["reason"] else "")
+        return T("taken back at the XP machine since {}, until {} (ends in its tray menu or by itself)", since, until)
+    who = T("held by {}", h['owner']) if h["owner"] else T("held, without an owner (unlock --force)")
+    return T("{} since {}, until {}", who, since, until) + (f" ({h['reason']})" if h["reason"] else "")
 
 
 def cmd_lock(sock, args):
     """Take usagi for one user (Claude session or Michael) before starting a game. Exit 5 while someone else
     holds it; an expired lock (older than its minutes) may be taken over."""
     if not args.status and not re.fullmatch(r"[\w.-]+", args.owner or ""):
-        raise Abort(EXIT_USAGE, "lock braucht einen Namen ohne Leerzeichen, z. B. den Agent-Namen")
+        raise Abort(EXIT_USAGE, T("lock needs a name without spaces, e.g. the name of the agent"))
     r = _hold(sock, {"op": "hold"} if args.status else
               {"op": "hold", "owner": args.owner, "minutes": args.minutes, "reason": args.reason or ""})
     if r is None:
         return _folder_lock(sock, args)
     if args.status:
-        print(_held_line(r["held"]) if r["held"] else "frei")
+        print(_held_line(r["held"]) if r["held"] else T("free"))
         return 0
     if not r["ok"]:
         print(_held_line(r["held"]), file=sys.stderr)
         return EXIT_LOCKED
-    print(f"usagi gehört {args.owner} für {args.minutes:g} min")
+    print(T("the machine belongs to {} for {:g} min", args.owner, args.minutes))
     return 0
 
 
@@ -2985,19 +2911,19 @@ def _folder_lock(sock, args):
     if args.status:
         exists = _sh(sock, f"if exist {LOCK_DIR}\\nul (exit 0) else (exit 1)")[0] == 0
         h = _holder(sock) if exists else None
-        print(_lock_line(h) if h else ("belegt, ohne Besitzer (unlock --force)" if exists else "frei"))
+        print(_lock_line(h) if h else (T("held, without an owner (unlock --force)") if exists else T("free")))
         return 0
     if _sh(sock, f"mkdir {LOCK_DIR}")[0] != 0:
         h = _holder(sock)
         # ponytail: takeover of an expired lock is not atomic, two sessions in the same second could both win
         if h is None:
-            print("belegt, ohne Besitzer (gerade angelegt oder abgestürzt: unlock --force)", file=sys.stderr)
+            print(T("held, without an owner (just created or crashed: unlock --force)"), file=sys.stderr)
             return EXIT_LOCKED
         if h[0] != args.owner and time.time() < h[1] + h[2] * 60:
             print(_lock_line(h), file=sys.stderr)
             return EXIT_LOCKED
     _sh(sock, f"echo {args.owner} {time.time():.0f} {args.minutes:g} > {LOCK_DIR}\\owner.txt")
-    print(f"usagi gehört {args.owner} für {args.minutes:g} min")
+    print(T("the machine belongs to {} for {:g} min", args.owner, args.minutes))
     return 0
 
 
@@ -3006,19 +2932,19 @@ def cmd_unlock(sock, args):
     if r is None:
         return _folder_unlock(sock, args)
     if not r["ok"]:
-        print(_held_line(r["held"]) + ("" if r["held"]["local"] else ", nicht deins (--force zum Freigeben)"), file=sys.stderr)
+        print(_held_line(r["held"]) + ("" if r["held"]["local"] else T(", not yours (--force to release it)")), file=sys.stderr)
         return EXIT_LOCKED
-    print("usagi frei")
+    print(T("the machine is free"))
     return 0
 
 
 def _folder_unlock(sock, args):
     h = _holder(sock)
     if h and h[0] != args.owner and not args.force:
-        print(_lock_line(h) + ", nicht deins (--force zum Freigeben)", file=sys.stderr)
+        print(_lock_line(h) + T(", not yours (--force to release it)"), file=sys.stderr)
         return EXIT_LOCKED
     _sh(sock, f"if exist {LOCK_DIR}\\nul rmdir /s /q {LOCK_DIR}")
-    print("usagi frei")
+    print(T("the machine is free"))
     return 0
 
 
@@ -3040,7 +2966,7 @@ def explain(e):
     if isinstance(e, Abort):
         rc, text, kind = e.code, str(e), e.kind
     elif isinstance(e, KeyError):
-        rc, text, kind = EXIT_FAILED, f"in der Antwort des Servers fehlt {e} (xpserver zu alt? xpctl.py update)", "failed"
+        rc, text, kind = EXIT_FAILED, T("{} is missing in the answer of the server (xpserver too old? xpctl.py update)", e), "failed"
     else:
         rc, text, kind = EXIT_FAILED, str(e) or type(e).__name__, "not_found" if isinstance(e, FileNotFoundError) else "failed"
     return rc, " ".join(text.split()), kind
@@ -3077,7 +3003,7 @@ def json_answer(cmd, answers, rc, out, err, failure):
             r.update(ok=False, error=refused.get("error"), code=refused.get("code") or "failed")
     elif rc and cmd not in ("run", "wait"):     # there the exit code is the result: of the program, or the time limit
         text = (err or out).strip()
-        r.update(ok=False, error=text[8:] if text.startswith("Fehler: ") else text, code=ERROR_CODES.get(rc, "failed"))
+        r.update(ok=False, error=text[len(T("Error: ")):] if text.startswith(T("Error: ")) else text, code=ERROR_CODES.get(rc, "failed"))
     r["exit"] = rc
     return r
 
@@ -3092,7 +3018,7 @@ def run_command(sock, args, extra=None):
             raise
         except FAILURES as e:
             failure = explain(e)
-            print("Fehler: " + failure[1], file=sys.stderr)
+            print(T("Error: ") + failure[1], file=sys.stderr)
             return failure[0], False
     if args.cmd in ("saves", "trial", "bench"):
         args.json = True                        # the client decodes the files, their raw bytes say nothing
@@ -3138,7 +3064,7 @@ def cmd_do(sock, args):
             if rc and not args.keep_going:
                 left = [t for t, _ in args.steps[n:]]
                 if left:
-                    print(f"Schritt {n} fehlgeschlagen (Exit {rc}), nicht ausgeführt: " + " | ".join(left), file=sys.stderr)
+                    print(T("step {} failed (exit {}), not run: ", n, rc) + " | ".join(left), file=sys.stderr)
                 break
         return first
     finally:
@@ -3158,6 +3084,7 @@ class Parser(clihelp.Parser):
 def main() -> int:
     """Run one command. Whatever goes wrong on the way becomes one line and an exit code."""
     global READ_TIMEOUT
+    lang.choose(sys.argv[1:])
     args = argparse.Namespace(raw="--json" in sys.argv)     # until the arguments are parsed
     try:
         parse_args(args)
@@ -3178,14 +3105,14 @@ def main() -> int:
     if args.raw:
         _dump({"ok": False, "error": text, "code": kind, "exit": rc})
     else:
-        print("Fehler: " + text, file=sys.stderr)
+        print(T("Error: ") + text, file=sys.stderr)
     return rc
 
 
 def _accept_json(p):
     """--json for every command that has no --json of its own, also behind its sub commands."""
     if "--json" not in p._option_string_actions:
-        p.add_argument("--json", dest="raw", action="store_true", default=argparse.SUPPRESS, help="Antwort des Servers als eine Zeile JSON")
+        p.add_argument("--json", dest="raw", action="store_true", default=argparse.SUPPRESS, help=T("the server's answer as one line of JSON"))
     for a in p._actions:
         if isinstance(a, argparse._SubParsersAction):
             for q in a.choices.values():
@@ -3193,522 +3120,516 @@ def _accept_json(p):
 
 
 def build_parser():
-    ap = Parser(prog=clihelp.PROG, usage=f"{clihelp.PROG} [-m NAME | --host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...")
-    ap.add_argument("-m", "--machine", metavar="NAME", help="gespeicherter Rechner, siehe init und machines (oder XPCTL_MACHINE)")
-    ap.add_argument("--host", help="IP/Name des XP-Rechners (oder XPCTL_HOST)")
-    ap.add_argument("--port", type=int, help="Port des Servers (Standard 5050, oder XPCTL_PORT)")
-    ap.add_argument("--read-timeout", type=_seconds, default=os.environ.get("XPCTL_READ_TIMEOUT") or None, metavar="SEKUNDEN",
-                    help="so lange darf der Server schweigen, dann Exit 124 (Standard 30, lange Ops mehr; oder XPCTL_READ_TIMEOUT)")
+    ap = Parser(prog=clihelp.PROG, usage=f"{clihelp.PROG} [-m NAME | --host IP] [--port N] [--read-timeout {T('SEC')}] [--lang en|de] [--json] {T('COMMAND')} ...")
+    ap.add_argument("-m", "--machine", metavar="NAME", help=T("saved machine, see init and machines (or XPCTL_MACHINE)"))
+    ap.add_argument("--host", help=T("IP or name of the XP machine (or XPCTL_HOST)"))
+    ap.add_argument("--port", type=int, help=T("port of the server (default 5050, or XPCTL_PORT)"))
+    ap.add_argument("--read-timeout", type=_seconds, default=os.environ.get("XPCTL_READ_TIMEOUT") or None, metavar=T("SECONDS"),
+                    help=T("how long the server may stay silent, then exit 124 (default 30, more for long ops; or XPCTL_READ_TIMEOUT)"))
+    ap.add_argument("--lang", dest="ui_lang", choices=lang.LANGS, help=T("language of the texts (default en, or XPCTL_LANG)"))     # read by lang.choose()
     ap.add_argument("--json", dest="raw", action="store_true",
-                    help="Antwort des Servers als eine Zeile JSON plus exit, für jeden Befehl (docs/protocol.md)")
-    sub = ap.add_subparsers(dest="cmd", required=True, prog=ap.prog, metavar="BEFEHL")
+                    help=T("the server's answer as one line of JSON plus exit, for every command (docs/protocol.md)"))
+    sub = ap.add_subparsers(dest="cmd", required=True, prog=ap.prog, metavar=T("COMMAND"))
 
-    p = sub.add_parser("help", help="diese Übersicht, eine Gruppe (help files), ein Befehl (help lnk make) oder "
-                       "die Seite für Agenten (help agents)")
-    p.add_argument("topic", nargs="*", metavar="THEMA", help="agents, eine Gruppe oder ein Befehl")
+    p = sub.add_parser("help", help=T("this overview, a group (help files), a command (help lnk make) or the page for agents (help agents)"))
+    p.add_argument("topic", nargs="*", metavar=T("TOPIC"), help=T("agents, a group or a command"))
     p.set_defaults(offline=lambda args: print(clihelp.help_text(ap, args.topic), end=""))
 
-    p = sub.add_parser("do", help="mehrere Befehle über eine Verbindung, hält beim ersten Fehler an")
-    p.add_argument("steps", nargs="+", metavar="'BEFEHL ...'", help="je Schritt ein Argument, z. B. 'press --label \"Weiter >\"'; \\ ist ein normales Zeichen")
-    p.add_argument("--keep-going", action="store_true", help="nach einem Fehler weitermachen (Exit-Code: der erste Fehler)")
+    p = sub.add_parser("do", help=T("several commands over one connection, stops at the first error"))
+    p.add_argument("steps", nargs="+", metavar=T("'COMMAND ...'"), help=T("one argument per step, e.g. 'press --label \"Next >\"'; \\ is an ordinary character"))
+    p.add_argument("--keep-going", action="store_true", help=T("go on after an error (exit code: the first error)"))
     p.set_defaults(fn=cmd_do)
 
-    p = sub.add_parser("completion", help="Skript für die Tab-Vervollständigung ausgeben, "
-                       "zsh: source <(xpctl.py completion zsh), bash: eval \"$(xpctl.py completion bash)\"")
+    p = sub.add_parser("completion", help=T("print the script for tab completion, zsh: source <(xpctl.py completion zsh), bash: eval \"$(xpctl.py completion bash)\""))
     p.add_argument("shell", choices=list(clihelp.SHELLS))
     p.set_defaults(offline=lambda args: print(clihelp.completion(ap, args.shell), end=""))
 
-    p = sub.add_parser("init", help="Rechner unter einem Namen speichern und prüfen. Das Passwort wird abgefragt (oder kommt als erste "
-                       "Zeile von stdin) und landet nur in NAME.key. Noch einmal aufrufen ändert die Adresse")
+    p = sub.add_parser("init", help=T("save a machine under a name and check it. The password is asked for (or comes as the first line of stdin) and ends up only in NAME.key. Calling it again changes the address"))
     p.add_argument("name", metavar="NAME")
-    p.add_argument("address", metavar="ADRESSE")
-    p.add_argument("--shots", metavar="ORDNER", help="Ordner für Screenshots dieses Rechners (Standard: XPCTL_SHOTS)")
+    p.add_argument("address", metavar=T("ADDRESS"))
+    p.add_argument("--shots", metavar=T("FOLDER"), help=T("folder for screenshots of this machine (default: XPCTL_SHOTS)"))
     p.set_defaults(offline=cmd_init)
 
-    p = sub.add_parser("machines", help="gespeicherte Rechner und wann sie zuletzt erreichbar waren, ohne Netzzugriff")
+    p = sub.add_parser("machines", help=T("saved machines and when they were last reached, without touching the network"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(offline=cmd_machines)
 
-    sub.add_parser("ping", help="Verbindung und Anmeldung prüfen, zeigt Version und System des Servers").set_defaults(fn=cmd_ping)
+    sub.add_parser("ping", help=T("check connection and login, shows version and system of the server")).set_defaults(fn=cmd_ping)
 
-    p = sub.add_parser("bench", help="Dauer von Anmeldung, ping, ui, shot und Tempo von put und get messen. Vorher lock nehmen: "
-                       "eine Datei von 100 MB liegt kurz im Ordner des Servers, danach ist sie wieder weg")
-    p.add_argument("--mb", type=int, nargs="+", default=[1, 10, 100], metavar="N", help="Dateigrößen in MB (Standard 1 10 100)")
+    p = sub.add_parser("bench", help=T("measure how long login, ping, ui and shot take and how fast put and get are. Take the lock first: "
+                       "a file of 100 MB lies in the folder of the server for a short time and is deleted afterwards"))
+    p.add_argument("--mb", type=int, nargs="+", default=[1, 10, 100], metavar="N", help=T("file sizes in MB (default 1 10 100)"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_bench)
 
-    p = sub.add_parser("run", help="Befehl in der XP-Shell (cmd) ausführen, Ausgabe und Exit-Code kommen zurück")
+    p = sub.add_parser("run", help=T("run a command in the XP shell (cmd), output and exit code come back"))
     p.add_argument("--timeout", type=float, default=60)
     p.add_argument("--cwd")
-    p.add_argument("--detach", action="store_true", help="starten und nicht warten (GUI/Installer)")
+    p.add_argument("--detach", action="store_true", help=T("start it and do not wait (GUI/installer)"))
     p.add_argument("command", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmd_run)
 
-    p = sub.add_parser("start", help="Programm direkt starten, Job-Nummer und echte pid, Exit-Code und Ausgabe bleiben (Server v32)")
-    p.add_argument("--cwd", help="Arbeitsordner (Standard: Ordner der Exe)")
-    p.add_argument("--limit", type=_seconds, metavar="SEK", help="der Server beendet es nach so vielen Sekunden, auch wenn der Client weg ist (Server v37)")
+    p = sub.add_parser("start", help=T("start a program directly, job number and real pid, exit code and output are kept (server v32)"))
+    p.add_argument("--cwd", help=T("working folder (default: folder of the exe)"))
+    p.add_argument("--limit", type=_seconds, metavar=T("SEC"), help=T("the server ends it after so many seconds, even if the client is gone (server v37)"))
     p.add_argument("--json", action="store_true")
     p.add_argument("exe")
     p.add_argument("args", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmd_start)
 
-    p = sub.add_parser("job", help="gestartetes Programm: Zustand, Exit-Code, Laufzeit, Ausgabe; --kill beendet es mit allen Kindern")
-    p.add_argument("id", nargs="?", help="Job-Nummer aus start, z. B. j3")
-    p.add_argument("--list", action="store_true", help="alle Jobs")
+    p = sub.add_parser("job", help=T("started program: state, exit code, run time, output; --kill ends it with all its children"))
+    p.add_argument("id", nargs="?", help=T("job number from start, e.g. j3"))
+    p.add_argument("--list", action="store_true", help=T("all jobs"))
     p.add_argument("--kill", action="store_true")
-    p.add_argument("--tail", type=int, default=20, help="letzte N Zeilen der Ausgabe (Standard 20)")
+    p.add_argument("--tail", type=int, default=20, help=T("last N lines of the output (default 20)"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_job)
 
-    p = sub.add_parser("put", help="eine Datei auf den XP kopieren, mit Prüfsumme (ganze Ordner: sync)")
+    p = sub.add_parser("put", help=T("copy one file to the XP machine, with checksum (whole folders: sync)"))
     p.add_argument("local")
     p.add_argument("remote")
-    p.add_argument("--mkdir", action="store_true", help="Zielordner anlegen")
+    p.add_argument("--mkdir", action="store_true", help=T("create the target folder"))
     p.set_defaults(fn=cmd_put)
 
-    p = sub.add_parser("get", help="eine Datei vom XP holen, mit Prüfsumme (ganze Ordner: fetch)")
+    p = sub.add_parser("get", help=T("get one file from the XP machine, with checksum (whole folders: fetch)"))
     p.add_argument("remote")
     p.add_argument("local")
     p.set_defaults(fn=cmd_get)
 
     for name, fn, local_first in (("sync", cmd_sync, True), ("fetch", cmd_fetch, False)):
-        p = sub.add_parser(name, help="Ordner auf den XP bringen, nur was sich geändert hat (Server v34)" if local_first else
-                           "Ordner vom XP holen, nur was sich geändert hat (Server v34)")
+        p = sub.add_parser(name, help=T("bring a folder to the XP machine, only what changed (server v34)") if local_first else
+                           T("get a folder from the XP machine, only what changed (server v34)"))
         for a in ("local", "remote") if local_first else ("remote", "local"):
-            p.add_argument(a, help="Ordner hier" if a == "local" else r"Ordner auf dem XP, z. B. C:\Games\Spiel")
-        p.add_argument("--dry-run", action="store_true", help="nur zeigen, was sich ändern würde")
-        p.add_argument("--exclude", action="append", default=[], metavar="MUSTER",
-                       help="weglassen (mehrfach), z. B. *.pdb, .git, data/cache; --delete lässt es auf dem XP liegen")
+            p.add_argument(a, help=T("folder here") if a == "local" else T("folder on the XP machine, e.g. C:\\Games\\Game"))
+        p.add_argument("--dry-run", action="store_true", help=T("only show what would change"))
+        p.add_argument("--exclude", action="append", default=[], metavar=T("PATTERN"),
+                       help=T("leave out (repeatable), e.g. *.pdb, .git, data/cache; --delete keeps it on the XP machine"))
         if local_first:
-            p.add_argument("--delete", action="store_true", help="auf dem XP löschen, was hier nicht liegt")
+            p.add_argument("--delete", action="store_true", help=T("delete on the XP machine what is not here"))
         else:
-            p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+            p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
         p.set_defaults(fn=fn)
 
-    p = sub.add_parser("ui", help="Fenster und Controls als Text (billig, zuerst benutzen)")
-    p.add_argument("--hwnd", help="Controls dieses Fensters statt des Vordergrundfensters")
-    p.add_argument("--all", action="store_true", help="auch unsichtbare/leere Einträge")
+    p = sub.add_parser("ui", help=T("windows and controls as text (cheap, use it first)"))
+    p.add_argument("--hwnd", help=T("controls of this window instead of the foreground window"))
+    p.add_argument("--all", action="store_true", help=T("also invisible/empty entries"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_ui)
 
-    p = sub.add_parser("shot", help="Screenshot als PNG (Standard: halbe Größe)")
-    p.add_argument("--hwnd", help="nur dieses Fenster")
-    p.add_argument("--region", help="l,t,r,b in Bildschirmkoordinaten")
-    p.add_argument("--scale", type=float, help="Standard 0.5, mit --game 1")
-    p.add_argument("--full", action="store_true", help="volle Größe")
-    p.add_argument("--jpeg", type=int, nargs="?", const=90, metavar="1-100", help="JPEG statt PNG (ohne Zahl: 90)")
+    p = sub.add_parser("shot", help=T("screenshot as PNG (default: half size)"))
+    p.add_argument("--hwnd", help=T("only this window"))
+    p.add_argument("--region", help=T("l,t,r,b in screen coordinates"))
+    p.add_argument("--scale", type=float, help=T("default 0.5, with --game 1"))
+    p.add_argument("--full", action="store_true", help=T("full size"))
+    p.add_argument("--jpeg", type=int, nargs="?", const=90, metavar="1-100", help=T("JPEG instead of PNG (without a number: 90)"))
     way = p.add_mutually_exclusive_group()
-    way.add_argument("--game", action="store_true", help="Bild aus dem Spiel im Vordergrund, sonst Fehler")
-    way.add_argument("--gdi", action="store_true", help="immer den Bildschirm, auch wenn ein Spiel vorn ist")
+    way.add_argument("--game", action="store_true", help=T("picture from the game in the foreground, otherwise an error"))
+    way.add_argument("--gdi", action="store_true", help=T("always the screen, even if a game is in front"))
     p.add_argument("--out")
     p.set_defaults(fn=cmd_shot)
 
-    p = sub.add_parser("wait", help="blockieren, bis Fenster, Prozess, Datei, Logzeile oder FPS da sind (Server v31); "
-                       "mehrere Bedingungen: die erste, die zutrifft. Exit 0 erfüllt, 124 Timeout")
-    p.add_argument("--window", metavar="REGEX", help="sichtbares Fenster, Titel oder Exe passt (gibt das Handle aus)")
-    p.add_argument("--no-window", metavar="REGEX", help="kein solches Fenster (mehr)")
-    p.add_argument("--process", metavar="NAME", help="Prozess läuft (ganzer Name, .exe darf fehlen)")
-    p.add_argument("--exit", metavar="PID|NAME|JOB", help="Prozess oder Job (j3 aus start) ist beendet, gibt den Exit-Code aus")
-    p.add_argument("--file", metavar="PFAD", help="Datei ist da")
-    p.add_argument("--stable", type=float, metavar="SEK", help="zu --file: und seit so vielen Sekunden unverändert")
-    p.add_argument("--log", metavar="DATEI", help="Textdatei enthält --grep (auch schon vorhandene Zeilen zählen)")
-    p.add_argument("--grep", "-g", metavar="TEXT", help="zu --log: Teilstring (ohne Groß/klein) oder /regex/")
-    p.add_argument("--fps-above", type=float, metavar="N", help="laufendes Spiel schafft mehr als N FPS")
-    p.add_argument("--timeout", type=float, default=60, metavar="SEK")
+    p = sub.add_parser("wait", help=T("block until window, process, file, log line or FPS are there (server v31); several conditions: the first one that is met. Exit 0 met, 124 time-out"))
+    p.add_argument("--window", metavar="REGEX", help=T("visible window, title or exe matches (prints the handle)"))
+    p.add_argument("--no-window", metavar="REGEX", help=T("no such window (any more)"))
+    p.add_argument("--process", metavar="NAME", help=T("process is running (whole name, .exe may be left out)"))
+    p.add_argument("--exit", metavar="PID|NAME|JOB", help=T("process or job (j3 from start) has ended, prints the exit code"))
+    p.add_argument("--file", metavar=T("PATH"), help=T("file is there"))
+    p.add_argument("--stable", type=float, metavar=T("SEC"), help=T("with --file: and unchanged for so many seconds"))
+    p.add_argument("--log", metavar=T("FILE"), help=T("text file contains --grep (lines that are already there count too)"))
+    p.add_argument("--grep", "-g", metavar="TEXT", help=T("with --log: part of the text (ignoring case) or /regex/"))
+    p.add_argument("--fps-above", type=float, metavar="N", help=T("running game reaches more than N FPS"))
+    p.add_argument("--timeout", type=float, default=60, metavar=T("SEC"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_wait)
 
-    p = sub.add_parser("trial", help="Build auf den XP, starten, warten, Bilder, FPS, Logs, Absturzbericht, aufräumen (Server v37). "
-                       "Exit 0 nur bei passed", description="Einstellungen aus trial.json, Schalter gehen vor. Schlüssel und Beispiel: client/README.md")
+    p = sub.add_parser("trial", help=T("build to the XP machine, start, wait, pictures, FPS, logs, crash report, clean up (server v37). Exit 0 only for passed"), description=T("Settings from trial.json, flags win. Keys and example: client/README.md"))
     p.add_argument("file", nargs="?", metavar="trial.json")
-    for name, text in (("name", "Name im Ergebnis"), ("build", "lokaler Ordner mit dem Build"), ("remote", "eigener Ordner auf dem XP"),
-                       ("exe", "Programm im Build"), ("cwd", "Arbeitsordner auf dem XP"), ("owner", "Name in der Sperre"),
-                       ("out", "lokaler Ordner für die Ergebnisse (Standard: trials)")):
+    for name, text in (("name", T("name in the result")), ("build", T("local folder with the build")), ("remote", T("folder of its own on the XP machine")),
+                       ("exe", T("program in the build")), ("cwd", T("working folder on the XP machine")), ("owner", T("name in the lock")),
+                       ("out", T("local folder for the results (default: trials)"))):
         p.add_argument("--" + name, help=text)
-    for name, text in (("exclude", "nicht mitschicken"), ("fetch", "weitere Datei auf dem XP holen, voller Pfad")):
-        p.add_argument("--" + name, action="append", help=text + " (mehrfach)")
-    p.add_argument("--arg", action="append", dest="args", help="Argument des Programms, mit =: --arg=-window (mehrfach)")
-    p.add_argument("--shot", action="append", dest="shots", type=float, metavar="SEK", help="Bild so viele Sekunden nach dem Warten (mehrfach)")
-    for name, text in (("timeout", "längstes Warten"), ("seconds", "Laufzeit nach dem Warten"),
-                       ("close-timeout", "Zeit zum Beenden"), ("minutes", "Minuten der Sperre zusätzlich zum Lauf")):
+    for name, text in (("exclude", T("do not send")), ("fetch", T("fetch another file from the XP machine, full path"))):
+        p.add_argument("--" + name, action="append", help=text + T(" (repeatable)"))
+    p.add_argument("--arg", action="append", dest="args", help=T("argument of the program, with =: --arg=-window (repeatable)"))
+    p.add_argument("--shot", action="append", dest="shots", type=float, metavar=T("SEC"), help=T("picture so many seconds after the wait (repeatable)"))
+    for name, text in (("timeout", T("longest wait")), ("seconds", T("run time after the wait")),
+                       ("close-timeout", T("time to end")), ("minutes", T("minutes of the lock on top of the run"))):
         p.add_argument("--" + name, type=float, help=text)
-    p.add_argument("--end", choices=("close", "exit", "kill"), help="close: Fenster schließen, exit: endet selbst, kill: sofort")
-    p.add_argument("--keep", action="store_true", help="Ordner auf dem XP liegen lassen")
+    p.add_argument("--end", choices=("close", "exit", "kill"), help=T("close: close the window, exit: ends by itself, kill: at once"))
+    p.add_argument("--keep", action="store_true", help=T("leave the folder on the XP machine"))
     for name, kind in (("window", str), ("no-window", str), ("process", str), ("file", str), ("stable", float), ("log", str),
                        ("grep", str), ("fps-above", float)):
-        p.add_argument("--wait-" + name, type=kind, help="wie wait --" + name)
-    p.add_argument("--json", action="store_true", help="result.json auch ausgeben")
+        p.add_argument("--wait-" + name, type=kind, help=T("like wait --") + name)
+    p.add_argument("--json", action="store_true", help=T("print result.json too"))
     p.set_defaults(fn=cmd_trial)
 
-    p = sub.add_parser("click", help="Mausklick auf Bildschirmkoordinaten")
+    p = sub.add_parser("click", help=T("mouse click at screen coordinates"))
     p.add_argument("x", type=int)
     p.add_argument("y", type=int)
     p.add_argument("--right", action="store_true")
     p.add_argument("--double", action="store_true")
-    p.add_argument("--move", action="store_true", help="nur bewegen")
+    p.add_argument("--move", action="store_true", help=T("only move"))
     p.set_defaults(fn=cmd_click)
 
-    p = sub.add_parser("press", help="Button auslösen: per hwnd oder --label (zeigt danach den nächsten Dialog)")
+    p = sub.add_parser("press", help=T("trigger a button: by hwnd or --label (then shows the next dialog)"))
     p.add_argument("hwnd", nargs="?")
-    p.add_argument("--label", help='Beschriftung, z.B. "Weiter >" (& und Groß/klein egal)')
-    p.add_argument("--window", help="Regex auf Fenstertitel oder Exe")
-    p.add_argument("--wait", type=float, default=3, help="Sekunden bis zur Anzeige des nächsten Dialogs")
+    p.add_argument("--label", help=T("caption, e.g. \"Next >\" (& and case do not matter)"))
+    p.add_argument("--window", help=T("regex on window title or exe"))
+    p.add_argument("--wait", type=float, default=3, help=T("seconds until the next dialog is shown"))
     p.set_defaults(fn=cmd_press)
 
     # Spiele-Werkzeuge (Server v6)
-    p = sub.add_parser("lnk", help="Verknüpfungen: show | make | launcher | icon | style")
+    p = sub.add_parser("lnk", help=T("shortcuts: show | make | launcher | icon | style"))
     ls = p.add_subparsers(dest="action", required=True)
-    q = ls.add_parser("show", help="Ziel, Argumente, Ordner, Icon, Fensterart")
-    q.add_argument("names", nargs="+", help="Name (eindeutiger Anfang) oder voller .lnk-Pfad")
-    q = ls.add_parser("make", help="Verknüpfung ohne CD anlegen/ändern, danach einsortieren")
+    q = ls.add_parser("show", help=T("target, arguments, folder, icon, window style"))
+    q.add_argument("names", nargs="+", help=T("name (unique beginning) or full .lnk path"))
+    q = ls.add_parser("make", help=T("create/change a shortcut without a CD, then sort it in"))
     q.add_argument("name")
     q.add_argument("target")
     q.add_argument("--args", default="")
-    q.add_argument("--dir", help="Arbeitsordner (Standard: Ordner des Ziels)")
-    q.add_argument("--icon", help="Datei,Index")
-    q.add_argument("--folder", help="Gruppenordner direkt (sonst nach der Gruppendatei, XPCTL_GROUPS)")
+    q.add_argument("--dir", help=T("working folder (default: folder of the target)"))
+    q.add_argument("--icon", help=T("file,index"))
+    q.add_argument("--folder", help=T("group folder directly (otherwise by the group file, XPCTL_GROUPS)"))
     q.add_argument("--no-group", action="store_true")
-    q = ls.add_parser("launcher", help="Starter: mountet IMAGE auf G: und startet EXE (launch.vbs)")
+    q = ls.add_parser("launcher", help=T("launcher: mounts IMAGE on G: and starts EXE (launch.vbs)"))
     q.add_argument("name")
-    q.add_argument("image", help="Pfad des Images aus Sicht des XP-Rechners (lokal oder UNC)")
-    q.add_argument("dir", help="Spielordner")
-    q.add_argument("exe", help="Exe relativ zum Spielordner")
-    q.add_argument("--icon", help="Datei,Index (Standard: Spiel-Exe)")
+    q.add_argument("image", help=T("path of the image as the XP machine sees it (local or UNC)"))
+    q.add_argument("dir", help=T("game folder"))
+    q.add_argument("exe", help=T("exe relative to the game folder"))
+    q.add_argument("--icon", help=T("file,index (default: exe of the game)"))
     q.add_argument("--folder")
     q.add_argument("--no-group", action="store_true")
-    q = ls.add_parser("icon", help="Icon setzen")
+    q = ls.add_parser("icon", help=T("set the icon"))
     q.add_argument("name")
-    q.add_argument("icon", help="Datei,Index")
-    q = ls.add_parser("style", help="Fensterart")
+    q.add_argument("icon", help=T("file,index"))
+    q = ls.add_parser("style", help=T("window style"))
     q.add_argument("name")
     q.add_argument("show", choices=["normal", "max", "min"])
     p.set_defaults(fn=cmd_lnk)
 
-    p = sub.add_parser("desk", help="Desktop-Gruppen: list | move | foldericon | group | ungroup")
+    p = sub.add_parser("desk", help=T("desktop groups: list | move | foldericon | group | ungroup"))
     ds = p.add_subparsers(dest="action", required=True)
-    q = ds.add_parser("list", help="Gruppenordner und ihre Verknüpfungen")
+    q = ds.add_parser("list", help=T("group folders and their shortcuts"))
     q.add_argument("filter", nargs="?")
-    q = ds.add_parser("move", help='in Gruppenordner, "-" = zurück auf den Desktop')
+    q = ds.add_parser("move", help=T("into a group folder, \"-\" = back to the desktop"))
     q.add_argument("name")
     q.add_argument("folder")
-    q = ds.add_parser("foldericon", help='Datei,Index oder "@<Verknüpfung>"')
+    q = ds.add_parser("foldericon", help=T("file,index or \"@<shortcut>\""))
     q.add_argument("folder")
     q.add_argument("icon")
-    q = ds.add_parser("group", help="nach Gruppendatei einsortieren (--map oder XPCTL_GROUPS), Ordner-Icons setzen")
-    q.add_argument("--map", help="lokale Zuordnungsdatei (Standard: XPCTL_GROUPS)")
-    ds.add_parser("ungroup", help="alles aus den Gruppenordnern zurück auf den Desktop")
+    q = ds.add_parser("group", help=T("sort in by the group file (--map or XPCTL_GROUPS), set folder icons"))
+    q.add_argument("--map", help=T("local group file (default: XPCTL_GROUPS)"))
+    ds.add_parser("ungroup", help=T("everything from the group folders back to the desktop"))
     p.set_defaults(fn=cmd_desk)
 
-    p = sub.add_parser("deskpos", help="Desktop-Icons verschieben: list | move | grid | row")
+    p = sub.add_parser("deskpos", help=T("move desktop icons: list | move | grid | row"))
     ps = p.add_subparsers(dest="action", required=True)
-    ps.add_parser("list", help="Icons mit ihrer Position")
-    q = ps.add_parser("move", help="Pixel")
+    ps.add_parser("list", help=T("icons with their position"))
+    q = ps.add_parser("move", help=T("pixels"))
     q.add_argument("name")
     q.add_argument("x", type=int)
     q.add_argument("y", type=int)
-    q = ps.add_parser("grid", help="Raster, negativ = von rechts/unten")
+    q = ps.add_parser("grid", help=T("grid, negative = from the right/bottom"))
     q.add_argument("name")
     q.add_argument("col", type=int)
     q.add_argument("row", type=int)
-    q = ps.add_parser("row", help="Namen der Reihe nach in eine Zeile, --rest = alle außer System-Icons")
+    q = ps.add_parser("row", help=T("names one after another in a row, --rest = all but the system icons"))
     q.add_argument("row", type=int)
     q.add_argument("names", nargs="*")
     q.add_argument("--rest", action="store_true")
     p.set_defaults(fn=cmd_deskpos)
 
-    p = sub.add_parser("mount", help="Image per Alcohol einhängen (verweigert, wenn ein Spiel vorne läuft)")
+    p = sub.add_parser("mount", help=T("mount an image with Alcohol (refused while a game runs in front)"))
     p.add_argument("image")
-    p.add_argument("--drive", help="virtuelles Laufwerk (Standard: image_drive des Servers)")
+    p.add_argument("--drive", help=T("virtual drive (default: image_drive of the server)"))
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_mount)
 
-    p = sub.add_parser("unmount", help="Alcohol-Laufwerk leeren")
-    p.add_argument("--drive", help="virtuelles Laufwerk (Standard: image_drive des Servers)")
+    p = sub.add_parser("unmount", help=T("empty the Alcohol drive"))
+    p.add_argument("--drive", help=T("virtual drive (default: image_drive of the server)"))
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_unmount)
 
-    p = sub.add_parser("eject", help="physisches Laufwerk auswerfen")
-    p.add_argument("--drive", help="Laufwerk (Standard: cd_drive des Servers oder erstes CD-Laufwerk)")
-    p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+    p = sub.add_parser("eject", help=T("eject a physical drive"))
+    p.add_argument("--drive", help=T("drive (default: cd_drive of the server or the first CD drive)"))
+    p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
     p.set_defaults(fn=cmd_eject)
 
-    p = sub.add_parser("ripiso", help="ungeschützte CD 1:1 als ISO lesen (geschützte: Alcohol MDF/MDS)")
-    p.add_argument("target", help="Zieldatei auf dem XP-Rechner, z. B. Ordner\\Spiel.iso")
-    p.add_argument("--drive", help="CD-Laufwerk (Standard wie bei eject)")
-    p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+    p = sub.add_parser("ripiso", help=T("read an unprotected CD 1:1 as ISO (protected ones: Alcohol MDF/MDS)"))
+    p.add_argument("target", help=T("target file on the XP machine, e.g. folder\\Game.iso"))
+    p.add_argument("--drive", help=T("CD drive (default as for eject)"))
+    p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
     p.set_defaults(fn=cmd_ripiso)
 
-    p = sub.add_parser("ini", help="Wert in INI/CONF lesen oder setzen (Sicherung .xpctl-bak), mehrere Dateien möglich")
+    p = sub.add_parser("ini", help=T("read or set a value in INI/CONF (backup .xpctl-bak), several files possible"))
     p.add_argument("key")
     p.add_argument("files", nargs="+")
     p.add_argument("--section", "-s")
-    p.add_argument("--value", "-v", help="ohne: nur lesen")
+    p.add_argument("--value", "-v", help=T("without it: only read"))
     p.set_defaults(fn=cmd_ini)
 
-    p = sub.add_parser("nv", help="globale NVIDIA-3D-Einstellung lesen/setzen (vsync app|on|off, triplebuffer on|off, prerender N, "
-                       "aa app|override|enhance, aamethod none|2x|2xq|4x|8x|16x, af app|user, aflevel 1-16; aa/af ab Server v20)")
+    p = sub.add_parser("nv", help=T("read/set a global NVIDIA 3D setting (vsync app|on|off, triplebuffer on|off, prerender N, aa app|override|enhance, aamethod none|2x|2xq|4x|8x|16x, af app|user, aflevel 1-16; aa/af from server v20)"))
     p.add_argument("setting", nargs="?", choices=["vsync", "triplebuffer", "prerender", "aa", "aamethod", "af", "aflevel"])
     p.add_argument("value", nargs="?")
     p.set_defaults(fn=cmd_nv)
 
-    p = sub.add_parser("toc", help="Spuren der CD (Daten/Audio, Länge)")
+    p = sub.add_parser("toc", help=T("tracks of the CD (data/audio, length)"))
     p.add_argument("--drive", default="E:")
-    p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+    p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
     p.set_defaults(fn=cmd_toc)
 
-    p = sub.add_parser("ripcd", help="CD mit Audiospuren als CUE + ISO/BIN je Spur (Mixed-Mode, DOSBox)")
-    p.add_argument("folder", help=r"Zielordner, z.B. C:\Rips\Bleifuss")
-    p.add_argument("name", help="Dateiname ohne Endung")
+    p = sub.add_parser("ripcd", help=T("CD with audio tracks as CUE + ISO/BIN per track (mixed mode, DOSBox)"))
+    p.add_argument("folder", help=T("target folder, e.g. C:\\Rips\\Bleifuss"))
+    p.add_argument("name", help=T("file name without extension"))
     p.add_argument("--drive", default="E:")
-    p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+    p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
     p.set_defaults(fn=cmd_ripcd)
 
-    p = sub.add_parser("pesec", help="PE-Sektionen einer Exe (stxt774/stxt371 = SafeDisc 2+, .securom)")
+    p = sub.add_parser("pesec", help=T("PE sections of an exe (stxt774/stxt371 = SafeDisc 2+, .securom)"))
     p.add_argument("paths", nargs="+")
     p.set_defaults(fn=cmd_pesec)
 
-    p = sub.add_parser("driver", help="Geräte auflisten, INF-Treiber installieren (Logo-Dialog per press)")
+    p = sub.add_parser("driver", help=T("list devices, install INF drivers (logo dialog with press)"))
     p.add_argument("action", choices=["list", "install"])
-    p.add_argument("target", nargs="?", help="list: Filter (Teilstring von ID/Name), install: INF-Pfad auf dem XP")
-    p.add_argument("--hwid", help="nur diese Hardware-ID (Standard: alle angeschlossenen, die in der INF stehen)")
+    p.add_argument("target", nargs="?", help=T("list: filter (part of ID/name), install: INF path on the XP machine"))
+    p.add_argument("--hwid", help=T("only this hardware ID (default: all connected ones that are in the INF)"))
     p.set_defaults(fn=cmd_driver)
 
-    p = sub.add_parser("games", help="Spiele-Icons mit Exe-Version, GOG-Info, Uninstall-Eintrag")
-    p.add_argument("filter", nargs="?", help="Teil des Icon-Namens")
-    p.add_argument("--json", help="Rohdaten als JSON in diese Datei (md5/Größe für neue Datenbank-Einträge)")
-    p.add_argument("--db", help="Versionsdatenbank (Standard: game-versions.json neben xpctl.py)")
+    p = sub.add_parser("games", help=T("game icons with exe version, GOG info, uninstall entry"))
+    p.add_argument("filter", nargs="?", help=T("part of the icon name"))
+    p.add_argument("--json", help=T("raw data as JSON into this file (md5/size for new database entries)"))
+    p.add_argument("--db", help=T("version database (default: game-versions.json next to xpctl.py)"))
     p.add_argument("--gog-ssh", action="store_true",
-                   help="GOG-Version aus den Setup-Dateinamen auf einem SSH-Host ergänzen (XPCTL_GOG_SSH, XPCTL_GOG_DIR)")
+                   help=T("add the GOG version from the setup file names on an SSH host (XPCTL_GOG_SSH, XPCTL_GOG_DIR)"))
     p.set_defaults(fn=cmd_games)
 
-    p = sub.add_parser("gamecheck", help="bekannte Spiele: installierte und neueste Version (Server v17)")
-    p.add_argument("--alle", action="store_true", help="auch aktuelle und unbekannte zeigen")
-    p.add_argument("--fast", action="store_true", help="ohne md5, nur Exe-Name und Größe")
-    p.add_argument("--push-db", action="store_true", help="vorher client/game-versions.json neben xpserver.exe legen")
+    p = sub.add_parser("gamecheck", help=T("known games: installed and latest version (server v17)"))
+    p.add_argument("--all", "--alle", dest="alle", action="store_true", help=T("also show current and unknown ones"))
+    p.add_argument("--fast", action="store_true", help=T("without md5, only exe name and size"))
+    p.add_argument("--push-db", action="store_true", help=T("first put client/game-versions.json next to xpserver.exe"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_gamecheck)
 
-    p = sub.add_parser("crash", help="warum ein Programm gestorben ist: Ereignisse, Dr. Watson, Dump, Exit-Code, fehlende DLLs (Server v35)")
-    p.add_argument("--since", default="1d", metavar="ZEIT", help="30s, 10m, 2h, 1d oder 'YYYY-MM-DD hh:mm' (Uhr des XP, Standard 1d)")
-    p.add_argument("--exe", metavar="NAME", help="nur dieses Programm, Name oder Pfad (mit Pfad auch ohne Absturz die Importe prüfen)")
+    p = sub.add_parser("crash", help=T("why a program died: events, Dr. Watson, dump, exit code, missing DLLs (server v35)"))
+    p.add_argument("--since", default="1d", metavar=T("TIME"), help=T("30s, 10m, 2h, 1d or 'YYYY-MM-DD hh:mm' (clock of the XP machine, default 1d)"))
+    p.add_argument("--exe", metavar="NAME", help=T("only this program, name or path (with a path the imports are checked even without a crash)"))
     p.add_argument("--json", action="store_true")
     g = p.add_mutually_exclusive_group()
-    g.add_argument("--get", metavar="ORDNER", help="Dump in diesen Ordner holen")
-    g.add_argument("--setup", action="store_true", help="Dr. Watson als Debugger, Dumps nach C:\\xpctl\\dumps")
-    g.add_argument("--undo", action="store_true", help="die Registry-Werte von vor --setup zurückschreiben")
+    g.add_argument("--get", metavar=T("FOLDER"), help=T("fetch the dump into this folder"))
+    g.add_argument("--setup", action="store_true", help=T("Dr. Watson as debugger, dumps go to C:\\xpctl\\dumps"))
+    g.add_argument("--undo", action="store_true", help=T("write back the registry values from before --setup"))
     p.set_defaults(fn=cmd_crash)
 
-    p = sub.add_parser("ls", help="Dateien mit Größe/Datum (statt run dir)")
+    p = sub.add_parser("ls", help=T("files with size/date (instead of run dir)"))
     p.add_argument("path")
-    p.add_argument("-r", "--recurse", type=int, nargs="?", const=-1, help="Tiefe, ohne Zahl = alles")
-    p.add_argument("-p", "--pattern", nargs="+", help="Dateimuster, z.B. *.exe *.iso")
-    p.add_argument("--files", action="store_true", help="nur Dateien")
+    p.add_argument("-r", "--recurse", type=int, nargs="?", const=-1, help=T("depth, without a number = everything"))
+    p.add_argument("-p", "--pattern", nargs="+", help=T("file patterns, e.g. *.exe *.iso"))
+    p.add_argument("--files", action="store_true", help=T("only files"))
     p.add_argument("--limit", type=int, default=2000)
-    p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+    p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
     p.set_defaults(fn=cmd_ls)
 
-    p = sub.add_parser("cat", help="Textdatei lesen/filtern (statt run type/findstr)")
+    p = sub.add_parser("cat", help=T("read/filter a text file (instead of run type/findstr)"))
     p.add_argument("path")
-    p.add_argument("-g", "--grep", help="Teilstring (ohne Groß/klein) oder /regex/")
+    p.add_argument("-g", "--grep", help=T("part of the text (ignoring case) or /regex/"))
     p.add_argument("--head", type=int)
     p.add_argument("--tail", type=int)
     p.set_defaults(fn=cmd_cat)
 
-    p = sub.add_parser("ps", help="Prozesse (statt run tasklist|findstr)")
+    p = sub.add_parser("ps", help=T("processes (instead of run tasklist|findstr)"))
     p.add_argument("filter", nargs="?")
-    p.add_argument("--cmdline", action="store_true", help="Befehlszeilen (wmic)")
+    p.add_argument("--cmdline", action="store_true", help=T("command lines (wmic)"))
     p.set_defaults(fn=cmd_ps)
 
-    p = sub.add_parser("kill", help="Prozesse beenden (statt run taskkill), prüft danach")
-    p.add_argument("targets", nargs="+", help="PID oder exakter Name (xcopy.exe)")
+    p = sub.add_parser("kill", help=T("end processes (instead of run taskkill), checks afterwards"))
+    p.add_argument("targets", nargs="+", help=T("PID or exact name (xcopy.exe)"))
     p.add_argument("--tree", action="store_true")
-    p.add_argument("--force", action="store_true", help="auch Explorer/Python/Systemprozesse")
+    p.add_argument("--force", action="store_true", help=T("also Explorer/Python/system processes"))
     p.set_defaults(fn=cmd_kill)
 
-    p = sub.add_parser("hash", help="md5/sha1 von Dateien auf dem XP")
+    p = sub.add_parser("hash", help=T("md5/sha1 of files on the XP machine"))
     p.add_argument("paths", nargs="+")
     p.add_argument("--sha1", action="store_true")
     p.set_defaults(fn=cmd_hash)
 
-    p = sub.add_parser("copy", help="Datei/Ordner kopieren, unlesbare Dateien melden (statt run copy/xcopy)")
+    p = sub.add_parser("copy", help=T("copy a file/folder, report unreadable files (instead of run copy/xcopy)"))
     p.add_argument("src")
-    p.add_argument("dst", help=r"Ziel, mit \ am Ende = in den Ordner")
-    p.add_argument("--verify", action="store_true", help="md5 Quelle/Ziel vergleichen")
-    p.add_argument("--force", action="store_true", help="schreibgeschützte Zieldateien überschreiben (CD-Installationen)")
+    p.add_argument("dst", help=T("target, with \\ at the end = into the folder"))
+    p.add_argument("--verify", action="store_true", help=T("compare md5 of source and target"))
+    p.add_argument("--force", action="store_true", help=T("overwrite read-only target files (installs from CD)"))
     p.set_defaults(fn=cmd_copy)
 
-    p = sub.add_parser("rm", help="löschen (ohne --force nur in rm_roots der Server-Konfiguration und auf den Desktops)")
+    p = sub.add_parser("rm", help=T("delete (without --force only in rm_roots of the server config and on the desktops)"))
     p.add_argument("paths", nargs="+")
     p.add_argument("-r", "--recurse", action="store_true")
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_rm)
 
-    p = sub.add_parser("disc", help="CD prüfen: Label, Kopierschutz-Dateien, PE-Sektionen")
-    p.add_argument("drive", nargs="?", help="CD-Laufwerk (Standard wie bei eject)")
-    p.add_argument("--db", help="Kopierschutz-Datenbank (Standard: disc-protection.json neben xpctl.py)")
-    p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+    p = sub.add_parser("disc", help=T("check a CD: label, copy protection files, PE sections"))
+    p.add_argument("drive", nargs="?", help=T("CD drive (default as for eject)"))
+    p.add_argument("--db", help=T("copy protection database (default: disc-protection.json next to xpctl.py)"))
+    p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
     p.set_defaults(fn=cmd_disc)
 
-    p = sub.add_parser("ver", help="Version/Größe/Datum/md5 von Exe- und DLL-Dateien")
+    p = sub.add_parser("ver", help=T("version/size/date/md5 of exe and DLL files"))
     p.add_argument("paths", nargs="+")
     p.set_defaults(fn=cmd_ver)
 
-    p = sub.add_parser("install", help="Installer still ausführen (Inno/NSIS/MSI erkannt), GOG-EULA automatisch, Log prüfen")
-    p.add_argument("setup", help=r"z.B. \\server\share\setup_x.exe")
-    p.add_argument("dir", help=r"Ziel, z.B. C:\Games\Spiel (muss leer sein, sonst --force)")
+    p = sub.add_parser("install", help=T("run an installer silently (detects Inno/NSIS/MSI), GOG EULA automatically, check the log"))
+    p.add_argument("setup", help=T("e.g. \\\\server\\share\\setup_x.exe"))
+    p.add_argument("dir", help=T("target, e.g. C:\\Games\\Game (must be empty, otherwise --force)"))
     p.add_argument("--kind", default="auto", choices=["auto", "inno", "nsis", "msi"])
     p.add_argument("--lang", default="german")
-    p.add_argument("--args", default="", help="zusätzliche Installer-Argumente")
-    p.add_argument("--force", action="store_true", help="auch in nicht leeren Zielordner")
+    p.add_argument("--args", default="", help=T("additional installer arguments"))
+    p.add_argument("--force", action="store_true", help=T("also into a target folder that is not empty"))
     p.add_argument("--timeout", type=float, default=1800)
-    p.add_argument("--detect", action="store_true", help="nur Installer-Typ anzeigen")
+    p.add_argument("--detect", action="store_true", help=T("only show the type of the installer"))
     p.set_defaults(fn=cmd_install)
 
-    p = sub.add_parser("uninstall", help="Programm deinstallieren (Uninstall-Eintrag), Dialoge danach per press")
-    p.add_argument("name", help="Teil von Anzeigename oder Schlüssel")
-    p.add_argument("--run", action="store_true", help="Deinstaller starten (sonst nur anzeigen)")
+    p = sub.add_parser("uninstall", help=T("uninstall a program (uninstall entry), its dialogs afterwards with press"))
+    p.add_argument("name", help=T("part of display name or key"))
+    p.add_argument("--run", action="store_true", help=T("start the uninstaller (otherwise only show it)"))
     p.set_defaults(fn=cmd_uninstall)
 
-    p = sub.add_parser("setupapi", help="letzte Treiberinstallationen aus setupapi.log")
+    p = sub.add_parser("setupapi", help=T("last driver installations from setupapi.log"))
     p.add_argument("-g", "--grep")
     p.add_argument("--last", type=int, default=5)
     p.set_defaults(fn=cmd_setupapi)
 
-    p = sub.add_parser("vol", help="Datenträgerbezeichnung der Laufwerke")
+    p = sub.add_parser("vol", help=T("volume labels of the drives"))
     p.add_argument("drives", nargs="*")
-    p.add_argument("--force", action="store_true", help="auch wenn ein Alcohol-Assistent offen ist")
+    p.add_argument("--force", action="store_true", help=T("even if an Alcohol wizard is open"))
     p.set_defaults(fn=cmd_vol)
 
-    p = sub.add_parser("settext", help="Text direkt in ein Edit-Control schreiben")
+    p = sub.add_parser("settext", help=T("write text directly into an edit control"))
     p.add_argument("hwnd")
     p.add_argument("text")
     p.set_defaults(fn=cmd_settext)
 
-    p = sub.add_parser("type", help="Text tippen (an das Fenster mit Fokus)")
+    p = sub.add_parser("type", help=T("type text (into the window with the focus)"))
     p.add_argument("text")
     p.set_defaults(fn=cmd_type)
 
-    p = sub.add_parser("key", help="Tasten, z.B. ENTER TAB ALT+F4 CTRL+A")
+    p = sub.add_parser("key", help=T("keys, e.g. ENTER TAB ALT+F4 CTRL+A"))
     p.add_argument("keys", nargs="+")
     p.set_defaults(fn=cmd_key)
 
-    p = sub.add_parser("focus", help="Fenster nach vorne")
+    p = sub.add_parser("focus", help=T("bring a window to the front"))
     p.add_argument("hwnd")
     p.set_defaults(fn=cmd_focus)
 
-    p = sub.add_parser("close", help="WM_CLOSE an ein Fenster")
+    p = sub.add_parser("close", help=T("WM_CLOSE to a window"))
     p.add_argument("hwnd")
     p.set_defaults(fn=cmd_close)
 
-    p = sub.add_parser("win", help="Fenster verschieben (move) oder als Gitter anordnen (tile)")
+    p = sub.add_parser("win", help=T("move a window (move) or arrange windows in a grid (tile)"))
     ws = p.add_subparsers(dest="action", required=True)
-    q = ws.add_parser("move", help="HWND X Y BREITE HÖHE (Bildschirmpixel)")
+    q = ws.add_parser("move", help=T("HWND X Y WIDTH HEIGHT (screen pixels)"))
     q.add_argument("hwnd")
     for k in ("x", "y", "w", "h"):
         q.add_argument(k, type=int)
-    q = ws.add_parser("tile", help="alle Fenster, deren Titel auf REGEX passt, nach Titel sortiert im Gitter")
-    q.add_argument("title", help="Regex auf den Fenstertitel")
-    q.add_argument("--exe", help="nur Fenster dieses Prozesses, z.B. Explorer.EXE")
-    q.add_argument("--cols", type=int, default=0, help="Spalten (Standard: Wurzel der Anzahl)")
-    q.add_argument("--gap", type=int, default=0, help="Abstand in Pixeln")
-    q.add_argument("--taskbar", type=int, default=30, help="unten freilassen (Taskleiste)")
+    q = ws.add_parser("tile", help=T("all windows whose title matches REGEX, sorted by title in a grid"))
+    q.add_argument("title", help=T("regex on the window title"))
+    q.add_argument("--exe", help=T("only windows of this process, e.g. Explorer.EXE"))
+    q.add_argument("--cols", type=int, default=0, help=T("columns (default: square root of the count)"))
+    q.add_argument("--gap", type=int, default=0, help=T("gap in pixels"))
+    q.add_argument("--taskbar", type=int, default=30, help=T("keep free at the bottom (taskbar)"))
     p.set_defaults(fn=cmd_win)
 
-    p = sub.add_parser("updates", help="installierte Hotfixes/Updates, SP-Stand, POSReady")
-    p.add_argument("--grep", help="Filter (Teilstring, ohne Groß/Klein)")
+    p = sub.add_parser("updates", help=T("installed hotfixes/updates, service pack, POSReady"))
+    p.add_argument("--grep", help=T("filter (part of the text, ignoring case)"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_updates)
 
-    p = sub.add_parser("programs", help="installierte Programme (ohne Updates)")
-    p.add_argument("--all", action="store_true", help="auch Updates und Systemkomponenten")
-    p.add_argument("--grep", help="Filter (Name, Hersteller, Version)")
+    p = sub.add_parser("programs", help=T("installed programs (without updates)"))
+    p.add_argument("--all", action="store_true", help=T("also updates and system components"))
+    p.add_argument("--grep", help=T("filter (name, publisher, version)"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_programs)
 
-    p = sub.add_parser("sysinfo", help="Windows, CPU, RAM, Laufwerke, IE, DirectX, .NET")
+    p = sub.add_parser("sysinfo", help=T("Windows, CPU, RAM, drives, IE, DirectX, .NET"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_sysinfo)
 
-    p = sub.add_parser("temps", help="Temperaturen: ACPI, SMART, NVIDIA, HWiNFO, SpeedFan (xpserver.exe)")
-    p.add_argument("--source", action="append", metavar="QUELLE",
-                   help="nur diese Quelle(n), kommagetrennt oder mehrfach: " + ", ".join(TEMP_SOURCES))
+    p = sub.add_parser("temps", help=T("temperatures: ACPI, SMART, NVIDIA, HWiNFO, SpeedFan (xpserver.exe)"))
+    p.add_argument("--source", action="append", metavar=T("SOURCE"),
+                   help=T("only this source, separated by commas or repeated: ") + ", ".join(TEMP_SOURCES))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_temps)
 
-    p = sub.add_parser("fps", help="FPS des laufenden Spiels live anzeigen (FPS-Anzeige von xpserver, ab v25)")
-    p.add_argument("--once", action="store_true", help="nur einmal abfragen")
+    p = sub.add_parser("fps", help=T("show the FPS of the running game live (FPS counter of xpserver, from v25)"))
+    p.add_argument("--once", action="store_true", help=T("ask only once"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_fps)
 
-    p = sub.add_parser("uxtheme", help="uxtheme.dll: Signaturprüfung für Visual Styles abschalten (XP SP3, Server v26)")
+    p = sub.add_parser("uxtheme", help=T("uxtheme.dll: switch off the signature check for visual styles (XP SP3, server v26)"))
     p.add_argument("action", nargs="?", default="status", choices=["status", "patch", "restore"],
-                   help="status (nur lesen, Standard), patch (Original sichern, patchen, wirksam nach Neustart), restore (Original zurück)")
+                   help=T("status (only read, default), patch (back up the original, patch, active after a restart), restore (original back)"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_uxtheme)
 
-    p = sub.add_parser("visualstyle", help="Visual Style (.msstyles) anwenden, ohne Abmelden (Server v27)")
+    p = sub.add_parser("visualstyle", help=T("apply a visual style (.msstyles) without logging off (server v27)"))
     p.add_argument("action", nargs="?", default="status", choices=["status", "apply", "restore-previous", "classic"],
-                   help="status (nur lesen, Standard), apply PFAD, restore-previous (Stand vor dem letzten Anwenden), classic (Visual Styles aus)")
-    p.add_argument("path", nargs="?", help="apply: Pfad der .msstyles auf dem XP-Rechner")
-    p.add_argument("--color", default="NormalColor", help="Farbschema (Standard NormalColor)")
-    p.add_argument("--size", default="NormalSize", help="Größe (Standard NormalSize)")
+                   help=T("status (only read, default), apply PATH, restore-previous (state before the last apply), classic (visual styles off)"))
+    p.add_argument("path", nargs="?", help=T("apply: path of the .msstyles on the XP machine"))
+    p.add_argument("--color", default="NormalColor", help=T("color scheme (default NormalColor)"))
+    p.add_argument("--size", default="NormalSize", help=T("size (default NormalSize)"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_visualstyle)
 
-    p = sub.add_parser("saves", help="Spielstände und Profile lesen und ändern (pro Spiel und Exe-Version)")
-    p.add_argument("game", nargs="?", help="Spiel-Id (z. B. nfsu), 'formats', 'backup', 'restore' oder 'target'; ohne: Übersicht")
-    p.add_argument("action", nargs="?", help="show, set, repair, backup (oder direkt ein Profilname)")
+    p = sub.add_parser("saves", help=T("read and change save games and profiles (per game and exe version)"))
+    p.add_argument("game", nargs="?", help=T("game id (e.g. nfsu), 'formats', 'backup', 'restore' or 'target'; without: overview"))
+    p.add_argument("action", nargs="?", help=T("show, set, repair, backup (or directly a profile name)"))
     p.add_argument("profile", nargs="?")
-    p.add_argument("assign", nargs="*", metavar="FELD=WERT")
+    p.add_argument("assign", nargs="*", metavar=T("FIELD=VALUE"))
     p.add_argument("--json", action="store_true")
-    p.add_argument("--dry-run", action="store_true", help="nur zeigen, was sich ändern würde")
+    p.add_argument("--dry-run", action="store_true", help=T("only show what would change"))
     p.add_argument("--force", action="store_true",
-                   help="auch schreiben, wenn das Spiel läuft (Hauptmenü, Profil nicht geladen); "
-                        "Spiele, die ihre Dateien selbst neu schreiben (NFSU), lehnen das ab")
-    p.add_argument("--to", metavar="ORDNER",
-                   help="backup/restore: anderer Zielordner auf dem XP-Rechner nur für diesen Lauf (muss es geben)")
-    p.add_argument("--list", action="store_true", help="backup: nur zeigen, welche Spiele und Ordner gesichert würden")
-    p.add_argument("--no-dialog", action="store_true", help="backup: kein Fortschrittsfenster auf dem XP-Rechner")
+                   help=T("write even while the game is running (main menu, profile not loaded); games that rewrite their files themselves (NFSU) refuse this"))
+    p.add_argument("--to", metavar=T("FOLDER"),
+                   help=T("backup/restore: another target folder on the XP machine, only for this run (must exist)"))
+    p.add_argument("--list", action="store_true", help=T("backup: only show which games and folders would be backed up"))
+    p.add_argument("--no-dialog", action="store_true", help=T("backup: no progress window on the XP machine"))
     p.set_defaults(fn=cmd_saves)
 
-    p = sub.add_parser("reg", help="Registry-Schlüssel lesen (nur lesen)")
-    p.add_argument("key", help=r"z.B. HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")
-    p.add_argument("--values", action="store_true", help="Werte auch bei Unterschlüsseln (mit --recurse)")
-    p.add_argument("--recurse", type=int, default=0, help="Tiefe der Unterschlüssel (max 8)")
+    p = sub.add_parser("reg", help=T("read a registry key (read-only)"))
+    p.add_argument("key", help=T("e.g. HKLM\\\\SOFTWARE\\\\Microsoft\\\\Windows NT\\\\CurrentVersion"))
+    p.add_argument("--values", action="store_true", help=T("values of subkeys too (with --recurse)"))
+    p.add_argument("--recurse", type=int, default=0, help=T("depth of the subkeys (max 8)"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_reg)
 
-    p = sub.add_parser("settings", help="kuratierte Einstellungen (Explorer, Design, Region, Konten, Ruhe, Netz, Tuning)")
-    p.add_argument("--only", help="Abschnitte: explorer,design,region,users,quiet,network,gaming,hardware")
-    p.add_argument("--paths", action="store_true", help="Registry-Pfad je Eintrag")
+    p = sub.add_parser("settings", help=T("curated settings (Explorer, design, region, accounts, quiet, network, tuning)"))
+    p.add_argument("--only", help=T("sections: explorer,design,region,users,quiet,network,gaming,hardware"))
+    p.add_argument("--paths", action="store_true", help=T("registry path of each entry"))
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_settings)
 
-    p = sub.add_parser("productkey", help="XP-Produktschlüssel in eine Datei schreiben (nicht ins Terminal)")
-    p.add_argument("--out", required=True, help="Zieldatei (chmod 600)")
+    p = sub.add_parser("productkey", help=T("write the XP product key to a file (not to the terminal)"))
+    p.add_argument("--out", required=True, help=T("target file (chmod 600)"))
     p.set_defaults(fn=cmd_productkey)
 
-    p = sub.add_parser("update", help="Server auf dem XP durch die neue Version ersetzen und neu starten")
-    p.add_argument("--file", help="andere Server-Datei (Standard: server/dist/xpserver.exe bzw. server/bin/Release/net35)")
-    p.add_argument("--force", action="store_true", help="auch senden, wenn die Prüfsumme gleich ist")
+    p = sub.add_parser("update", help=T("replace the server on the XP machine with the new version and restart it"))
+    p.add_argument("--file", help=T("another server file (default: server/dist/xpserver.exe or server/bin/Release/net35)"))
+    p.add_argument("--force", action="store_true", help=T("send even if the checksum is the same"))
     p.set_defaults(fn=cmd_update)
 
-    p = sub.add_parser("migrate", help="alten Python-Server auf dem XP durch xpserver.exe (.NET) ersetzen")
-    p.add_argument("--file", help="xpserver.exe (Standard: server/dist bzw. server/bin/Release/net35)")
-    p.add_argument("--allow", help="erlaubtes Netz für xpserver.json, falls keine existiert (Standard: eigenes /24)")
-    p.add_argument("--no-autostart", action="store_true", help="Autostart nicht anfassen")
+    p = sub.add_parser("migrate", help=T("replace the old Python server on the XP machine with xpserver.exe (.NET)"))
+    p.add_argument("--file", help=T("xpserver.exe (default: server/dist or server/bin/Release/net35)"))
+    p.add_argument("--allow", help=T("allowed network for xpserver.json if there is none (default: own /24)"))
+    p.add_argument("--no-autostart", action="store_true", help=T("leave the autostart alone"))
     p.set_defaults(fn=cmd_migrate)
 
-    p = sub.add_parser("lock", help="usagi für dich belegen, bevor du ein Spiel startest (Exit 5: belegt)")
-    p.add_argument("owner", nargs="?", help="dein Name, z. B. der Agent-Name private-xp-gamefixes")
-    p.add_argument("--minutes", type=float, default=60, help="läuft danach ab und darf übernommen werden")
-    p.add_argument("--reason", help="wofür, steht im Tray-Menü des XP (Server v38)")
-    p.add_argument("--status", action="store_true", help="nur zeigen, wer usagi hat")
+    p = sub.add_parser("lock", help=T("take the machine for yourself before you start a game (exit 5: held)"))
+    p.add_argument("owner", nargs="?", help=T("your name, e.g. the agent name private-xp-gamefixes"))
+    p.add_argument("--minutes", type=float, default=60, help=T("expires after that and may be taken over"))
+    p.add_argument("--reason", help=T("what for, shown in the tray menu of the XP machine (server v38)"))
+    p.add_argument("--status", action="store_true", help=T("only show who has the machine"))
     p.set_defaults(fn=cmd_lock)
 
-    p = sub.add_parser("unlock", help="usagi wieder freigeben")
+    p = sub.add_parser("unlock", help=T("release the machine again"))
     p.add_argument("owner")
-    p.add_argument("--force", action="store_true", help="auch fremde oder kaputte Sperre entfernen")
+    p.add_argument("--force", action="store_true", help=T("also remove a foreign or broken lock"))
     p.set_defaults(fn=cmd_unlock)
 
     for p in sub.choices.values():
@@ -3720,16 +3641,16 @@ def check_args(ap, args):
     """What argparse cannot check by itself."""
     bad_usage = clihelp.subparsers(ap)[args.cmd][0].error
     if args.cmd == "run" and not args.command:
-        bad_usage("run braucht einen Befehl")
+        bad_usage(T("run needs a command"))
     if args.cmd == "wait":
         if all(getattr(args, k) is None for k in WAIT_CONDITIONS):
-            bad_usage("wait braucht eine Bedingung, z. B. --window REGEX")
+            bad_usage(T("wait needs a condition, e.g. --window REGEX"))
         if (args.log is None) != (args.grep is None):
-            bad_usage("--log und --grep gehören zusammen")
+            bad_usage(T("--log and --grep belong together"))
         if args.stable is not None and args.file is None:
-            bad_usage("--stable gehört zu --file")
+            bad_usage(T("--stable belongs to --file"))
     if args.cmd == "job" and bool(args.id) == args.list:
-        bad_usage("job braucht eine Job-Nummer oder --list")
+        bad_usage(T("job needs a job number or --list"))
 
 
 def parse_step(ap, args, n, text):
@@ -3737,16 +3658,16 @@ def parse_step(ap, args, n, text):
     try:
         words = split_step(text)
     except ValueError:
-        ap.error(f"Schritt {n}: Anführungszeichen nicht geschlossen: {text}")
+        ap.error(T("step {}: quote not closed: {}", n, text))
     if not words or words[0].startswith("-") or words[0] == "do":
-        ap.error(f"Schritt {n}: Befehl erwartet: {text!r}")
+        ap.error(T("step {}: expected a command: {!r}", n, text))
     try:
         step = ap.parse_args(words)
         if "offline" in step:
-            ap.error(f"{step.cmd} geht nicht als Schritt")
+            ap.error(T("{} does not work as a step", step.cmd))
         check_args(ap, step)
     except SystemExit:
-        print(f"do: Schritt {n}, nichts ausgeführt: {text}", file=sys.stderr)
+        print(T("do: step {}, nothing was run: {}", n, text), file=sys.stderr)
         raise
     step.host, step.port, step.raw = args.host, args.port, step.raw or args.raw
     if step.cmd == "fps":
@@ -3766,7 +3687,7 @@ def parse_args(args):
         return
     choose_machine(args)
     if not args.host:
-        ap.error("kein Host: -m NAME (siehe init, machines), --host oder XPCTL_HOST setzen." + last_host())
+        ap.error(T("no host: set -m NAME (see init, machines), --host or XPCTL_HOST.") + last_host())
     check_args(ap, args)
     if args.cmd == "do":
         args.steps = [parse_step(ap, args, n, text) for n, text in enumerate(args.steps, 1)]

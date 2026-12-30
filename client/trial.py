@@ -17,6 +17,8 @@ import signal
 import time
 from pathlib import Path
 
+from lang import T
+
 NEEDS_SERVER = 37
 MARKER = ".xpctl-trial"             # a folder without it is never emptied or deleted
 MAX_FILE = 64 * 1024 * 1024         # bigger files the program wrote are named, not fetched (extra "fetch" entries always are)
@@ -58,7 +60,7 @@ def load(x, args):
         except (OSError, ValueError) as e:
             bad(f"{path}: {e}")
         if not isinstance(spec, dict):
-            bad(f"{path} ist kein JSON-Objekt")
+            bad(T("{} is not a JSON object", path))
         base = path.resolve().parent
     from_file = set(spec)
     for key in KEYS:
@@ -70,50 +72,50 @@ def load(x, args):
     if wait:
         spec["wait"] = wait
     if unknown := sorted(set(spec) - set(KEYS)):
-        bad(f"unbekannt: {', '.join(unknown)} (bekannt: {', '.join(KEYS)})")
+        bad(T("unknown: {} (known: {})", ', '.join(unknown), ', '.join(KEYS)))
     out = {}
     for key, (kind, default) in KEYS.items():
         value = spec.get(key, default)
         if kind is float and isinstance(value, (int, float)) and not isinstance(value, bool):
             value = float(value)
         if value is not None and not isinstance(value, kind):
-            bad(f"{key} hat den falschen Typ")
+            bad(T("{} has the wrong type", key))
         out[key] = value
     for key in ("build", "remote", "exe"):
         if not out[key]:
-            bad(f"{key} fehlt")
+            bad(T("{} is missing", key))
     for key in ("exclude", "args", "fetch"):
         out[key] = [str(v) for v in out[key]]
     for key in ("timeout", "seconds", "close_timeout", "minutes"):
         if not 0 <= out[key] <= 86400:
-            bad(f"{key} muss zwischen 0 und 86400 liegen")
+            bad(T("{} must be between 0 and 86400", key))
     if out["end"] not in ("close", "exit", "kill"):
-        bad("end ist close, exit oder kill")
+        bad(T("end is close, exit or kill"))
     if unknown := sorted(set(out["wait"]) - set(CONDITIONS)):
-        bad(f"wait kennt nicht: {', '.join(unknown)}")
+        bad(T("wait does not know: {}", ', '.join(unknown)))
     if ("log" in out["wait"]) != ("grep" in out["wait"]) or "stable" in out["wait"] and "file" not in out["wait"]:
-        bad("wait: log und grep gehören zusammen, stable gehört zu file")
+        bad(T("wait: log and grep belong together, stable belongs to file"))
     for key in ("build", "out"):
         path = Path(out[key]).expanduser()
         out[key] = path if path.is_absolute() else (base if key in from_file else Path.cwd()) / path
     out["exe"] = out["exe"].replace("/", "\\").lstrip("\\")
     if ".." in out["exe"].split("\\") or ":" in out["exe"]:
-        bad("exe ist ein Name im Build-Ordner")
+        bad(T("exe is a name in the build folder"))
     if not out["build"].joinpath(*out["exe"].split("\\")).is_file():
-        bad(f"{out['exe']} fehlt in {out['build']}")
+        bad(T("{} is missing in {}", out['exe'], out['build']))
     out["remote"] = x._remote_root(out["remote"])
     if len(out["remote"].rstrip("\\")) <= 2:
-        bad("remote darf kein ganzes Laufwerk sein")
+        bad(T("remote must not be a whole drive"))
     out["name"] = re.sub(r"[^\w.-]+", "-", out["name"] or out["exe"].split("\\")[-1].rsplit(".", 1)[0]).strip(".-") or "trial"
     out["owner"] = out["owner"] or re.sub(r"[^\w.-]", "-", f"trial-{out['name']}-{os.getpid()}")
     if not re.fullmatch(r"[\w.-]+", out["owner"]):
-        bad("owner braucht einen Namen ohne Leerzeichen")
+        bad(T("owner needs a name without spaces"))
     shots, names = [], set()
     for s in out["shots"]:
         s = {"at": s} if not isinstance(s, dict) else s
         at = s.get("at")
         if isinstance(at, bool) or not isinstance(at, (int, float)) or not 0 <= at <= 86400 or set(s) - {"at", "name"}:
-            bad(f'shots: Sekunden oder {{"at": 5, "name": "menu"}}, nicht {s}')
+            bad(T("shots: seconds or {{\"at\": 5, \"name\": \"menu\"}}, not {}", s))
         name = re.sub(r"[^\w.-]+", "-", str(s.get("name") or f"at-{at:g}s")).strip(".-") or "shot"
         while name in names:
             name += "-2"
@@ -198,7 +200,7 @@ class Trial:
             if full or fps.get("game") and fps["pid"] == w["pid"]:      # a game that just ended is measured for a moment longer
                 game = w["exe"] or w["text"]
         if game:
-            raise self.x.Abort(self.x.EXIT_LOCKED, f"auf dem XP läuft gerade ein Spiel im Vordergrund: {game}")
+            raise self.x.Abort(self.x.EXIT_LOCKED, T("a game is running in the foreground on the XP machine: {}", game))
         self.fps_on = fps["enabled"]
         if not self.fps_on:
             self.notes.append("The FPS counter is switched off on the XP machine: no FPS, pictures come from the screen.")
@@ -207,8 +209,7 @@ class Trial:
         x, root = self.x, self.s["remote"]
         have = x._manifest(self.sock, root, [], [])
         if have["exists"] and MARKER not in have["files"] and (have["files"] or have["dirs"] or have["links"] or have["errors"]):
-            raise x.Abort(x.EXIT_USAGE, f"{root} gehört keinem trial ({MARKER} fehlt), der Ordner würde geleert. "
-                          "remote muss ein eigener oder neuer Ordner sein.")
+            raise x.Abort(x.EXIT_USAGE, T("{} does not belong to a trial ({} is missing), the folder would be emptied. remote must be a new folder or one of its own.", root, MARKER))
         marker = self.out / MARKER
         marker.write_text("This folder belongs to xpctl.py trial, which empties and deletes it.\n", encoding="utf-8")
         error = x._send_file(self.sock, marker, f"{root}\\{MARKER}", True)[0]
@@ -437,7 +438,7 @@ class Trial:
         self.before, self.output, self.may_run, failure = {}, {}, False, None
         self.r["server"] = self.need(op="ping").get("version")
         if not isinstance(self.r["server"], int) or self.r["server"] < NEEDS_SERVER:
-            raise x.Abort(x.EXIT_FAILED, f"trial braucht Server v{NEEDS_SERVER} (xpctl.py update)")
+            raise x.Abort(x.EXIT_FAILED, T("trial needs server v{} (xpctl.py update)", NEEDS_SERVER))
         holder = x._holder(self.sock)
         held = bool(holder and holder[0] == s["owner"])     # the caller holds the machine already and keeps it
         try:
@@ -476,7 +477,7 @@ class Trial:
             (self.out / "result.json").write_text(json.dumps(self.r, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             (self.out / "index.html").write_text(page(self.r, self.out), encoding="utf-8")
         for line in self.left:
-            self.say(f"BLEIBT LIEGEN: {line}")
+            self.say(T("LEFT BEHIND: {}", line))
         if self.args.json and self.out.is_dir():
             print(json.dumps({**self.r, "folder": str(self.out)}, ensure_ascii=False))
         if failure is not None:

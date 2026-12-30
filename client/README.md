@@ -2,7 +2,18 @@
 
 `xpctl.py` controls a Windows XP machine running `xpserver.exe`. A Python script with no dependencies (Python 3.9 or newer; keep the files of this folder together), run it with `uv` or directly with `python3`.
 
-CLI help and output are in German for now.
+## Language
+
+Help, output and error messages are in English. German comes with `--lang de` before the command or, for good, with `export XPCTL_LANG=de`. `--lang` wins over the variable, any other value of the variable means English.
+
+    XPCTL_LANG=de ./xpctl.py --help
+    ./xpctl.py --lang de sysinfo
+
+- **Scripts** read exit codes and `--json`, never words: both are the same in either language, a sentence may change with any version.
+- **Names of settings and error texts from the server** are sent by `xpserver.exe` and stay German for old clients. `--json` has the stable `code` next to such an error.
+- `install --lang` is something else, the language of the installer.
+
+In the code a text stands in English in `T("... {}", value)`, texts in tables get `N_("...")`. The German one goes into `lang_de.py`, `tests/test_lang.py` fails if one is missing on either side.
 
 ## Setup
 
@@ -37,6 +48,7 @@ What wins: `--host` and `--port`, then `-m NAME`, then the variables. The settin
 | `XPCTL_KEY` | password |
 | `XPCTL_KEY_FILE` | password file, default `~/.config/xpctl/key` |
 | `XPCTL_READ_TIMEOUT`, `--read-timeout` | seconds the server may stay silent before the client gives up (see [Exit codes and time limits](#exit-codes-and-time-limits)) |
+| `XPCTL_LANG`, `--lang` | `en` (default) or `de`, see [Language](#language) |
 | `XPCTL_DEBUG` | `1` shows the Python traceback behind an error line |
 | `XPCTL_SHOTS` | folder for screenshots, default `~/xpctl-shots` (`shot --out` overrides it) |
 | `XPCTL_GROUPS` | mapping file for desktop groups (example: `desktop-gruppen.example.txt`), or `desk group --map FILE` |
@@ -49,7 +61,7 @@ What wins: `--host` and `--port`, then `-m NAME`, then the variables. The settin
     ./xpctl.py help files        # one group: basics files windows discs games system server
     ./xpctl.py help agents       # one page for AI agents: text first, wait instead of polling, lock rules
 
-A mistyped command, action or option is answered with "Meintest du ...?" (did you mean).
+A mistyped command, action or option is answered with "Did you mean ...?".
 
     source <(xpctl.py completion zsh)       # in ~/.zshrc, after compinit
     eval "$(xpctl.py completion bash)"      # in ~/.bashrc
@@ -70,7 +82,7 @@ A new command needs an entry in `GROUPS` in `clihelp.py` (group, short line, two
 | 5 | locked or held: the server refuses connections (tray menu, `allow` list), or `lock`/`unlock` found another holder |
 | 124 | time limit reached without an answer |
 
-`run` passes the exit code of the remote command through, so there 1 to 5 can also come from that command. An error of xpctl itself is one line on stderr starting with `Fehler:`.
+`run` passes the exit code of the remote command through, so there 1 to 5 can also come from that command. An error of xpctl itself is one line on stderr starting with `Error:` (German `Fehler:`).
 
 Code 3 says whether the machine answers at all (port closed, only ping, only an ARP entry because its firewall drops the rest, nothing) and names the address that worked last, kept in `~/.config/xpctl/last-host` (per saved machine in `last/NAME`).
 
@@ -138,7 +150,7 @@ Both compare size and md5, transfer new and changed files over one connection, l
 
 - **REMOTE** is a full path (`C:\Games\X`, `\\server\share\x`) without `..` and is created if missing. Nothing outside of it is written: names that Windows cannot store or would read as a path, and folders that are a junction on the XP machine, stop the command before the first file.
 - **`--delete`** (sync) removes files on the XP machine that are not in LOCAL, regardless of `rm_roots`. Without it they stay and are only counted. Refused for a whole drive and for an empty LOCAL.
-- **`--dry-run`** lists `neu` (new), `geändert` (changed) and `gelöscht` (deleted) and changes nothing.
+- **`--dry-run`** lists `new`, `changed` and `deleted` files and changes nothing.
 - **`--exclude`** ignores case and counts for the path from the root and for every folder or file name: `*.pdb`, `.git`, `data/cache`. Excluded files on the XP machine are not deleted either.
 - **Changed meanwhile**: a file that somebody changed or deleted on the XP machine during the copy is reported on stderr with exit code 1, the rest is still transferred. The same goes for single files that cannot be written, for example a running exe. A log that keeps growing during `fetch` is reported too, the state before is saved.
 - Empty folders are neither created nor deleted, `fetch` deletes nothing, links to folders are skipped with a note.
@@ -282,17 +294,17 @@ Calls the undocumented `SetSystemVisualStyle` export (ordinal 65) of `uxtheme.dl
 ### Game versions
 
     ./xpctl.py gamecheck                   # games with a newer patch or unclear version, then the counters
-    ./xpctl.py gamecheck --alle            # everything found, including up-to-date and unknown games
+    ./xpctl.py gamecheck --all             # everything found, including up-to-date and unknown games
     ./xpctl.py gamecheck --push-db         # put game-versions.json next to xpserver.exe first
     ./xpctl.py games [filter] [--db FILE] [--json FILE] [--gog-ssh]
 
 `gamecheck` (server v17) only looks for games that `game-versions.json` knows. It searches in this order: the GOG registry (`HKLM\SOFTWARE\GOG.com\Games`, one key for all GOG games, via `gog_id`), registry hints from the database (`reg`, for example Blizzard's `InstallPath`), desktop shortcuts. The first match uses exe name and size without reading the file; the md5 then confirms it in the background. The server caches md5 values in `xpserver-md5.tsv` next to the exe (keyed by path, size and modification time), so a second run reads no exe at all. Unknown exes are not hashed. Measured on an XP machine with 156 exes found: first run 2.0 s, then 0.3 s; loading the database takes 20 to 30 ms.
 
-The status comes from the database field `status`: `aktuell` (up to date), `patch` (an official newer patch exists, community patches don't count) or `unklar` (unclear). A `?` in front of the version means a low-confidence match. The database is built into `xpserver.exe`. A `game-versions.json` next to the exe only wins if its `stand` (date) is newer, so an old file left over after an update does not shadow a newer database. The live window shows the same list in the "Spiele" (games) tab (see `server/README.md`).
+The status comes from the database field `status`: `aktuell` (shown as `current`), `patch` (`patch out`: an official newer patch exists, community patches don't count) or `unklar` (`unclear`). A `?` in front of the version means a low-confidence match. The database is built into `xpserver.exe`. A `game-versions.json` next to the exe only wins if its `stand` (date) is newer, so an old file left over after an update does not shadow a newer database. The live window shows the same list in the "Games" tab (see `server/README.md`).
 
 For each desktop shortcut, `games` shows the target exe, its VERSIONINFO, size, date and md5, and from the game folder `goggame-*.info`, `gameinfo`, version and patch files plus the matching uninstall entry.
 
-Each exe is also matched against `game-versions.json` (by md5, otherwise by exe name and size; when several games share the same exe, like DOSBox, the game name decides). Matches show up as `bekannt: <version>, neuester: <latest>` (known, latest) or `(aktuell)` (up to date). Use `--db` to point at a different file.
+Each exe is also matched against `game-versions.json` (by md5, otherwise by exe name and size; when several games share the same exe, like DOSBox, the game name decides). Matches show up as `known: <version>, latest: <latest>` or `(current)`. Use `--db` to point at a different file.
 
 Adding entries: `games --json raw.json` writes md5, size and exe name for each game. Put the values into an entry like
 
@@ -360,7 +372,7 @@ Tested in game: NFSU loads a `.cfg` changed by `set` (light streaks on). `Speed.
 - the target folder has to exist, otherwise the backup stops with an error and writes nothing. Only the subfolder per game is created.
 - file name `<game>\<game>_YYYY-MM-DD_HH-MM-SS.zip` in the XP machine's local time: sorting by name is sorting by time, no colons.
 - inside: the whole save folder with subfolders and `info.json` (game, exe version, original folders, time with UTC offset, size, change time and md5 per file). Any zip tool opens it, the XP Explorer too.
-- a new zip is only written when a file differs from the newest zip of that game (CRC and size), otherwise `unverändert`. An existing zip is never overwritten.
+- a new zip is only written when a file differs from the newest zip of that game (CRC and size), otherwise `unchanged`. An existing zip is never overwritten.
 - at most 50 zips per game (xpserver v22): after writing a new zip, older ones beyond 50 are deleted, oldest first. Only zips with the exact name pattern count, `.part` and other files are never touched. The zip being restored right now is never deleted. There is no schedule: a backup runs when someone presses the button or calls `saves backup`.
 - the backup also works for unknown exe versions. If the game is running, the zip is still written with a warning.
 - restore (`saves restore`, or "Zurückholen ..." in the "Sicherung" tab): refused while the game runs. The current state is backed up first, then the save folder gets exactly the files of the zip: changed files are replaced, files added later (a new Diablo II character, for example) are deleted, and the folder is compared byte by byte with the zip afterwards. The time stamp may be shortened as long as it matches one zip.

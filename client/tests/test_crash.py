@@ -25,16 +25,16 @@ class Crash(unittest.TestCase):
     def test_access_violation(self):
         rc, out, err = self.srv.cli("crash", "--exe", "null.exe", "--since", "10m")
         self.assertEqual((0, ""), (rc, err))
-        self.assertIn("0xC0000005 STATUS_ACCESS_VIOLATION (Zugriffsverletzung)", out)
-        self.assertIn("Stelle: null.exe + 0x00001004", out)
+        self.assertIn("0xC0000005 STATUS_ACCESS_VIOLATION (access violation)", out)
+        self.assertIn("At: null.exe + 0x00001004", out)
         self.assertIn("Dump: " + DUMP, out)
-        self.assertIn("Importe vollständig", out)
+        self.assertIn("imports complete", out)
         self.assertEqual({"op": "crash", "since": 600.0, "exe": "null.exe"}, self.srv.requests[0])
 
     def test_missing_dll(self):
         rc, out, _ = self.srv.cli("crash", "--exe", "nodll.exe")
         self.assertEqual(0, rc)
-        self.assertIn("DLL fehlt: xpctl-missing.dll  (gebraucht von nodll.exe)", out)
+        self.assertIn("DLL missing: xpctl-missing.dll  (needed by nodll.exe)", out)
         self.assertIn("STATUS_DLL_NOT_FOUND", out)
 
     def test_get_fetches_the_dump(self):
@@ -47,7 +47,7 @@ class Crash(unittest.TestCase):
     def test_get_without_a_dump(self):
         rc, _, err = self.srv.cli("crash", "--exe", "nodll.exe", "--get", str(self.tmp))
         self.assertEqual(xpctl.EXIT_FAILED, rc)
-        self.assertIn("kein Dump da von nodll.exe", err)
+        self.assertIn("no dump there of nodll.exe", err)
 
     def test_since(self):
         self.assertEqual([30.0, 5400.0, 86400.0], [xpctl.since_arg(t) for t in ("30s", "1.5h", "1d")])

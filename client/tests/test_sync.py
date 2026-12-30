@@ -41,13 +41,13 @@ class Sync(unittest.TestCase):
         srv = self.server()
         rc, out, err = self.sync(srv)
         self.assertEqual((0, ""), (rc, err))
-        self.assertIn("3 gesendet", out)
+        self.assertIn("3 sent", out)
         self.assertEqual({f"{ROOT}\\game.exe": b"MZ new", f"{ROOT}\\Data\\a.dat": b"a" * 300000, f"{ROOT}\\Data\\ü.txt": b""},
                          srv.files)
         srv.requests.clear()
         rc, out, err = self.sync(srv)
         self.assertEqual((0, ""), (rc, err))
-        self.assertIn("0 gesendet (0 B), 0 gelöscht, 3 unverändert", out)
+        self.assertIn("0 sent (0 B), 0 deleted, 3 unchanged", out)
         self.assertEqual({"manifest"}, {r["op"] for r in srv.requests} - {"bye"})     # no put, so 0 bytes of file data
 
     def test_only_what_changed_and_case_does_not_matter(self):
@@ -55,7 +55,7 @@ class Sync(unittest.TestCase):
         rc, out, err = self.sync(srv)
         self.assertEqual((0, ""), (rc, err))
         self.assertEqual([f"{ROOT}\\game.exe"], [r["path"] for r in self.ops(srv, "put")])
-        self.assertIn("1 nur auf dem XP", out)
+        self.assertIn("1 only on the XP machine", out)
         self.assertIn(f"{ROOT}\\save.sav", srv.files)
 
     def test_dry_run_lists_new_changed_deleted(self):
@@ -63,7 +63,7 @@ class Sync(unittest.TestCase):
         before = dict(srv.files)
         rc, out, err = self.sync(srv, "--delete", "--dry-run")
         self.assertEqual((0, ""), (rc, err))
-        for line in (r"neu +Data\\a\.dat", r"geändert +game\.exe", r"gelöscht +old\.dll", "2 neu, 1 geändert, 1 zu löschen"):
+        for line in (r"new +Data\\a\.dat", r"changed +game\.exe", r"deleted +old\.dll", "2 new, 1 changed, 1 to delete"):
             self.assertRegex(out, line)
         self.assertEqual(before, srv.files)
         self.assertEqual({"manifest"}, {r["op"] for r in srv.requests} - {"bye"})
@@ -73,7 +73,7 @@ class Sync(unittest.TestCase):
         srv = self.server({"old.dll": b"o", "Save\\1.sav": b"s", "x.PDB": b"p"})
         rc, out, err = self.sync(srv, "--delete", "--exclude", "*.pdb", "--exclude", "save")
         self.assertEqual((0, ""), (rc, err))
-        self.assertIn("1 gelöscht", out)
+        self.assertIn("1 deleted", out)
         self.assertEqual({"game.exe", "Data\\a.dat", "Data\\ü.txt", "Save\\1.sav", "x.PDB"},
                          {p[len(ROOT) + 1:] for p in srv.files})
 
@@ -85,22 +85,22 @@ class Sync(unittest.TestCase):
         srv = self.server({"game.exe": b"MZ new", "Data\\ü.txt": b""}, after={"put": other})
         rc, _, err = self.sync(srv, "--delete")
         self.assertEqual(1, rc)
-        self.assertRegex(err, r"game\.exe: während des Abgleichs auf dem XP geändert")
-        self.assertRegex(err, r"late\.log: während des Abgleichs auf dem XP dazugekommen")
+        self.assertRegex(err, r"game\.exe: during the sync on the XP machine: changed")
+        self.assertRegex(err, r"late\.log: added on the XP machine during the sync")
 
     def test_deleted_on_the_xp_side_during_the_copy_is_reported(self):
         srv = self.server({"game.exe": b"MZ new"}, after={"put": lambda s: s.files.pop(f"{ROOT}\\game.exe")})
         rc, _, err = self.sync(srv)
         self.assertEqual(1, rc)
-        self.assertRegex(err, r"game\.exe: während des Abgleichs auf dem XP gelöscht")
+        self.assertRegex(err, r"game\.exe: during the sync on the XP machine: deleted")
 
     def test_damaged_transfer_is_an_error(self):
         srv = self.server(faults={"put": "corrupt"})
         (self.tmp / "Data/ü.txt").unlink()
         rc, out, err = self.sync(srv)
         self.assertEqual(1, rc)
-        self.assertEqual(2, err.count("Prüfsumme stimmt nicht"))
-        self.assertIn("0 gesendet", out)
+        self.assertEqual(2, err.count("checksum does not match"))
+        self.assertIn("0 sent", out)
 
     def test_never_outside_of_remote(self):
         for remote in ("X", "..\\X", "C:X", "C:\\Games\\..\\WINDOWS", "\\X", ""):
@@ -112,7 +112,7 @@ class Sync(unittest.TestCase):
         srv.links = [f"{ROOT}\\Data"]                               # a junction to somewhere else
         rc, _, err = self.sync(srv)
         self.assertEqual((1, []), (rc, self.ops(srv, "put")))
-        self.assertIn("Junction", err)
+        self.assertIn("junction", err)
 
     @unittest.skipIf(sys.platform == "win32", "Windows cannot create these names")
     def test_names_that_windows_reads_as_a_path(self):
@@ -150,7 +150,7 @@ class Sync(unittest.TestCase):
         argv = ("fetch", ROOT, str(self.tmp))
         rc, out, _ = srv.cli(*argv, "--dry-run")
         self.assertEqual(0, rc)
-        self.assertRegex(out, r"(?s)geändert +game\.exe.*neu +logs\\1\.log.*2 zu holen, 1 unverändert")
+        self.assertRegex(out, r"(?s)changed +game\.exe.*new +logs\\1\.log.*2 to fetch, 1 unchanged")
         self.assertFalse((self.tmp / "logs").exists())
         rc, _, err = srv.cli(*argv)
         self.assertEqual((0, ""), (rc, err))
@@ -158,14 +158,14 @@ class Sync(unittest.TestCase):
         self.assertEqual(b"MZ old", (self.tmp / "game.exe").read_bytes())
         self.assertTrue((self.tmp / "Data/ü.txt").exists())        # fetch deletes nothing
         srv.requests.clear()
-        self.assertIn("0 geholt (0 B), 3 unverändert", srv.cli(*argv)[1])
+        self.assertIn("0 fetched (0 B), 3 unchanged", srv.cli(*argv)[1])
         self.assertEqual([], self.ops(srv, "get"))
 
     def test_fetch_reports_a_growing_log(self):
         srv = self.server({"1.log": b"log"}, after={"get": lambda s: s.files.update({f"{ROOT}\\1.log": b"log more"})})
         rc, _, err = srv.cli("fetch", ROOT, str(self.tmp / "new"))
         self.assertEqual(1, rc)
-        self.assertRegex(err, r"1\.log: während des Holens auf dem XP geändert")
+        self.assertRegex(err, r"1\.log: during the fetch on the XP machine: changed")
         self.assertEqual(b"log", (self.tmp / "new/1.log").read_bytes())
 
     def test_fetch_never_writes_outside(self):

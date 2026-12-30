@@ -54,7 +54,7 @@ class Do(Base):
         rc, out, err = srv.cli("do", "ping", 'run "exit 3"', "ps", "ui")
         self.assertEqual(3, rc)
         self.assertEqual(["ping", "run"], self.ops(srv))
-        self.assertIn("Schritt 2 fehlgeschlagen (Exit 3), nicht ausgeführt: ps | ui", err)
+        self.assertIn("step 2 failed (exit 3), not run: ps | ui", err)
 
     def test_keep_going_returns_the_first_failure(self):
         srv = self.server()
@@ -75,7 +75,7 @@ class Do(Base):
                 srv = self.server()
                 rc, out, err = srv.cli("do", "ping", step)
                 self.assertEqual((2, ""), (rc, out))
-                self.assertIn("Schritt 2", err)
+                self.assertIn("step 2", err)
                 self.assertEqual(0, srv.logins)
 
     def test_new_connection_after_a_broken_one(self):
@@ -175,7 +175,7 @@ class Json(Base):
     def test_help_needs_no_server(self):
         rc, r = self.json(self.server(), "help", "agents")
         self.assertEqual((0, True), (rc, r["ok"]))
-        self.assertIn("Sperre", r["text"])
+        self.assertIn("Lock", r["text"])
 
     def test_own_json_of_a_command_is_unchanged(self):
         srv = self.server()
