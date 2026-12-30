@@ -1,6 +1,6 @@
 {
  "_doc": "Bekannte Spiele-Exes, ein Eintrag pro Exe-Stand (md5). Felder: game, exe, size, md5, version (dieser Stand), latest (neuester bekannter Stand, Freitext), status (aktuell | patch = offizieller neuerer Patch existiert | unklar), confidence (hoch/mittel/niedrig), gog_id (Schlüssel unter HKLM\\SOFTWARE\\GOG.com\\Games, dort stehen path und exe), reg (Liste 'SCHLÜSSEL|Wert' mit dem Installationsordner), probe (andere Datei im selben Ordner bestimmt die Version, z. B. Game.exe hinter dem Diablo-II-Launcher). Community-Patches zählen nicht als patch. Exe-Name plus Größe ist eindeutig (Test in client/tests). xpserver bettet die Datei beim Bauen ein; eine Datei neben xpserver.exe gilt nur, wenn ihr stand neuer ist.",
- "stand": "2026-11-23",
+ "stand": "2026-12-30",
  "games": [
   {
    "game": "Caesar",
@@ -1862,6 +1862,50 @@
    "confidence": "hoch",
    "file_version": "1.0.0.1",
    "probe": "Game.exe"
+  },
+  {
+   "game": "Need for Speed: Carbon",
+   "exe": "NFSC.exe",
+   "size": 8950976,
+   "md5": "315ef65a9c8f2b4891ff46f43f863f59",
+   "version": "1.4",
+   "latest": "1.4 (letzter offizieller Patch)",
+   "status": "aktuell",
+   "confidence": "mittel",
+   "year": "2006"
+  },
+  {
+   "game": "Need for Speed: Hot Pursuit 2",
+   "exe": "NFSHP2.exe",
+   "size": 3740039,
+   "md5": "133ef18037bbc0aa2ab9160f73b29882",
+   "version": "v242",
+   "latest": "v242 (letzter offizieller Patch)",
+   "status": "aktuell",
+   "confidence": "mittel",
+   "year": "2002"
+  },
+  {
+   "game": "Need for Speed: Most Wanted",
+   "exe": "speed.exe",
+   "size": 7254894,
+   "md5": "bec4534a690a81c72a1efdd38076e60b",
+   "version": "1.3",
+   "latest": "1.3 (letzter offizieller Patch)",
+   "status": "aktuell",
+   "confidence": "mittel",
+   "year": "2005"
+  },
+  {
+   "game": "Supreme Snowboarding",
+   "exe": "Supreme.exe",
+   "size": 565313,
+   "md5": "654cccdada06d1e51ca37075583785de",
+   "version": "1.035",
+   "latest": "1.035 (letzter bekannter offizieller Patch)",
+   "status": "aktuell",
+   "confidence": "mittel",
+   "year": "1999"
   }
  ]
 }
