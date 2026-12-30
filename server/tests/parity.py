@@ -13,6 +13,7 @@ Datenströme (get, shot, ripiso ...) werden mitgelesen und per sha256 verglichen
 Fälle: eine JSON-Anfrage pro Zeile, Zeilen mit # sind Kommentare. Ein Fall darf
 "_ignore": ["feld", "liste.*.feld"] enthalten (wird nicht gesendet). Pfade gelten exakt
 ab der Wurzel, "*" steht für genau eine Ebene (Listenindex oder Schlüssel).
+"_answer" ist die aufgezeichnete Antwort für client/tests/fakeserver.py, hier ohne Bedeutung.
 Passwort wie beim Client (XPCTL_KEY oder ~/.config/xpctl/key). Exit 1 bei Abweichung.
 """
 import argparse
@@ -113,6 +114,7 @@ def main():
                 reqs.append(json.loads(ln))
     bad = 0
     for req in reqs:
+        req.pop("_answer", None)
         ign = set(req.pop("_ignore", [])) | (set(PING_IGNORE) if req.get("op") == "ping" else set())
         try:
             ra = call(args.host, args.a, key, req)

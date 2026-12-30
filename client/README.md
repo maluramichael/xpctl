@@ -253,6 +253,8 @@ If the format differs between versions, the version class only overrides what it
     uv run --no-project python -m unittest discover -s client/tests
     XPCTL_SAVES_DIR=/tmp/copies uv run --no-project python -m unittest discover -s client/tests   # plus real copies
 
+`uvx pytest client/tests` runs the same tests. None of them needs the XP machine: `tests/fakeserver.py` speaks the [protocol](../docs/protocol.md) on 127.0.0.1 and replays the answers recorded in `server/tests/cases/*.jsonl` (field `_answer`). Its `faults` make it go silent, drop the connection or damage the data. To cover another op, add its `_answer` to the case and call `srv.cli(...)` as in `tests/test_wire.py`. GitHub Actions runs these tests, the server build (`xpserver.exe` is an artifact of every run), the `dotnet run` tests and gitleaks.
+
 ## Sharing the machine (lock)
 
 When several people or agents use the same XP machine, take it before starting a game or a long test and release it afterwards:

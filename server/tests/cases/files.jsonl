@@ -2,7 +2,7 @@
 {"op": "ls", "path": "C:\\xpctl", "_ignore": ["entries.*.size", "entries.*.mtime", "total"]}
 {"op": "ls", "path": "C:\\xpctl\\", "_ignore": ["entries.*.size", "entries.*.mtime", "total"]}
 {"op": "ls", "path": "C:\\xpctl\\xpctl.key"}
-{"op": "ls", "path": "C:\\gibtsnicht"}
+{"op": "ls", "path": "C:\\gibtsnicht", "_answer": {"ok": false, "error": "gibt es nicht: C:\\gibtsnicht"}}
 {"op": "ls", "path": "C:\\xpctl-net\\files\\t", "recurse": -1}
 {"op": "ls", "path": "C:\\xpctl-net\\files\\t", "recurse": 0}
 {"op": "ls", "path": "C:\\xpctl-net\\files\\t", "recurse": 1, "patterns": ["*.TXT"]}
