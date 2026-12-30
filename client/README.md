@@ -1,6 +1,6 @@
 # xpctl (client)
 
-`xpctl.py` controls a Windows XP machine running `xpserver.exe`. A single Python script with no dependencies (Python 3.9 or newer), run it with `uv` or directly with `python3`.
+`xpctl.py` controls a Windows XP machine running `xpserver.exe`. A Python script with no dependencies (Python 3.9 or newer; keep the files of this folder together), run it with `uv` or directly with `python3`.
 
 CLI help and output are in German for now.
 
@@ -24,6 +24,22 @@ The password is the one you chose when you first started `xpserver.exe` on the X
 | `XPCTL_SHOTS` | folder for screenshots, default `~/xpctl-shots` (`shot --out` overrides it) |
 | `XPCTL_GROUPS` | mapping file for desktop groups (example: `desktop-gruppen.example.txt`), or `desk group --map FILE` |
 | `XPCTL_GOG_SSH`, `XPCTL_GOG_DIR` | SSH host and folder containing `<slug>/setup_<slug>_<version>_(<build>).exe` for `games --gog-ssh` |
+
+## Help and tab completion
+
+    ./xpctl.py --help            # all commands in groups, one line each
+    ./xpctl.py lnk make --help   # options, a command also shows two examples (same as: help lnk make)
+    ./xpctl.py help files        # one group: basics files windows discs games system server
+    ./xpctl.py help agents       # one page for AI agents: text first, wait instead of polling, lock rules
+
+A mistyped command, action or option is answered with "Meintest du ...?" (did you mean).
+
+    source <(xpctl.py completion zsh)       # in ~/.zshrc, after compinit
+    eval "$(xpctl.py completion bash)"      # in ~/.bashrc
+
+Completes commands, actions, options and fixed values for `xpctl.py` and `xpctl`, everything else as local file names. The script is generated from the parser and starts no Python on Tab, so generate it again after an update. In zsh it can also be saved as `_xpctl` in a folder of `$fpath`.
+
+A new command needs an entry in `GROUPS` in `clihelp.py` (group, short line, two examples), `tests/test_help.py` checks that.
 
 ## Exit codes and time limits
 
@@ -331,6 +347,7 @@ The lock is the folder `C:\xpctl\lock` (mkdir is atomic) with `owner.txt` (name,
 
 ## Extras
 
+- `clihelp.py`: texts of the help, completion scripts.
 - `desktop-gruppen.example.txt`: example for `desk group`.
 - `game-versions.json`: version database for `games` and `gamecheck`.
 - `save-locations.json`: where games keep their save games, for `saves backup`.

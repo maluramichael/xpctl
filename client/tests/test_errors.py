@@ -128,7 +128,7 @@ class ErrorTest(unittest.TestCase):
         names = set(re.findall(r'    (?:p = )?sub\.add_parser\("(\w+)"', src))
         mine = Path(__file__).read_text(encoding="utf-8")
         listed = {c.split()[0] for c in mine.split('commands = """')[1].split('"""')[0].split("|")}
-        self.assertEqual(names, listed)
+        self.assertEqual(names - {"help", "completion"}, listed)     # these two need no connection
 
     def test_locked_server_and_wrong_password(self):
         self.check(5, self.run_client(self.server("locked"), "ping"), "gesperrt")

@@ -88,6 +88,8 @@ import unicodedata
 import zlib
 from pathlib import Path
 
+import clihelp
+
 MAX_FRAME = 16 * 1024 * 1024
 CHUNK = 256 * 1024
 
@@ -2684,17 +2686,28 @@ def main() -> int:
     return code
 
 
-def _main() -> int:
-    ap = argparse.ArgumentParser(description="xpctl (Client für xpserver)")
+def build_parser():
+    ap = clihelp.Parser(prog=clihelp.PROG, usage=f"{clihelp.PROG} [--host IP] [--port N] [--read-timeout SEK] BEFEHL ...")
     ap.add_argument("--host", default=os.environ.get("XPCTL_HOST"), help="IP/Name des XP-Rechners (oder XPCTL_HOST)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("XPCTL_PORT", "5050")))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("XPCTL_PORT", "5050")),
+                    help="Port des Servers (Standard 5050, oder XPCTL_PORT)")
     ap.add_argument("--read-timeout", type=_seconds, default=os.environ.get("XPCTL_READ_TIMEOUT") or None, metavar="SEKUNDEN",
                     help="so lange darf der Server schweigen, dann Exit 124 (Standard 30, lange Ops mehr; oder XPCTL_READ_TIMEOUT)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="cmd", required=True, prog=ap.prog, metavar="BEFEHL")
 
-    sub.add_parser("ping").set_defaults(fn=cmd_ping)
+    p = sub.add_parser("help", help="diese Übersicht, eine Gruppe (help files), ein Befehl (help lnk make) oder "
+                       "die Seite für Agenten (help agents)")
+    p.add_argument("topic", nargs="*", metavar="THEMA", help="agents, eine Gruppe oder ein Befehl")
+    p.set_defaults(offline=lambda args: print(clihelp.help_text(ap, args.topic), end=""))
 
-    p = sub.add_parser("run")
+    p = sub.add_parser("completion", help="Skript für die Tab-Vervollständigung ausgeben, "
+                       "zsh: source <(xpctl.py completion zsh), bash: eval \"$(xpctl.py completion bash)\"")
+    p.add_argument("shell", choices=list(clihelp.SHELLS))
+    p.set_defaults(offline=lambda args: print(clihelp.completion(ap, args.shell), end=""))
+
+    sub.add_parser("ping", help="Verbindung und Anmeldung prüfen, zeigt Version und System des Servers").set_defaults(fn=cmd_ping)
+
+    p = sub.add_parser("run", help="Befehl in der XP-Shell (cmd) ausführen, Ausgabe und Exit-Code kommen zurück")
     p.add_argument("--timeout", type=float, default=60)
     p.add_argument("--cwd")
     p.add_argument("--detach", action="store_true", help="starten und nicht warten (GUI/Installer)")
@@ -2716,13 +2729,13 @@ def _main() -> int:
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_job)
 
-    p = sub.add_parser("put")
+    p = sub.add_parser("put", help="eine Datei auf den XP kopieren, mit Prüfsumme (ganze Ordner: sync)")
     p.add_argument("local")
     p.add_argument("remote")
     p.add_argument("--mkdir", action="store_true", help="Zielordner anlegen")
     p.set_defaults(fn=cmd_put)
 
-    p = sub.add_parser("get")
+    p = sub.add_parser("get", help="eine Datei vom XP holen, mit Prüfsumme (ganze Ordner: fetch)")
     p.add_argument("remote")
     p.add_argument("local")
     p.set_defaults(fn=cmd_get)
@@ -2810,7 +2823,7 @@ def _main() -> int:
     q.add_argument("--icon", help="Datei,Index (Standard: Spiel-Exe)")
     q.add_argument("--folder")
     q.add_argument("--no-group", action="store_true")
-    q = ls.add_parser("icon")
+    q = ls.add_parser("icon", help="Icon setzen")
     q.add_argument("name")
     q.add_argument("icon", help="Datei,Index")
     q = ls.add_parser("style", help="Fensterart")
@@ -2820,7 +2833,7 @@ def _main() -> int:
 
     p = sub.add_parser("desk", help="Desktop-Gruppen: list | move | foldericon | group | ungroup")
     ds = p.add_subparsers(dest="action", required=True)
-    q = ds.add_parser("list")
+    q = ds.add_parser("list", help="Gruppenordner und ihre Verknüpfungen")
     q.add_argument("filter", nargs="?")
     q = ds.add_parser("move", help='in Gruppenordner, "-" = zurück auf den Desktop')
     q.add_argument("name")
@@ -2830,12 +2843,12 @@ def _main() -> int:
     q.add_argument("icon")
     q = ds.add_parser("group", help="nach Gruppendatei einsortieren (--map oder XPCTL_GROUPS), Ordner-Icons setzen")
     q.add_argument("--map", help="lokale Zuordnungsdatei (Standard: XPCTL_GROUPS)")
-    ds.add_parser("ungroup")
+    ds.add_parser("ungroup", help="alles aus den Gruppenordnern zurück auf den Desktop")
     p.set_defaults(fn=cmd_desk)
 
     p = sub.add_parser("deskpos", help="Desktop-Icons verschieben: list | move | grid | row")
     ps = p.add_subparsers(dest="action", required=True)
-    ps.add_parser("list")
+    ps.add_parser("list", help="Icons mit ihrer Position")
     q = ps.add_parser("move", help="Pixel")
     q.add_argument("name")
     q.add_argument("x", type=int)
@@ -3144,22 +3157,31 @@ def _main() -> int:
     p.add_argument("--force", action="store_true", help="auch fremde oder kaputte Sperre entfernen")
     p.set_defaults(fn=cmd_unlock)
 
+    return clihelp.finish(ap)
+
+
+def _main() -> int:
+    ap = build_parser()
     args = ap.parse_args()
+    if "offline" in args:      # help, completion: no XP machine needed
+        args.offline(args)
+        return 0
+    bad_usage = clihelp.subparsers(ap)[args.cmd][0].error
     if not args.host:
         ap.error("kein Host: --host oder XPCTL_HOST setzen." + last_host())
     if args.cmd == "run" and not args.command:
-        ap.error("run braucht einen Befehl")
+        bad_usage("run braucht einen Befehl")
     if args.cmd == "wait":
         if all(getattr(args, k) is None for k in WAIT_CONDITIONS):
-            ap.error("wait braucht eine Bedingung, z. B. --window REGEX")
+            bad_usage("wait braucht eine Bedingung, z. B. --window REGEX")
         if (args.log is None) != (args.grep is None):
-            ap.error("--log und --grep gehören zusammen")
+            bad_usage("--log und --grep gehören zusammen")
         if args.stable is not None and args.file is None:
-            ap.error("--stable gehört zu --file")
+            bad_usage("--stable gehört zu --file")
     global READ_TIMEOUT
     READ_TIMEOUT = args.read_timeout
     if args.cmd == "job" and bool(args.id) == args.list:
-        ap.error("job braucht eine Job-Nummer oder --list")
+        bad_usage("job braucht eine Job-Nummer oder --list")
     key = load_key()
     try:
         sock = connect(args.host, args.port, key)
