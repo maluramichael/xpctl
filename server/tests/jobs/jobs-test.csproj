@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test für Core/JobStore.cs, läuft mit dem dotnet SDK auf macOS/Linux/Windows:
+       Aufruf: dotnet run, Projekt server/tests/jobs -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\JobStore.cs" Link="JobStore.cs" />
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+  </ItemGroup>
+</Project>

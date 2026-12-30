@@ -28,11 +28,17 @@ The password is the one you chose when you first started `xpserver.exe` on the X
     ./xpctl.py run tasklist
     ./xpctl.py run --timeout 300 dir D:\
     ./xpctl.py run --detach D:\setup.exe       # start a GUI/installer, don't wait
+    ./xpctl.py start D:\Game\game.exe -window  # start directly, prints job id (j3) and the real pid
+    ./xpctl.py job j3 [--tail 20] [--json]     # state, exit code, run time, processes, end of the output
+    ./xpctl.py job j3 --kill                   # end the program and every process it started
+    ./xpctl.py job --list
     ./xpctl.py put setup.exe D:\Temp\          # trailing \ means folder, --mkdir creates it
     ./xpctl.py get D:\Temp\install.log .
     ./xpctl.py update                          # replace xpserver.exe on the XP machine, server restarts
 
 `run`: stdin is empty. Installers waiting for input run into the timeout (default 60 s), then the process tree is killed. The exit code is passed through, a timeout returns 124. Output is decoded with the XP machine's OEM code page.
+
+`start` (server v31): stdout and stderr go to files in `jobs\<id>\` next to `xpserver.exe`, the working directory is the exe's folder unless `--cwd` says otherwise. Options of `start` go before the exe, everything after it belongs to the program. A program that crashes can lose output its C runtime had not written yet. The jobs survive a server restart or update; `exit code lost` only happens if the program ends while no server is running. `run --detach` still exists for shell command lines, but keeps neither exit code nor output.
 
 ### Files, processes, discs
 

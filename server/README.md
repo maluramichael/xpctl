@@ -117,6 +117,7 @@ More start options: `--port N` (default 5050), `--bind ADDRESS` (default 0.0.0.0
 | `xpctl.key` | password (plain text, only for this machine) |
 | `xpserver.log` | log of all commands (UTF-8, grows; can be deleted at any time) |
 | `xpserver-md5.tsv` | md5 cache for the game check (can be deleted, gets rebuilt) |
+| `jobs\<id>\` | output, exit code and state of programs started with `start` (the newest 50) |
 | `xpserver.exe.bak` | only briefly during an update |
 | `xpfps-<md5>.dll` | DLL of the FPS counter, written at startup from the exe (see above) |
 
@@ -124,7 +125,8 @@ More start options: `--port N` (default 5050), `--bind ADDRESS` (default 0.0.0.0
 
 - **Update** (`xpctl.py update` from the client): the server checks the checksum and that the file is an `xpserver.exe`, renames the running exe to `.bak`, puts the new one in place and starts it. Only once the new one is listening does the old one exit. If the new one does not come up within 30 seconds, it is stopped, the old exe is put back and the old version keeps listening.
 - **Crash**: a second, invisible `xpserver.exe` process runs next to the server as a watchdog. If the server exits unexpectedly, the watchdog restarts it (at most three times in a row, then it gives up, see the log).
-- Sockets are not inherited by child processes, so a program started with `run --detach` does not hold on to the port.
+- Sockets are not inherited by child processes, so a program started with `run --detach` or `start` does not hold on to the port.
+- **Jobs** (`start`): the job object has a name stored in `job.json`, and the started program holds a handle to it, so the new server finds it again after an update and after a crash.
 
 ## Security
 
@@ -155,7 +157,7 @@ That builds `xpfps.dll`, the test `xpfps_tests.exe` (overlay layout, frame count
 | Folder | Contents |
 |---|---|
 | `Core/` | startup and options (`Program.cs`), protocol, login and dispatch (`Net.cs`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`) |
-| `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
+| `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `Job.cs` (start, job; the work is in `Core/Jobs.cs` and `Core/JobStore.cs`), `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
 | `Ui/` | tray icon, menu, live window, dialogs, first-run setup |
 | `tests/` | `parity.py` and test cases |
 | `native/` | FPS counter: `xpfps/` (DLL, C++17 with the `v141_xp` toolset), `xpfps/tests/`, `testapp/`, `build.ps1`, the built `xpfps.dll`. The C# side is `Core/Fps.cs` and `Ui/DashboardFps.cs` |
@@ -241,5 +243,7 @@ The cases are JSON lines, `_ignore` hides fields that may change between two cal
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 
 `tests/uxtheme` (`dotnet run` in that folder) checks the byte patch and the PE checksum with synthetic data, and with the real file if `~/development/projects/themeloom-fixtures/uxtheme-5512.dll` exists (the Microsoft file is never part of this repo).
+
+`tests/jobs` (`dotnet run` in that folder) checks the job folder logic: ids, state file, output tail, argument quoting.
 
 `tests/visualstyle` (`dotnet run` in that folder) checks the style state parsing, the JSON backup round trip and the HRESULT text, and with the real DLL that ordinal 65 sits at RVA `0x2C2A5` and reads four stack arguments.
