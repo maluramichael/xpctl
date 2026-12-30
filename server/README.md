@@ -244,7 +244,6 @@ The cases are JSON lines, `_ignore` hides fields that may change between two cal
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 
 `tests/wait` (`dotnet run` in that folder) checks every condition of the `wait` op and the time-out with stubbed probes and a stubbed clock (`Core/Wait.cs`; the real probes are in `Ops/Wait.cs`).
-||||||| parent of 319d13b (shot: take the frame from the game through the FPS hook (--game, --jpeg, source: hook|gdi))
 
 `tests/framerequest` (`dotnet run` in that folder) runs the frame request of `shot` against a stand-in for the DLL: one frame per request, slow frames, no frame, F10 back in place.
 
