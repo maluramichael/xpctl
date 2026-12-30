@@ -22,3 +22,5 @@ server/tests/jobs/bin/
 server/tests/jobs/obj/
 server/tests/manifest/bin/
 server/tests/manifest/obj/
+server/tests/crash/bin/
+server/tests/crash/obj/

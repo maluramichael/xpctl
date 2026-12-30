@@ -8,6 +8,8 @@
   xpctl.py run [--timeout 60] [--cwd DIR] [--detach] BEFEHL...
   xpctl.py start [--cwd DIR] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v32)
   xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
+  xpctl.py crash [--since 1h|ZEIT] [--exe NAME|PFAD] [--get ORDNER] [--json]   warum ein Programm gestorben ist (Server v33)
+  xpctl.py crash --setup | --undo             Dr. Watson als Debugger, Dumps nach C:\\xpctl\\dumps, und zurück
   xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
   xpctl.py get REMOTE LOKAL
   xpctl.py sync ORDNER REMOTE [--delete] [--dry-run] [--exclude MUSTER]   Ordner auf den XP, nur was sich geändert hat (Server v34)
@@ -71,6 +73,7 @@ Desktop-Gruppen: --map DATEI oder XPCTL_GROUPS (Zuordnungsdatei, Beispiel deskto
 """
 import argparse
 import fnmatch
+import contextlib
 import hashlib
 import hmac
 import json
@@ -117,7 +120,7 @@ OP_SECONDS = {
     "toc": 60, "vol": 60, "eject": 60, "disc": 300, "pesec": 60, "mount": 150, "ripiso": 7200, "ripcd": 7200,
     "savebackup": 1800, "saverestore": 1800, "driver": 1800, "games": 600, "gamescan": 1800,
     "updates": 120, "programs": 60, "sysinfo": 60, "settings": 60, "temps": 60, "reg": 120, "setupapi": 60,
-    "desk": 120, "deskpos": 60, "uxtheme": 60, "visualstyle": 60,
+    "desk": 120, "deskpos": 60, "uxtheme": 60, "visualstyle": 60, "crash": 120,
 }
 
 
@@ -337,7 +340,10 @@ def cmd_start(sock, args):
 
 NTSTATUS = {0xC0000005: "Zugriffsverletzung", 0xC0000094: "Division durch 0", 0xC00000FD: "Stapelüberlauf",
             0xC0000135: "DLL fehlt", 0xC0000139: "Funktion fehlt in einer DLL", 0xC0000142: "DLL-Start fehlgeschlagen",
-            0xC000013A: "Strg+C", 0xC0000409: "Stapel beschädigt", 0x80000003: "Haltepunkt"}
+            0xC000013A: "Strg+C", 0xC0000409: "Stapel beschädigt", 0x80000003: "Haltepunkt",
+            0xC0000006: "Lesefehler beim Nachladen", 0xC000001D: "ungültiger Befehl", 0xC000007B: "falsches Programmformat",
+            0xC0000095: "Ganzzahl-Überlauf", 0xC0000096: "privilegierter Befehl", 0xC0000138: "Ordinal fehlt in einer DLL",
+            0xC0000374: "Heap beschädigt", 0xC0150002: "Side-by-Side-Baugruppe fehlt"}
 
 
 def job_line(j):
@@ -402,6 +408,85 @@ def _send_file(sock, src, remote, mkdir=False):
     if r["sha256"] != h.hexdigest():
         return "Prüfsumme stimmt nicht!", r, size, None
     return None, r, size, md5.hexdigest()
+
+
+def since_arg(text):
+    """--since: 30s, 10m, 2h, 1d back from now (seconds, the server counts from its own clock), else a local time on the XP machine."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([smhd])", text)
+    return float(m[1]) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[m[2]] if m else text
+
+
+def code_text(code, name):
+    """0xC0000005 STATUS_ACCESS_VIOLATION (Zugriffsverletzung)"""
+    german = NTSTATUS.get(int(code, 16))
+    return " ".join([code, *([name] if name else []), *([f"({german})"] if german else [])])
+
+
+def print_crash(r):
+    for c in r["crashes"]:
+        print(f"{c['time']}  {c['exe']}  pid {c['pid']}  {code_text(c['code'], c['name'])}")
+        where = f"{c['module']} + {c['offset']}" if c["module"] else "in keinem Modul"
+        print(f"  Stelle: {where}  (Adresse {c['address'] or '?'}{', ' + c['function'] if c['function'] else ''})")
+        if c["fault"]:
+            print(f"  Befehl: {c['fault']}")
+        for f in c["stack"]:
+            print(f"    {f}")
+    for e in r["events"]:
+        print(f"{e['time']}  Ereignis {e['source']} {e['id']}: {one(e['text'], 300)}")
+    for j in r["jobs"]:
+        print("Job " + job_line(j) + (f"  {j['name']}" if j["name"] else ""))
+    d = r["dump"]
+    if d:
+        print(f"Dump: {d['path']}  {_size(d['size'])}  {d['time']}  {d['exe'] or 'Programm unbekannt'}")
+    i = r["imports"]
+    if i:
+        for m in i["dlls"]:
+            print(f"DLL fehlt: {m['dll']}  (gebraucht von {m['by']})")
+        for m in i["functions"]:
+            print(f"Funktion fehlt: {m['dll']}!{m['function']}  (gebraucht von {m['by']})")
+        for m in i["broken"]:
+            print(f"nicht ladbar: {m['path']}: {m['why']}")
+        if not (i["dlls"] or i["functions"] or i["broken"]):
+            print(f"Importe vollständig: {i['exe']} ({i['modules']} Module)")
+    for n in r["notes"]:
+        print("Hinweis: " + n)
+    if not (r["crashes"] or r["events"] or r["jobs"]):
+        print(f"kein Absturz seit {r['since']}")
+    if not r["setup"]:
+        print("(crash --setup ist nicht aktiv, Dr. Watson läuft mit den Einstellungen des Rechners)")
+
+
+def cmd_crash(sock, args):
+    if args.setup or args.undo:
+        r = rpc(sock, {"op": "crash", "action": "setup" if args.setup else "undo"})
+        if r is None:
+            return 1
+        if args.json:
+            print(json.dumps(r, ensure_ascii=False, indent=2))
+        elif args.setup:
+            print(f"Dr. Watson ist der Debugger, Dump und Log nach {r['dumps']}, alte Werte in {r['backup']}" + ("" if r["first"] else " (vom ersten --setup)"))
+        else:
+            print(f"{r['restored']} Registry-Werte wie vorher, {r['dumps']} bleibt liegen")
+        return 0
+    r = rpc(sock, {"op": "crash", "since": since_arg(args.since), "exe": args.exe})
+    if r is None:
+        return 1
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+    else:
+        print_crash(r)
+    if not args.get:
+        return 0
+    d = r["dump"]
+    if not d:
+        print("kein Dump da" + (f" von {args.exe}" if args.exe else ""), file=sys.stderr)
+        return 1
+    folder = Path(args.get)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = re.split(r"[\\/]", d["exe"])[-1] + f"-{d['pid']}" if d["exe"] else "user"
+    args.remote, args.local = d["path"], str(folder / f"{name}.dmp")
+    with contextlib.redirect_stdout(sys.stderr if args.json else sys.stdout):
+        return cmd_get(sock, args)
 
 
 def _recv_file(sock, remote, dst):
@@ -2836,6 +2921,16 @@ def _main() -> int:
     p.add_argument("--push-db", action="store_true", help="vorher client/game-versions.json neben xpserver.exe legen")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_gamecheck)
+
+    p = sub.add_parser("crash", help="warum ein Programm gestorben ist: Ereignisse, Dr. Watson, Dump, Exit-Code, fehlende DLLs (Server v33)")
+    p.add_argument("--since", default="1d", metavar="ZEIT", help="30s, 10m, 2h, 1d oder 'YYYY-MM-DD hh:mm' (Uhr des XP, Standard 1d)")
+    p.add_argument("--exe", metavar="NAME", help="nur dieses Programm, Name oder Pfad (mit Pfad auch ohne Absturz die Importe prüfen)")
+    p.add_argument("--json", action="store_true")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--get", metavar="ORDNER", help="Dump in diesen Ordner holen")
+    g.add_argument("--setup", action="store_true", help="Dr. Watson als Debugger, Dumps nach C:\\xpctl\\dumps")
+    g.add_argument("--undo", action="store_true", help="die Registry-Werte von vor --setup zurückschreiben")
+    p.set_defaults(fn=cmd_crash)
 
     p = sub.add_parser("ls", help="Dateien mit Größe/Datum (statt run dir)")
     p.add_argument("path")

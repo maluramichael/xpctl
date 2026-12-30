@@ -119,6 +119,7 @@ More start options: `--port N` (default 5050), `--bind ADDRESS` (default 0.0.0.0
 | `xpserver.log` | log of all commands (UTF-8, grows; can be deleted at any time) |
 | `xpserver-md5.tsv` | md5 cache for the game check (can be deleted, gets rebuilt) |
 | `jobs\<id>\` | output, exit code and state of programs started with `start` (the newest 50) |
+| `dumps\`, `state\crash-previous.json` | after `crash --setup`: dump and log of Dr. Watson, the old registry values |
 | `xpserver.exe.bak` | only briefly during an update |
 | `xpfps-<md5>.dll` | DLL of the FPS counter, written at startup from the exe (see above) |
 
@@ -158,7 +159,7 @@ That builds `xpfps.dll`, the test `xpfps_tests.exe` (overlay layout, frame count
 | Folder | Contents |
 |---|---|
 | `Core/` | startup and options (`Program.cs`), protocol, login and dispatch (`Net.cs`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`) |
-| `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `Job.cs` (start, job; the work is in `Core/Jobs.cs` and `Core/JobStore.cs`), `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
+| `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `Crash.cs` (crash; parsers in `Core/CrashInfo.cs` and `Core/PeImports.cs`), `Job.cs` (start, job; the work is in `Core/Jobs.cs` and `Core/JobStore.cs`), `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
 | `Ui/` | tray icon, menu, live window, dialogs, first-run setup |
 | `tests/` | `parity.py` and test cases (`_answer` in a case is the recorded answer, replayed by `client/tests/fakeserver.py`) |
 | `native/` | FPS counter: `xpfps/` (DLL, C++17 with the `v141_xp` toolset), `xpfps/tests/`, `testapp/`, `build.ps1`, the built `xpfps.dll`. The C# side is `Core/Fps.cs` and `Ui/DashboardFps.cs` |
@@ -250,6 +251,8 @@ The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 `tests/manifest` checks the `manifest` op and the md5 cache it shares with the game scan (`Core/Manifest.cs`, `Core/Md5Cache.cs`).
 
 `tests/uxtheme` (`dotnet run` in that folder) checks the byte patch and the PE checksum with synthetic data, and with the real file if `~/development/projects/themeloom-fixtures/uxtheme-5512.dll` exists (the Microsoft file is never part of this repo).
+
+`tests/crash` (`dotnet run` in that folder) checks the Dr. Watson parser and the import check of `crash`. `dotnet run -- --write DIR` writes two test programs for the XP machine: `null.exe` writes to address 0, `nodll.exe` needs a DLL that does not exist.
 
 `tests/jobs` (`dotnet run` in that folder) checks the job folder logic: ids, state file, output tail, argument quoting.
 

@@ -52,6 +52,8 @@ The client waits 30 s for an answer. Ops that take longer have their own limit (
     ./xpctl.py job j3 [--tail 20] [--json]     # state, exit code, run time, processes, end of the output
     ./xpctl.py job j3 --kill                   # end the program and every process it started
     ./xpctl.py job --list
+    ./xpctl.py crash --exe game.exe            # why it died: exception, module, offset, missing DLLs
+    ./xpctl.py crash --exe game.exe --get DIR  # and fetch the dump
     ./xpctl.py put setup.exe D:\Temp\          # trailing \ means folder, --mkdir creates it
     ./xpctl.py get D:\Temp\install.log .
     ./xpctl.py sync build D:\Games\X           # a whole folder, only what changed, see below
@@ -75,6 +77,19 @@ Both compare size and md5, transfer new and changed files over one connection, l
 - **`--exclude`** ignores case and counts for the path from the root and for every folder or file name: `*.pdb`, `.git`, `data/cache`. Excluded files on the XP machine are not deleted either.
 - **Changed meanwhile**: a file that somebody changed or deleted on the XP machine during the copy is reported on stderr with exit code 1, the rest is still transferred. The same goes for single files that cannot be written, for example a running exe. A log that keeps growing during `fetch` is reported too, the state before is saved.
 - Empty folders are neither created nor deleted, `fetch` deletes nothing, links to folders are skipped with a note.
+
+`crash [--since 1h] [--exe NAME|PATH]` (server v33) collects what Windows knows about a program that died:
+
+- **Dr. Watson** (`drwtsn32.log`): exception code, module and offset, the faulting instruction and the back trace of that thread.
+- **Event log**: Application Error, Application Hang, .NET Runtime, DrWatson, and the message boxes Windows showed (Application Popup, for example "failed to start because X.dll was not found").
+- **Jobs** (`start`) with an exit code other than 0, with the NTSTATUS name.
+- **Imports**: DLLs and functions the exe or one of its DLLs needs and this machine does not have. With a path in `--exe` this works before the first start. Delay-loaded DLLs and `LoadLibrary` calls are not covered.
+
+`--since` takes `30s`, `10m`, `2h`, `1d` (default) or a time on the XP machine's clock. `--get DIR` fetches the dump as `<exe>-<pid>.dmp`. There is one dump file on the XP machine and every crash overwrites it, so fetch it before the next one.
+
+`crash --setup` makes Dr. Watson the debugger without any window, with dump and log in `C:\xpctl\dumps`. The old registry values go to `C:\xpctl\state\crash-previous.json`, `crash --undo` writes them back byte by byte and checks them. Without `--setup` the command reads whatever Dr. Watson is set to; its default of 10 crashes per machine for the event log is usually used up.
+
+While Windows shows the message box about a missing DLL, the program still counts as running (`ui` shows the box). `crash --exe` names the DLL anyway.
 
 ### Files, processes, discs
 

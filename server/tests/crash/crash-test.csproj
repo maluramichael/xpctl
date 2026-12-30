@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for Core/CrashInfo.cs and Core/PeImports.cs, runs with the dotnet SDK on macOS/Linux/Windows:
+       Call: dotnet run, project server/tests/crash -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\CrashInfo.cs" Link="CrashInfo.cs" />
+    <Compile Include="..\..\Core\PeImports.cs" Link="PeImports.cs" />
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+  </ItemGroup>
+</Project>

@@ -50,6 +50,7 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Build xpserver.exe
         run: dotnet build server -c Release
+      - run: dotnet run --project server/tests/crash
       - run: dotnet run --project server/tests/jobs
       - run: dotnet run --project server/tests/framerequest
       - run: dotnet run --project server/tests/restore
