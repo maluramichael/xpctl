@@ -43,7 +43,7 @@ The "Sicherung" (backup) tab backs up save games. At the top is the target folde
 
 Right-click shows the menu:
 
-<img src="../docs/img/menue.png" width="232" alt="Tray icon menu">
+<img src="../docs/img/menue.png" width="305" alt="Tray icon menu">
 
 - **Rechner zurücknehmen für** (take the machine back for): 30 minutes to 4 hours. Ends the lock of whoever has the machine (`xpctl.py lock`, shown above as "belegt von re-nfsu, noch 7 min", also in the tray tip and in the overview) and refuses clicks, keys, mounts and program starts from the network with `busy` until the time is over. Reading and screenshots go on. **Rechner wieder freigeben** (give it back) ends it early. Programs that already run are not ended.
 - **Verbindungen sperren** (lock connections): new connections are refused, running commands finish. Handy when someone is sitting at the machine.
