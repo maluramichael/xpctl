@@ -51,6 +51,8 @@ jobs:
       - name: Build xpserver.exe
         run: dotnet build server -c Release
       - run: dotnet run --project server/tests/jobs
+||||||| parent of acada6b (shot: take the frame from the game through the FPS hook (--game, --jpeg, source: hook|gdi))
+      - run: dotnet run --project server/tests/framerequest
       - run: dotnet run --project server/tests/restore
       - run: dotnet run --project server/tests/uxtheme
       - run: dotnet run --project server/tests/visualstyle

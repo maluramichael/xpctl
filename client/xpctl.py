@@ -11,7 +11,9 @@
   xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
   xpctl.py get REMOTE LOKAL
   xpctl.py ui [--hwnd H] [--all]          Fenster + Controls als Text mit Klick-Koordinaten (zuerst)
-  xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full]   PNG (nur wenn ui nicht reicht)
+  xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full] [--jpeg 90] [--game|--gdi]
+                                  PNG (nur wenn ui nicht reicht). Steht ein Spiel mit FPS-Anzeige vorn, kommt das Bild
+                                  direkt aus dem Spiel (--game: nur so, volle Größe; --gdi: immer der Bildschirm)
   xpctl.py click X Y [--right] [--double] | press HWND | settext HWND TEXT
   xpctl.py type TEXT | key ENTER ALT+F4 ... | focus HWND | close HWND
   xpctl.py wait --window REGEX | --no-window REGEX | --process NAME | --exit PID|NAME|JOB | --file PFAD [--stable 2]
@@ -1400,7 +1402,12 @@ def write_png(path: Path, w: int, h: int, stride: int, bgr: bytes) -> None:
 
 
 def cmd_shot(sock, args):
-    req = {"op": "shot", "scale": 1.0 if args.full else args.scale}
+    scale = args.scale if args.scale is not None else 1.0 if args.game else 0.5
+    req = {"op": "shot", "scale": 1.0 if args.full else scale}
+    if args.game or args.gdi:
+        req["source"] = "hook" if args.game else "gdi"
+    if args.jpeg is not None:
+        req["jpeg"] = args.jpeg
     if args.hwnd:
         req["hwnd"] = int(args.hwnd, 0)
     if args.region:
@@ -1417,17 +1424,26 @@ def cmd_shot(sock, args):
     if not fin.get("ok") or fin["sha256"] != hashlib.sha256(payload).hexdigest():
         print("Prüfsumme stimmt nicht!", file=sys.stderr)
         return 1
+    source, jpeg = r.get("source", "gdi"), r.get("format") == "jpeg"
+    if args.game and source != "hook":      # a server before this option ignores it and sends the black screen
+        print("Fehler: der Server kennt --game noch nicht (xpctl.py update)", file=sys.stderr)
+        return 1
     if args.out:
         out = Path(args.out)
     else:
         shots = Path(os.environ.get("XPCTL_SHOTS") or Path.home() / "xpctl-shots")
-        out = shots / f"xp-{time.strftime('%Y%m%d-%H%M%S')}.png"
+        out = shots / f"xp-{time.strftime('%Y%m%d-%H%M%S')}.{'jpg' if jpeg else 'png'}"
     out.parent.mkdir(parents=True, exist_ok=True)
-    write_png(out, r["width"], r["height"], r["stride"], zlib.decompress(bytes(payload)))
+    if jpeg:
+        out.write_bytes(payload)
+    else:
+        write_png(out, r["width"], r["height"], r["stride"], zlib.decompress(bytes(payload)))
     l, t, rr, b = r["rect"]
     s = r["scale"]
     print(f"{out}  ({r['width']}x{r['height']}, Bereich {l},{t}-{rr},{b}, Faktor {s:g}; "
-          f"Bildpunkt (x,y) = Bildschirm ({l}+x/{s:g}, {t}+y/{s:g}))")
+          f"Bildpunkt (x,y) = Bildschirm ({l}+x/{s:g}, {t}+y/{s:g}))  source: {source}")
+    if r.get("note"):
+        print("Kein Bild aus dem Spiel: " + r["note"], file=sys.stderr)
     return 0
 
 
@@ -2374,8 +2390,12 @@ def _main() -> int:
     p = sub.add_parser("shot", help="Screenshot als PNG (Standard: halbe Größe)")
     p.add_argument("--hwnd", help="nur dieses Fenster")
     p.add_argument("--region", help="l,t,r,b in Bildschirmkoordinaten")
-    p.add_argument("--scale", type=float, default=0.5)
+    p.add_argument("--scale", type=float, help="Standard 0.5, mit --game 1")
     p.add_argument("--full", action="store_true", help="volle Größe")
+    p.add_argument("--jpeg", type=int, nargs="?", const=90, metavar="1-100", help="JPEG statt PNG (ohne Zahl: 90)")
+    way = p.add_mutually_exclusive_group()
+    way.add_argument("--game", action="store_true", help="Bild aus dem Spiel im Vordergrund, sonst Fehler")
+    way.add_argument("--gdi", action="store_true", help="immer den Bildschirm, auch wenn ein Spiel vorn ist")
     p.add_argument("--out")
     p.set_defaults(fn=cmd_shot)
 

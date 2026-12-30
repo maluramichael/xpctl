@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for Core/FrameRequest.cs, runs with the dotnet SDK on macOS/Linux/Windows:
+       Call: dotnet run, project server/tests/framerequest -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\FrameRequest.cs" Link="FrameRequest.cs" />
+  </ItemGroup>
+</Project>

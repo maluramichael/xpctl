@@ -106,9 +106,11 @@ Text first, a screenshot only when nothing else works:
     ./xpctl.py type 'text'
     ./xpctl.py key ALT+F4 ENTER
     ./xpctl.py focus 0x1a2b | close 0x1a2b
-    ./xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5 | --full] [--out FILE]
+    ./xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5 | --full] [--jpeg [90]] [--game | --gdi] [--out FILE]
 
-`ui` marks hung windows (`HÄNGT`), disabled controls (`aus`) and checkboxes (`an`/`leer`, checked/empty). If `ui` shows no controls, the window draws itself: take a `shot` and `click` on image coordinates. Fullscreen DirectX games often come out black in screenshots.
+`ui` marks hung windows (`HÄNGT`), disabled controls (`aus`) and checkboxes (`an`/`leer`, checked/empty). If `ui` shows no controls, the window draws itself: take a `shot` and `click` on image coordinates.
+
+Fullscreen DirectX often comes out black when the screen is copied. If the program in front is one the FPS counter measures, `shot` therefore takes the frame inside the game (Direct3D 8 and 9, DirectDraw, OpenGL) and falls back to the screen when none comes. The output ends with `source: hook` or `source: gdi`. The frame is the game's picture alone, without the counter and without windows lying on top; `--gdi` takes the whole screen anyway, `--hwnd` and `--region` always do. `--game` accepts only the frame (in full size) and fails without one. `--jpeg` stores a JPEG instead of a PNG, much smaller at full size.
 
 ### Waiting (server v31)
 

@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
@@ -28,6 +31,8 @@ namespace XpServer
         [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern int MapWindowPoints(IntPtr from, IntPtr to, ref RECT r, uint points);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder sb, int n);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr h, StringBuilder sb, int n);
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -258,9 +263,116 @@ namespace XpServer
             return long.Parse(Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture).Trim());
         }
 
+        /// <summary>
+        /// Process id of the foreground window if the FPS hook measures it, else 0. With two hooked programs running
+        /// the "last measured" field changes hands every 250 ms, so look for a moment.
+        /// </summary>
+        static int HookedForeground(out IntPtr hwnd)
+        {
+            hwnd = GetForegroundWindow();
+            uint pid;
+            GetWindowThreadProcessId(hwnd, out pid);
+            if (hwnd == IntPtr.Zero || pid == 0 || !Fps.Hooked || !Fps.Enabled) return 0;
+            for (int i = 0; i < 30; i++)
+            {
+                var live = Fps.Current();
+                if (live == null) return 0;
+                if (live.Pid == (int)pid) return live.Pid;
+                Thread.Sleep(20);
+            }
+            return 0;
+        }
+
+        static J SendShot(Conn c, byte[] payload, J head)
+        {
+            head["ready"] = true;
+            head["size"] = (long)payload.Length;
+            c.SendJson(head);
+            using (var h = SHA256.Create())
+            {
+                for (int i = 0; i < payload.Length; i += Conn.Chunk)
+                    c.SendFrame(payload, i, Math.Min(Conn.Chunk, payload.Length - i));
+                return J.Ok("sha256", Server.Hex(h.ComputeHash(payload)));
+            }
+        }
+
+        static byte[] Jpeg(Bitmap bmp, int quality)
+        {
+            var ms = new MemoryStream();
+            Fps.SaveJpeg(bmp, ms, quality);
+            return ms.ToArray();
+        }
+
+        /// <summary>The frame the game is showing, copied inside the game by the FPS hook.</summary>
+        static J HookShot(Conn c, int pid, IntPtr hwnd, double scale, int jpeg)
+        {
+            using (var frame = Fps.Grab(pid, 3000))
+            {
+                RECT rc;
+                int[] client = null;
+                if (GetClientRect(hwnd, out rc))
+                {
+                    MapWindowPoints(hwnd, IntPtr.Zero, ref rc, 2);
+                    client = new[] { rc.left, rc.top, rc.right, rc.bottom };
+                }
+                int[] at = FrameRequest.Place(frame.Width, frame.Height, GetSystemMetrics(0), GetSystemMetrics(1), client);
+                int ow = Math.Max(1, (int)(frame.Width * scale)), oh = Math.Max(1, (int)(frame.Height * scale));
+                using (var img = new Bitmap(ow, oh, PixelFormat.Format24bppRgb))
+                {
+                    using (var g = Graphics.FromImage(img))
+                    {
+                        g.PixelOffsetMode = PixelOffsetMode.Half;
+                        g.InterpolationMode = scale >= 1.0 ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear;
+                        g.DrawImage(frame, new Rectangle(0, 0, ow, oh), 0, 0, frame.Width, frame.Height, GraphicsUnit.Pixel);
+                    }
+                    int stride = ((ow * 3 + 3) / 4) * 4;
+                    byte[] payload;
+                    if (jpeg > 0) payload = Jpeg(img, jpeg);
+                    else
+                    {
+                        var buf = new byte[stride * oh];
+                        var bits = img.LockBits(new Rectangle(0, 0, ow, oh), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                        try
+                        {
+                            for (int y = 0; y < oh; y++)
+                                Marshal.Copy(new IntPtr(bits.Scan0.ToInt64() + (long)y * bits.Stride), buf, y * stride, stride);
+                        }
+                        finally { img.UnlockBits(bits); }
+                        payload = ZlibCompress(buf);
+                    }
+                    var head = J.Ok("width", (long)ow, "height", (long)oh, "stride", (long)stride,
+                        "rect", new List<object> { (long)at[0], (long)at[1], (long)at[2], (long)at[3] },
+                        "scale", (double)ow / (at[2] - at[0]), "source", "hook");
+                    if (jpeg > 0) head["format"] = "jpeg";
+                    return SendShot(c, payload, head);
+                }
+            }
+        }
+
         [Op("shot")]
         static J Shot(Conn c, Req r)
         {
+            string source = r.Str("source", "auto");
+            if (source != "auto" && source != "hook" && source != "gdi") return J.Err("source: auto, hook oder gdi");
+            int jpeg = Py.Truthy(r["jpeg"]) ? (int)r.Int("jpeg") : 0;
+            if (jpeg < 0 || jpeg > 100) return J.Err("jpeg: 1 bis 100");
+            bool area = Py.Truthy(r["hwnd"]) || Py.Truthy(r["region"]);
+            string why = null;
+            if (source == "hook" && area) return J.Err("das Spielbild gibt es nur ganz, ohne hwnd oder region");
+            if (source != "gdi" && !area)
+            {
+                IntPtr fg;
+                int pid = HookedForeground(out fg);
+                if (pid != 0)
+                {
+                    // the frame is fetched before the first byte goes out, so falling back to GDI is still possible
+                    try { return HookShot(c, pid, fg, Math.Min(Math.Max(r.Dbl("scale", 1.0), 0.1), 1.0), jpeg); }
+                    catch (OpError e) { if (source == "hook") throw; why = e.Message; }
+                }
+                else if (source == "hook")
+                    return J.Err(!Fps.Enabled || !Fps.Hooked ? "die FPS-Anzeige ist aus, ohne sie kein Spielbild"
+                        : "kein Spiel im Vordergrund, das die FPS-Anzeige misst");
+            }
             int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
             int l, t, rr, b;
             if (Py.Truthy(r["hwnd"]))
@@ -312,15 +424,23 @@ namespace XpServer
                 if (mem != IntPtr.Zero) DeleteDC(mem);
                 ReleaseDC(IntPtr.Zero, sdc);
             }
-            byte[] payload = ZlibCompress(buf);
-            c.SendJson(J.Ok("ready", true, "width", (long)ow, "height", (long)oh, "stride", (long)stride,
-                "rect", new List<object> { (long)l, (long)t, (long)rr, (long)b }, "scale", scale, "size", (long)payload.Length));
-            using (var h = SHA256.Create())
+            byte[] payload;
+            if (jpeg > 0)
             {
-                for (int i = 0; i < payload.Length; i += Conn.Chunk)
-                    c.SendFrame(payload, i, Math.Min(Conn.Chunk, payload.Length - i));
-                return J.Ok("sha256", Server.Hex(h.ComputeHash(payload)));
+                var pin = GCHandle.Alloc(buf, GCHandleType.Pinned);
+                try
+                {
+                    using (var img = new Bitmap(ow, oh, stride, PixelFormat.Format24bppRgb, pin.AddrOfPinnedObject()))
+                        payload = Jpeg(img, jpeg);
+                }
+                finally { pin.Free(); }
             }
+            else payload = ZlibCompress(buf);
+            var head = J.Ok("width", (long)ow, "height", (long)oh, "stride", (long)stride,
+                "rect", new List<object> { (long)l, (long)t, (long)rr, (long)b }, "scale", scale, "source", "gdi");
+            if (jpeg > 0) head["format"] = "jpeg";
+            if (why != null) head["note"] = why;
+            return SendShot(c, payload, head);
         }
 
         static string PyRepr(string s)

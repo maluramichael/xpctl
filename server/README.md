@@ -80,6 +80,7 @@ The drawing happens in a native DLL inside the game process, `xpfps.dll` (source
 3. **Redirect**: in a game it redirects `IDirect3DDevice9::Present`, `IDirect3DSwapChain9::Present`, `IDirect3DDevice8::Present`, `IDirectDrawSurface::Flip`, `IDirectDrawSurface::Blt` (only when copying at least half a frame to the primary surface) and `wglSwapBuffers`/`SwapBuffers`. XP system functions start with `mov edi, edi` and five padding bytes; the DLL uses that hot-patch area, so the switch is a single atomic 2-byte write even while the game is drawing. Only the system DLLs from the probe get redirected (full path, timestamp and size must match), a `d3d9.dll` in the game folder (ASI loader, wrapper) does not count; the system DLL it forwards to does. From that moment the DLL stays loaded until the game exits.
 4. **Drawing**: the counter is a list of rectangles. Direct3D fills them with `Clear`, OpenGL with scissor and `glClear`, DirectDraw with a color-fill `Blt` (in 8-bit modes with the nearest palette entry). No textures, no shaders, no state the game has to restore, nothing to release on `Reset`.
 5. **Screenshot**: Direct3D 9 copies the back buffer (`GetRenderTargetData`, multisampling is resolved first), OpenGL reads the back buffer, DirectDraw locks the surface. Direct3D 8 cannot read back its back buffer, so that frame is shown without the counter and the next frame reads the front buffer. The pixels go to xpserver through shared memory, xpserver writes the JPEG.
+6. **`xpctl shot`** uses the same path without F10 (`Core/FrameRequest.cs`): xpserver puts the key code `0xE8`, which no keyboard has, into the shared memory in place of the screenshot key, presses it, takes the frame and puts the key back. The DLL needs no change for it and no screenshot folder has to be set. The game does get a key message with that code: a screen that waits for "any key" may take it as one.
 
 Fraps 3.5.99 works the same way as far as can be seen from the outside: `fraps32.dll` exports `FrapsProcCBT` and `FrapsProcCALLWND`, so it also comes in through global window hooks (checked statically with `dumpbin` on the installer contents, Fraps was not run). How Fraps finds `Present` in the game was not checked.
 
@@ -243,6 +244,9 @@ The cases are JSON lines, `_ignore` hides fields that may change between two cal
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 
 `tests/wait` (`dotnet run` in that folder) checks every condition of the `wait` op and the time-out with stubbed probes and a stubbed clock (`Core/Wait.cs`; the real probes are in `Ops/Wait.cs`).
+||||||| parent of 319d13b (shot: take the frame from the game through the FPS hook (--game, --jpeg, source: hook|gdi))
+
+`tests/framerequest` (`dotnet run` in that folder) runs the frame request of `shot` against a stand-in for the DLL: one frame per request, slow frames, no frame, F10 back in place.
 
 `tests/uxtheme` (`dotnet run` in that folder) checks the byte patch and the PE checksum with synthetic data, and with the real file if `~/development/projects/themeloom-fixtures/uxtheme-5512.dll` exists (the Microsoft file is never part of this repo).
 

@@ -8,6 +8,8 @@ desktop-gruppen.txt
 server/bin/
 server/obj/
 server/dist/
+server/tests/framerequest/bin/
+server/tests/framerequest/obj/
 server/tests/restore/bin/
 server/tests/restore/obj/
 server/tests/uxtheme/bin/

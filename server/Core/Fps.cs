@@ -39,6 +39,7 @@ namespace XpServer
         [DllImport("kernel32.dll", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr mod, string name);
         [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookExW(int id, IntPtr proc, IntPtr mod, uint thread);
         [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+        [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
         const uint PAGE_READWRITE = 4, FILE_MAP_ALL_ACCESS = 0xF001F, FILE_MAP_READ = 4;
         const int WH_GETMESSAGE = 3, WH_CBT = 5;
@@ -61,6 +62,10 @@ namespace XpServer
         static int _lastEvent;
         static Timer _poll;
         static volatile bool _saving;
+        static bool _grabbing;                  // a request of the server is under way, its frame is not for the screenshot folder
+        static int _dropUntil;                  // TickCount: a frame that comes after its request gave up is thrown away
+        static bool _drop;
+        static readonly object ShotGate = new object(), GrabOne = new object();
         static readonly object Sync = new object();
 
         /// <summary>Ergebnis des Probe-Laufs für die Oberfläche.</summary>
@@ -215,14 +220,27 @@ namespace XpServer
             return Encoding.Default.GetString(b, 0, n < 0 ? max : n);
         }
 
+        static bool _armed;
+
+        /// <summary>For the time of a request the DLL listens to FrameRequest.Key instead of the user's key.</summary>
+        static void Arm(bool on)
+        {
+            lock (Sync)
+            {
+                _armed = on;
+                Marshal.WriteInt32(_view, OffKeyShot, on ? FrameRequest.Key : KeyShot);
+                WriteStr(OffShotDir, 272, ShotDir ?? (on ? "-" : ""));
+            }
+        }
+
         static void WriteConfig()
         {
             if (_view == IntPtr.Zero) return;
             lock (Sync)
             {
-                Marshal.WriteInt32(_view, OffKeyShot, KeyShot);
+                Marshal.WriteInt32(_view, OffKeyShot, _armed ? FrameRequest.Key : KeyShot);
                 Marshal.WriteInt32(_view, OffKeyOverlay, KeyOverlay);
-                WriteStr(OffShotDir, 272, ShotDir ?? "");
+                WriteStr(OffShotDir, 272, ShotDir ?? (_armed ? "-" : ""));   // the DLL refuses without a folder
                 WriteStr(OffBlacklist, 1024, Blacklist.ToLowerInvariant());
                 Marshal.WriteInt32(_view, OffEnabled, Enabled ? 1 : 0);
             }
@@ -312,10 +330,19 @@ namespace XpServer
                     Remember(text);
                     Log.Write("  FPS: " + text, bad ? LogKind.Error : LogKind.Info);
                 }
-                if (!_saving && Marshal.ReadInt32(_view, OffShotSeq) != Marshal.ReadInt32(_view, OffShotAck))
+                lock (ShotGate)
                 {
-                    _saving = true;
-                    new Thread(SaveShot) { IsBackground = true, Name = "fps-screenshot" }.Start();
+                    if (_drop && Environment.TickCount - _dropUntil > 0) _drop = false;
+                    int shot = Marshal.ReadInt32(_view, OffShotSeq);
+                    if (!_saving && !_grabbing && shot != Marshal.ReadInt32(_view, OffShotAck))
+                    {
+                        if (_drop) { _drop = false; Marshal.WriteInt32(_view, OffShotAck, shot); }
+                        else
+                        {
+                            _saving = true;
+                            new Thread(SaveShot) { IsBackground = true, Name = "fps-screenshot" }.Start();
+                        }
+                    }
                 }
             }
             catch (Exception ex) { Log.Write("FPS-Anzeige: " + ex.Message, LogKind.Error); }
@@ -365,7 +392,66 @@ namespace XpServer
             }
         }
 
+        /// <summary>
+        /// The next frame of the game with this process id, straight from its back buffer. The game has to be in front
+        /// (the DLL looks at keys only then). OpError when no frame comes.
+        /// </summary>
+        public static Bitmap Grab(int pid, int timeoutMs)
+        {
+            lock (GrabOne)
+            {
+                for (int waited = 0; ; waited += 20)     // an F10 shot may still be on its way to the disk
+                {
+                    lock (ShotGate)
+                        if (!_saving && Marshal.ReadInt32(_view, OffShotSeq) == Marshal.ReadInt32(_view, OffShotAck)) { _grabbing = true; break; }
+                    if (waited >= 3000) throw new OpError("der vorige Screenshot wird noch gespeichert");
+                    Thread.Sleep(20);
+                }
+                bool came = false;
+                try
+                {
+                    came = FrameRequest.Run(() => Marshal.ReadInt32(_view, OffShotSeq), Arm,
+                        down => keybd_event(FrameRequest.Key, 0, down ? 0u : 2u, UIntPtr.Zero), Thread.Sleep, timeoutMs);
+                    if (!came) throw new OpError("das Spiel hat in " + timeoutMs + " ms kein Bild geliefert (Grund evtl. im Log)");
+                    int from = Marshal.ReadInt32(_view, OffShotPid);
+                    if (from != pid) throw new OpError("Bild kam von einem anderen Programm (pid " + from + ")");
+                    Bitmap copy = null;
+                    WithPixels(ReadStr(OffShotMap, 64), Marshal.ReadInt32(_view, OffShotW), Marshal.ReadInt32(_view, OffShotH),
+                        b => copy = b.Clone(new Rectangle(0, 0, b.Width, b.Height), PixelFormat.Format24bppRgb));
+                    return copy;
+                }
+                finally
+                {
+                    lock (ShotGate)
+                    {
+                        if (came) Marshal.WriteInt32(_view, OffShotAck, Marshal.ReadInt32(_view, OffShotSeq));
+                        else { _drop = true; _dropUntil = Environment.TickCount + 2000; }
+                        _grabbing = false;
+                    }
+                }
+            }
+        }
+
+        public static void SaveJpeg(Bitmap bmp, Stream to, int quality)
+        {
+            ImageCodecInfo jpeg = null;
+            foreach (var c in ImageCodecInfo.GetImageEncoders()) if (c.MimeType == "image/jpeg") jpeg = c;
+            using (var ps = new EncoderParameters(1))
+            {
+                ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
+                bmp.Save(to, jpeg, ps);
+            }
+        }
+
         static void Encode(string map, int w, int h, string path)
+        {
+            string part = path + ".part";
+            WithPixels(map, w, h, bmp => { using (var f = File.Create(part)) SaveJpeg(bmp, f, 92); });
+            File.Move(part, path);
+        }
+
+        /// <summary>Hands the pixels a game left in the shared memory to use(), valid only during that call.</summary>
+        static void WithPixels(string map, int w, int h, Action<Bitmap> use)
         {
             if (w <= 0 || h <= 0 || w > 8192 || h > 8192) throw new OpError("ungültige Größe " + w + "x" + h);
             IntPtr m = OpenFileMappingA(FILE_MAP_READ, false, map);
@@ -374,16 +460,7 @@ namespace XpServer
             try
             {
                 if (v == IntPtr.Zero) throw new OpError("Bilddaten nicht lesbar");
-                using (var bmp = new Bitmap(w, h, w * 4, PixelFormat.Format32bppRgb, v))
-                {
-                    ImageCodecInfo jpeg = null;
-                    foreach (var c in ImageCodecInfo.GetImageEncoders()) if (c.MimeType == "image/jpeg") jpeg = c;
-                    var ps = new EncoderParameters(1);
-                    ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 92L);
-                    string part = path + ".part";
-                    bmp.Save(part, jpeg, ps);
-                    File.Move(part, path);
-                }
+                using (var bmp = new Bitmap(w, h, w * 4, PixelFormat.Format32bppRgb, v)) use(bmp);
             }
             finally
             {
