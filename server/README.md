@@ -8,7 +8,7 @@ The UI is in German on a German Windows and in English on any other. It can be s
 
 1. Copy `xpserver.exe` into a folder, for example `C:\xpctl\`.
 2. Double-click it.
-3. The setup dialog asks for a password and the allowed network (prefilled with the machine's network). Autostart and the firewall rule are already ticked. Click "Set up and start".
+3. The setup dialog asks for a password and the allowed network (prefilled with the machine's network). Autostart and the firewall rule are already ticked. Below stands the command for the other computer (`xpctl.py init NAME ADDRESS`), with a button that copies it. Click "Set up and start".
 
 <img src="../docs/img/setup.png" width="480" alt="Setup dialog">
 
@@ -37,15 +37,23 @@ Left-click opens the live window: number of commands and errors, open connection
 
 Options that were not given (`patterns=None`) are left out in the table; the log file and the request have them.
 
-The "Games" tab lists the games the built-in version database knows, with installed and latest version: "patch out" first, then "unclear", "current" and "unknown" (desktop shortcut without a database entry). The list is there within a fraction of a second, the md5 check then runs in the background at lowest priority and pauses while a program runs fullscreen. Hovering a row shows exe, version, latest version and md5. "Check again" searches again. How the search works is described in `client/README.md` under "Game versions" (`xpctl gamecheck` shows the same list).
+The "Games" tab lists the games the built-in version database knows, with installed and latest version: "patch out" first, then "unclear", "current" and "unknown" (desktop shortcut without a database entry). The list is there within a fraction of a second, the md5 check then runs in the background at lowest priority and pauses while a program runs fullscreen. "Check again" searches again. How the search works is described in `client/README.md` under "Game versions" (`xpctl gamecheck` shows the same list).
+
+| In the list of games | |
+|---|---|
+| click a column header | sort, click again for the other direction |
+| All, Patch out, Unclear, Unknown | show only these, "Unknown" includes games whose exe is missing |
+| type letters | jump to the game |
+| Enter, double click | start the game, through its desktop shortcut if it has one |
+| right click, context menu key, Shift+F10 | start, open folder, details, copy the row, the path or the md5, back up the saves |
 
 ![Games tab](../docs/img/games.png)
 
-The "Backup" tab backs up save games. At the top is the target folder: a local folder, a mapped network drive or a UNC path (`\\server\share`). It is stored in `HKCU\Software\xpctl\xpserver`, value `backup_dir`. The folder has to exist: if it doesn't (drive not connected, share unreachable), the backup stops and writes nothing. xpserver never creates the target folder, only one subfolder per game inside it. "Back up save games" writes one plain zip per installed game, `<game>\<game>_YYYY-MM-DD_HH-MM-SS.zip`, but only if a file changed since the last zip of that game. At most 50 zips per game are kept, older ones are deleted after a new zip (`SaveZips.Keep` in `Core/SaveZips.cs`). A window shows the progress; closing it does not stop the backup. Below, the tab lists the known games with their save folder, file count, version and newest zip. Where the games keep their saves is in `client/save-locations.json`, embedded when building.
+The "Backup" tab backs up save games. At the top is the target folder: a local folder, a mapped network drive or a UNC path (`\\server\share`). It is stored in `HKCU\Software\xpctl\xpserver`, value `backup_dir`. The folder has to exist: if it doesn't (drive not connected, share unreachable), the backup stops and writes nothing. xpserver never creates the target folder, only one subfolder per game inside it. "Back up save games" writes one plain zip per installed game, `<game>\<game>_YYYY-MM-DD_HH-MM-SS.zip`, but only if a file changed since the last zip of that game. At most 50 zips per game are kept, older ones are deleted after a new zip (`SaveZips.Keep` in `Core/SaveZips.cs`). A window shows the progress; closing it does not stop the backup. Below, the tab lists the installed games with newest zip, its size, file count and save folder, sorted and searched like the games. Where the games keep their saves is in `client/save-locations.json`, embedded when building.
 
 `xpctl saves backup` starts the same backup. The progress window then shows up in the bottom right corner without taking the focus, not on top of other windows, not at all while a program runs fullscreen, and closes itself 8 seconds after a successful run. Only one backup runs at a time; a second start (button or command) is refused because a backup is already running.
 
-"Restore ..." opens a list of the backups of one game. A dry run first shows how many files would be replaced or deleted, after confirming the current state is backed up and the save folder is set to the content of the chosen zip, then compared byte by byte. Refused while the game is running. The zips open in any zip tool, including the XP Explorer, so restoring by hand works without xpctl. Each zip contains the files with their path relative to the save folder and an `info.json` (game, exe version, original folders, time with UTC offset, size, change time and md5 per file). Before the final name the zip is written as `.part`, read back completely and checked (CRC of every entry).
+"Restore ..." in the row of a game (also Enter) opens the list of its backups. A dry run first shows how many files would be replaced or deleted, after confirming the current state is backed up and the save folder is set to the content of the chosen zip, then compared byte by byte. Refused while the game is running. The zips open in any zip tool, including the XP Explorer, so restoring by hand works without xpctl. Each zip contains the files with their path relative to the save folder and an `info.json` (game, exe version, original folders, time with UTC offset, size, change time and md5 per file). Before the final name the zip is written as `.part`, read back completely and checked (CRC of every entry).
 
 ![Backup tab](../docs/img/backup.png)
 
@@ -55,7 +63,7 @@ Right-click shows the menu:
 
 <img src="../docs/img/tray-menu.png" width="230" alt="Tray icon menu">
 
-- **Take the computer back for**: 30 minutes to 4 hours. Ends the lock of whoever has the machine (`xpctl.py lock`, shown above as "held by re-nfsu, 7 min left", also in the tray tip and in the overview) and refuses clicks, keys, mounts and program starts from the network with `busy` until the time is over. Reading and screenshots go on. **Give the computer back** ends it early. Programs that already run are not ended.
+- **Take the computer back for**: 30 minutes to 4 hours. Ends the lock of whoever has the machine (`xpctl.py lock`, shown above as "held by ...", also in the tray tip and in the overview) and refuses clicks, keys, mounts and program starts from the network with `busy` until the time is over. Reading and screenshots go on. **Give the computer back** ends it early. Programs that already run are not ended.
 - **Lock connections**: new connections are refused, running commands finish. Handy when someone is sitting at the machine.
 - **Notify on every command**: a balloon tip per command (off by default).
 - **FPS counter in the game**: on/off, see below (on by default).
@@ -74,7 +82,7 @@ In the game:
 - **F10** saves the current frame as a JPEG without the counter: `<exe>_YYYY-MM-DD_HH-MM-SS.jpg` (for example `speed_2026-11-29_14-47-53.jpg`), with `_2`, `_3` appended if a name already exists. The counter flashes white for a moment. Copying the frame takes a few milliseconds in the game, encoding happens in xpserver (about 200 ms for 1920x1080).
 - Keys only count while the game window is in the foreground.
 
-The "FPS" tab in the live window sets the screenshot folder, both keys (names like `F10`, `F11`, `Scroll`, `Pause`, or `off`), the exe names that never get a counter (separated by `;`, applies to games started afterwards) and the on/off switch. Below it shows the game currently measured and the last messages. The screenshot folder follows the same rule as the backup folder: it has to exist, xpserver never creates it. Without it there is no screenshot, only an entry in the log.
+The "FPS" tab in the live window sets the screenshot folder, both keys (names like `F10`, `F11`, `Scroll`, `Pause`, or `off`), the exe names that never get a counter (separated by `;`, applies to games started afterwards) and the on/off switch. Below it shows the FPS of the game currently measured as a seven segment number, and the last messages. The screenshot folder follows the same rule as the backup folder: it has to exist, xpserver never creates it. Without it there is no screenshot, only an entry in the log.
 
 ![FPS tab](../docs/img/fps-tab.png)
 
@@ -169,9 +177,9 @@ That builds `xpfps.dll`, the test `xpfps_tests.exe` (overlay layout, frame count
 
 | Folder | Contents |
 |---|---|
-| `Core/` | startup and options (`Program.cs`), login and dispatch (`Net.cs`), frames on the wire (`Conn.cs`, tested by `tests/frame`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`), the rows of the live log (`LogTable.cs`, tested by `tests/log`) |
+| `Core/` | startup and options (`Program.cs`), login and dispatch (`Net.cs`), frames on the wire (`Conn.cs`, tested by `tests/frame`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`), the rows of the live log (`LogTable.cs`, tested by `tests/log`), columns, order and search of the other lists (`Table.cs`, `GameTable.cs`, `SaveTable.cs`, tested by `tests/tables`) |
 | `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `Crash.cs` (crash; parsers in `Core/CrashInfo.cs` and `Core/PeImports.cs`), `Job.cs` (start, job; the work is in `Core/Jobs.cs` and `Core/JobStore.cs`), `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
-| `Ui/` | tray icon, menu, live window, dialogs, first-run setup. `DarkList.cs` is the table of the window, a real virtual `ListView` with dark headers and scroll bar, for every list |
+| `Ui/` | tray icon, menu, live window, dialogs, first-run setup. `DarkList.cs` is the table of the window, a real virtual `ListView` with dark headers and scroll bar, for every list; `TableList<T>` in the same file shows a `Table<T>` |
 | `tests/` | `parity.py` and test cases (`_answer` in a case is the recorded answer, replayed by `client/tests/fakeserver.py`) |
 | `native/` | FPS counter: `xpfps/` (DLL, C++17 with the `v141_xp` toolset), `xpfps/tests/`, `testapp/`, `build.ps1`, the built `xpfps.dll`. The C# side is `Core/Fps.cs` and `Ui/DashboardFps.cs` |
 | `legacy-python/` | the old Python server (reference for the port, no longer developed) |
@@ -256,6 +264,8 @@ The cases are JSON lines, `_ignore` hides fields that may change between two cal
 The protocol is described in [`../docs/protocol.md`](../docs/protocol.md).
 
 `tests/lang` (`dotnet run` in that folder) reads the source and fails when a text of the window, the log or an error is missing in one language (`Core/Lang.cs`, tables in `Core/LangTexts.cs`). A text of the window stands in English in `T("...")` and gets its German line in `Lang.German`. A text that also travels in an answer or the log stands in German and gets its English line in `Lang.English`.
+
+`tests/tables` (`dotnet run` in that folder) checks order, filter, jump by letters and the copied text of the lists of games and save games (`Core/Table.cs`).
 
 `tests/holds` (`dotnet run` in that folder) lets 16 threads ask for the lock at once, 200 times, and checks expiry, older clients and the machine taken back (`Core/Holds.cs`).
 

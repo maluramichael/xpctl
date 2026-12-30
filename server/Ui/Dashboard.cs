@@ -54,6 +54,7 @@ namespace XpServer.Ui
             _filter.BackColor = Theme.Deep;
             _filter.ForeColor = Theme.Text;
             _filter.Font = Theme.Ui;
+            Field.CtrlA(_filter);
             _filter.TextChanged += (s, e) =>
             {
                 if (_tab == 1) FilterGames(); else _log.SetFilter(_filter.Text, _errors.On);

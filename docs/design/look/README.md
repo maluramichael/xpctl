@@ -18,4 +18,4 @@ The pick is about the look. The lists still have to be selectable, copyable and 
 Measured in the pictures at 840x560: 23 log rows and 27 game rows, before about 15 and 20.
 
 ## State
-Built with v42: title bar, tabs, status bar and the overview. Games, backup, FPS, setup dialog and tray menu have the colours and square buttons, their lists are still painted.
+Built. v42: title bar, tabs, status bar and the overview. v43: games, backup and FPS tab, setup dialog, the other dialogs and the tray menu.

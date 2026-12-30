@@ -159,7 +159,14 @@ namespace XpServer.Ui
             Box.AccessibleName = text;
             Box.GotFocus += (s, e) => Invalidate();
             Box.LostFocus += (s, e) => Invalidate();
+            CtrlA(Box);
             Controls.Add(Box);
+        }
+
+        /// <summary>The text box of .NET 3.5 does not know Ctrl+A.</summary>
+        public static void CtrlA(TextBox box)
+        {
+            box.KeyDown += (s, e) => { if (e.Control && !e.Alt && e.KeyCode == Keys.A) { box.SelectAll(); e.SuppressKeyPress = true; } };
         }
 
         public static int Wide(params string[] labels)
