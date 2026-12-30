@@ -120,7 +120,7 @@ namespace XpServer
             if (e.Proc == IntPtr.Zero || WaitForSingleObject(e.Proc, 0) != 0) return;
             uint code;
             long created, exited, k, u;
-            if (GetExitCodeProcess(e.Proc, out code)) e.S.Exit = code;
+            if (GetExitCodeProcess(e.Proc, out code)) e.S.Exit = (int)code;   // signed like run and wait: a crash is -1073741819
             e.S.Ended = GetProcessTimes(e.Proc, out created, out exited, out k, out u) && exited != 0 ? exited : DateTime.Now.ToFileTime();
             CloseHandle(e.Proc);
             e.Proc = IntPtr.Zero;

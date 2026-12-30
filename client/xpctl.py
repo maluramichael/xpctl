@@ -338,7 +338,8 @@ def job_line(j):
     """State of one job on one line, e.g. "j3  exit 3  0.4 s  C:\\x\\game.exe -w"."""
     code = j["exit"]
     text = "exit ?" if code is None else f"exit {code}"
-    if code is not None and code >= 0x80000000:
+    if code is not None and code < 0:
+        code &= 0xFFFFFFFF
         text += f" (0x{code:08X}{', ' + NTSTATUS[code] if code in NTSTATUS else ''})"
     state = {"running": "läuft", "killed": "beendet per --kill", "lost": "zu Ende, Exit-Code verloren (Server lief nicht)"}.get(j["state"], text)
     return f"{j['id']}  {state}  pid {j['pid']}  {j['started']}  {j['seconds']:g} s  {' '.join([j['exe'], *j['args']])}"
