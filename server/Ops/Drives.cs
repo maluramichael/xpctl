@@ -293,6 +293,8 @@ namespace XpServer
             try
             {
                 uint n;
+                // A killed ripper can leave PREVENT MEDIUM REMOVAL set: neither the software nor the button opens the tray then.
+                DeviceIoControl(h, 0x2D4804, new byte[] { 0 }, 1, null, 0, out n, IntPtr.Zero);   // IOCTL_STORAGE_MEDIA_REMOVAL, allow
                 ok = DeviceIoControl(h, 0x2D4808, null, 0, null, 0, out n, IntPtr.Zero);   // IOCTL_STORAGE_EJECT_MEDIA
                 if (!ok) err = Marshal.GetLastWin32Error();
             }
