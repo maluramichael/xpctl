@@ -1,6 +1,6 @@
 # Protocol between xpctl and xpserver
 
-TCP, default port 5050. Every message is a frame: 4 bytes length (big endian, at most 16 MB), followed by the payload. Control messages are UTF-8 JSON objects, file contents travel as raw frames.
+TCP, default port 5050. Every message is a frame: 4 bytes length (big endian, at most 16 MB), followed by the payload. Control messages are UTF-8 JSON objects, file contents travel as raw frames. Send length and payload in one write and switch Nagle off (`TCP_NODELAY`): a frame in two small writes can wait for a delayed ACK (server v39).
 
 ## Login
 

@@ -159,7 +159,7 @@ That builds `xpfps.dll`, the test `xpfps_tests.exe` (overlay layout, frame count
 
 | Folder | Contents |
 |---|---|
-| `Core/` | startup and options (`Program.cs`), protocol, login and dispatch (`Net.cs`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`) |
+| `Core/` | startup and options (`Program.cs`), login and dispatch (`Net.cs`), frames on the wire (`Conn.cs`, tested by `tests/frame`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`) |
 | `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `Crash.cs` (crash; parsers in `Core/CrashInfo.cs` and `Core/PeImports.cs`), `Job.cs` (start, job; the work is in `Core/Jobs.cs` and `Core/JobStore.cs`), `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
 | `Ui/` | tray icon, menu, live window, dialogs, first-run setup |
 | `tests/` | `parity.py` and test cases (`_answer` in a case is the recorded answer, replayed by `client/tests/fakeserver.py`) |

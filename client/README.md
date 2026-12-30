@@ -418,6 +418,13 @@ Whoever sits at the XP machine can end any lock with "Rechner zurücknehmen für
 
 `migrate` is for machines still running the old Python server. It uploads `xpserver.exe` into the same folder, creates `xpserver.json` (allowed network: the client's /24, `--allow` changes that) and `xpctl.key` if they are missing, sets up the firewall rule, moves an autostart entry for `xpserver.bat` out of the Startup folder into the server folder (`autostart-alt-<name>.txt`), adds `xpserver.exe` to `HKCU\...\Run` and then switches over: stop the Python server, start `xpserver.exe`, wait until it answers. The old files stay where they are.
 
+## Measuring (bench)
+
+    ./xpctl.py bench                           # login, ping, ui, shot, put and get of 1, 10 and 100 MB
+    ./xpctl.py bench --mb 1 10 --json          # other sizes, one line of JSON
+
+Times are medians in ms, transfers also in MB/s (1 MB = 10^6 bytes, random data, checksums and the disk included). Take the lock first and leave the machine alone meanwhile. The test file lies next to `xpserver.exe` and is deleted at the end. Over Wi-Fi the numbers vary a lot, so compare runs that directly follow each other.
+
 ## Extras
 
 - `clihelp.py`: texts of the help, completion scripts.
