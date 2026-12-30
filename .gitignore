@@ -16,3 +16,5 @@ server/tests/visualstyle/bin/
 server/tests/visualstyle/obj/
 server/tests/wait/bin/
 server/tests/wait/obj/
+server/tests/jobs/bin/
+server/tests/jobs/obj/

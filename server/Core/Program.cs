@@ -95,6 +95,9 @@ namespace XpServer
             // Passwort nicht an Kindprozesse (run, run --detach) vererben. Wächter und Update reichen es gezielt weiter.
             Environment.SetEnvironmentVariable("XPCTL_KEY", null);
 
+            // Before the port opens: after an update the old version still runs and keeps the job objects alive until then.
+            try { Jobs.Load(Path.Combine(Here, "jobs")); } catch (Exception e) { Log.Write("Jobs nicht geladen: " + e.Message, LogKind.Error); }
+
             Srv = new Server(IPAddress.Parse(Opt.Bind), Opt.Port, Key, Allow);
             try { Srv.Start(Opt.AfterUpdate || Opt.CrashCount > 0 ? 15 : 0); }
             catch (Exception e)

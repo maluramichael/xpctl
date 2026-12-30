@@ -6,6 +6,8 @@
 
   xpctl.py ping
   xpctl.py run [--timeout 60] [--cwd DIR] [--detach] BEFEHL...
+  xpctl.py start [--cwd DIR] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v31)
+  xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
   xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
   xpctl.py get REMOTE LOKAL
   xpctl.py ui [--hwnd H] [--all]          Fenster + Controls als Text mit Klick-Koordinaten (zuerst)
@@ -306,7 +308,7 @@ def cmd_run(sock, args):
         print("Fehler:", r.get("error"), file=sys.stderr)
         return 1
     if r.get("detached"):
-        print(f"gestartet (pid {r['pid']}, das ist die cmd.exe)")
+        print(f"gestartet (pid {r['pid']}, das ist die cmd.exe; Exit-Code und Ausgabe behält nur: start EXE)")
         return 0
     sys.stdout.write(r["stdout"])
     sys.stderr.write(r["stderr"])
@@ -314,6 +316,60 @@ def cmd_run(sock, args):
         print(f"[Timeout nach {args.timeout:g}s, Prozess beendet]", file=sys.stderr)
         return 124
     return r["exit"]
+
+
+def cmd_start(sock, args):
+    r = rpc(sock, {"op": "start", "exe": args.exe, "args": args.args, "cwd": args.cwd})
+    if r is None:
+        return 1
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False))
+    else:
+        print(f"{r['id']}  pid {r['pid']}  {r['exe']}")
+    return 0
+
+
+NTSTATUS = {0xC0000005: "Zugriffsverletzung", 0xC0000094: "Division durch 0", 0xC00000FD: "Stapelüberlauf",
+            0xC0000135: "DLL fehlt", 0xC0000139: "Funktion fehlt in einer DLL", 0xC0000142: "DLL-Start fehlgeschlagen",
+            0xC000013A: "Strg+C", 0xC0000409: "Stapel beschädigt", 0x80000003: "Haltepunkt"}
+
+
+def job_line(j):
+    """State of one job on one line, e.g. "j3  exit 3  0.4 s  C:\\x\\game.exe -w"."""
+    code = j["exit"]
+    text = "exit ?" if code is None else f"exit {code}"
+    if code is not None and code >= 0x80000000:
+        text += f" (0x{code:08X}{', ' + NTSTATUS[code] if code in NTSTATUS else ''})"
+    state = {"running": "läuft", "killed": "beendet per --kill", "lost": "zu Ende, Exit-Code verloren (Server lief nicht)"}.get(j["state"], text)
+    return f"{j['id']}  {state}  pid {j['pid']}  {j['started']}  {j['seconds']:g} s  {' '.join([j['exe'], *j['args']])}"
+
+
+def cmd_job(sock, args):
+    """Exit 0 also for a program that failed: its exit code is in the text and in --json."""
+    if args.list:
+        r = rpc(sock, {"op": "job"})
+    else:
+        r = rpc(sock, {"op": "job", "id": args.id, "tail": args.tail, "kill": args.kill})
+    if r is None:
+        return 1
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 0
+    if args.list:
+        for j in r["jobs"]:
+            print(job_line(j) + (f"  ({len(j['procs'])} Prozesse)" if j["procs"] else ""))
+        if not r["jobs"]:
+            print("keine Jobs")
+        return 0
+    print(job_line(r))
+    if r["procs"]:
+        print("Prozesse: " + ", ".join(f"{p['name']} {p['pid']}" for p in r["procs"]))
+    for name in ("stdout", "stderr"):
+        o = r[name]
+        if o["size"]:
+            print(f"--- {name}, {_size(o['size'])}, {o['path']}")
+            print("\n".join(o["lines"]))
+    return 0
 
 
 def cmd_put(sock, args):
@@ -2282,6 +2338,21 @@ def _main() -> int:
     p.add_argument("command", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmd_run)
 
+    p = sub.add_parser("start", help="Programm direkt starten, Job-Nummer und echte pid, Exit-Code und Ausgabe bleiben (Server v31)")
+    p.add_argument("--cwd", help="Arbeitsordner (Standard: Ordner der Exe)")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("exe")
+    p.add_argument("args", nargs=argparse.REMAINDER)
+    p.set_defaults(fn=cmd_start)
+
+    p = sub.add_parser("job", help="gestartetes Programm: Zustand, Exit-Code, Laufzeit, Ausgabe; --kill beendet es mit allen Kindern")
+    p.add_argument("id", nargs="?", help="Job-Nummer aus start, z. B. j3")
+    p.add_argument("--list", action="store_true", help="alle Jobs")
+    p.add_argument("--kill", action="store_true")
+    p.add_argument("--tail", type=int, default=20, help="letzte N Zeilen der Ausgabe (Standard 20)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_job)
+
     p = sub.add_parser("put")
     p.add_argument("local")
     p.add_argument("remote")
@@ -2696,6 +2767,8 @@ def _main() -> int:
             ap.error("--stable gehört zu --file")
     global READ_TIMEOUT
     READ_TIMEOUT = args.read_timeout
+    if args.cmd == "job" and bool(args.id) == args.list:
+        ap.error("job braucht eine Job-Nummer oder --list")
     key = load_key()
     try:
         sock = connect(args.host, args.port, key)

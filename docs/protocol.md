@@ -29,6 +29,14 @@ Ops that carry file contents run in three steps:
 
 `{"op": "ping"}` returns `version`, `sha256` (of the running exe), `kind` (`"net"` for the .NET server, missing on the old Python server), `runtime`, `host`, `os`, `script`, `cwd`, `time`, `supervised`.
 
+## start, job (v31)
+
+`{"op": "start", "exe": "D:\\Game\\game.exe", "args": ["-window"], "cwd": null}` starts the exe directly (no `cmd.exe`) in its own Windows job object. `args` is a list, the server does the quoting. Without `cwd` the exe's folder is used; an exe without a path is searched the way Windows does. Answer: `id` (`j1`, `j2`, ...), `pid` (of the program itself), `exe`, `dir` (folder with `stdout.txt`, `stderr.txt` and `job.json`).
+
+`{"op": "job", "id": "j1", "tail": 20, "kill": false}` returns `state`, `exit`, `pid`, `exe`, `args`, `cwd`, `started`, `seconds` (run time), `procs` (`pid` and `name` of every process still alive in the job, children included), `dir`, and `stdout` and `stderr` with `path`, `size` and the last `lines`. `state` describes the program itself, not its children: `running`, `exited` (`exit` is the unsigned 32-bit code, a crash is `0xC0000005` = 3221225477), `killed` (by `kill`) or `lost` (it ended while no server was running, `exit` is `null`). `kill: true` ends all processes of the job first and only answers once none is left. Without `id` the answer is `jobs`, a list of all jobs without the output fields.
+
+The newest 50 jobs are kept, running ones are never deleted.
+
 ## savebackup (v21)
 
 `{"op": "savebackup", "games": ["d2"], "dest": "Z:\\saves", "list": false, "dialog": true}` backs up the save folders of the games in `client/save-locations.json` on the XP machine. All fields are optional: without `games` every known game, without `dest` the configured target folder (`savetarget`), `list` only shows what would be backed up, `dialog: false` shows no progress window.

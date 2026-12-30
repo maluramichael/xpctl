@@ -64,7 +64,7 @@ namespace XpServer.Ui
         {
             switch (op)
             {
-                case "run": case "kill": case "install": case "uninstall": case "update": return Amber;
+                case "run": case "start": case "job": case "kill": case "install": case "uninstall": case "update": return Amber;
                 case "put": case "get": case "copy": case "rm": case "ls": case "cat": case "hash": return Blue;
                 case "ui": case "shot": case "click": case "press": case "settext": case "key":
                 case "type": case "focus": case "close": return Violet;
