@@ -2152,6 +2152,12 @@ def cmd_win(sock, args):
 
 BUTTON_CLASSES = ("button", "tnewbutton", "tbutton")
 
+
+def is_button(cls):
+    """Also the buttons of .NET programs: WindowsForms10.BUTTON.app.0.33c0d9d"""
+    return cls.lower() in BUTTON_CLASSES or cls.lower().startswith("windowsforms10.button.")
+
+
 GROUPS_FILE = Path(os.environ["XPCTL_GROUPS"]) if os.environ.get("XPCTL_GROUPS") else None
 
 
@@ -2611,7 +2617,7 @@ def _press_label(sock, window, labels):
         return None
     r = rpc(sock, {"op": "ui", "hwnd": w["hwnd"]})
     for c in (r or {}).get("controls", []):
-        if c["class"].lower() in BUTTON_CLASSES and c["enabled"] and _label_norm(c["text"]) in labels:
+        if is_button(c["class"]) and c["enabled"] and _label_norm(c["text"]) in labels:
             rpc(sock, {"op": "press", "hwnd": c["hwnd"]})
             return c["text"]
     return None
@@ -2832,7 +2838,7 @@ def cmd_press(sock, args):
         r = rpc(sock, {"op": "ui", "hwnd": w["hwnd"]})
         if r is None:
             continue
-        hit = next((c for c in r["controls"] if c["class"].lower() in BUTTON_CLASSES and c["enabled"]
+        hit = next((c for c in r["controls"] if is_button(c["class"]) and c["enabled"]
                     and _label_norm(c["text"]) == want), None)
         if hit:
             p = rpc(sock, {"op": "press", "hwnd": hit["hwnd"]})

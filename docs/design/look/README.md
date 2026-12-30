@@ -16,3 +16,6 @@ No reasons were given with the pick. The text beside C in the question: stays da
 The pick is about the look. The lists still have to be selectable, copyable and sortable, and everything reachable by keyboard.
 
 Measured in the pictures at 840x560: 23 log rows and 27 game rows, before about 15 and 20.
+
+## State
+Built with v42: title bar, tabs, status bar and the overview. Games, backup, FPS, setup dialog and tray menu have the colours and square buttons, their lists are still painted.

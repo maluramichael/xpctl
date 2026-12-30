@@ -25,7 +25,17 @@ Moving from the old Python server: run `./xpctl.py migrate` on the client (see `
 | red | the last command failed (for 8 seconds) |
 | grey | connections locked |
 
-Left-click opens the live window: status, number of commands and errors, open connections, uptime, activity over the last 30 minutes and the log with a filter (Ctrl+F) and "Errors only". Esc or × puts it back into the tray.
+Left-click opens the live window: number of commands and errors, open connections, uptime, who holds the machine, activity over the last 30 minutes and the log as a table, newest on top. Each command is one row with its result: time, op, detail, sender and duration in ms, a failed one is red. Esc or × puts the window back into the tray.
+
+| In the log | |
+|---|---|
+| click a column header | sort, click again for the other direction |
+| Ctrl+F, "Errors only" | filter over op, detail and sender |
+| Ctrl+C, Ctrl+A | copy the selected rows (columns apart by tabs), select all |
+| double click, Enter | the full request and answer as JSON. Kept in memory for the newest 500 commands since the start, answers up to 16,000 characters, never for `productkey` |
+| Ctrl+Tab, Ctrl+1 to Ctrl+4 | change the tab |
+
+Options that were not given (`patterns=None`) are left out in the table; the log file and the request have them.
 
 The "Games" tab lists the games the built-in version database knows, with installed and latest version: "patch out" first, then "unclear", "current" and "unknown" (desktop shortcut without a database entry). The list is there within a fraction of a second, the md5 check then runs in the background at lowest priority and pauses while a program runs fullscreen. Hovering a row shows exe, version, latest version and md5. "Check again" searches again. How the search works is described in `client/README.md` under "Game versions" (`xpctl gamecheck` shows the same list).
 
@@ -117,7 +127,7 @@ More start options: `--port N` (default 5050), `--bind ADDRESS` (default 0.0.0.0
 |---|---|
 | `xpserver.json` | configuration |
 | `xpctl.key` | password (plain text, only for this machine) |
-| `xpserver.log` | log of all commands (UTF-8, grows; can be deleted at any time) |
+| `xpserver.log` | log of all commands (UTF-8, grows; can be deleted at any time). A command is written when it starts, its duration behind it when it ends (`  ls, 12 ms`): a command without that line did not finish |
 | `xpserver-md5.tsv` | md5 cache for the game check (can be deleted, gets rebuilt) |
 | `jobs\<id>\` | output, exit code and state of programs started with `start` (the newest 50) |
 | `dumps\`, `state\crash-previous.json` | after `crash --setup`: dump and log of Dr. Watson, the old registry values |
@@ -159,9 +169,9 @@ That builds `xpfps.dll`, the test `xpfps_tests.exe` (overlay layout, frame count
 
 | Folder | Contents |
 |---|---|
-| `Core/` | startup and options (`Program.cs`), login and dispatch (`Net.cs`), frames on the wire (`Conn.cs`, tested by `tests/frame`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`) |
+| `Core/` | startup and options (`Program.cs`), login and dispatch (`Net.cs`), frames on the wire (`Conn.cs`, tested by `tests/frame`), JSON (`Json.cs`), zip writer and reader for .NET 3.5 (`Zip.cs`), restoring a folder from a zip (`Restore.cs`, tested by `tests/restore`: `dotnet run --project server/tests/restore`), registry access modeled on Python's `winreg` (`Reg.cs`), child processes without a console window (`Proc.cs`), configuration, log, watchdog and update (`Supervisor.cs`), the rows of the live log (`LogTable.cs`, tested by `tests/log`) |
 | `Ops/` | the commands, one file per group: `Core.cs` (ping, run, put, get, update), `Ui.cs`, `Inventory.cs`, `Shell.cs`, `Drives.cs`, `Files.cs`, `Crash.cs` (crash; parsers in `Core/CrashInfo.cs` and `Core/PeImports.cs`), `Job.cs` (start, job; the work is in `Core/Jobs.cs` and `Core/JobStore.cs`), `SaveBackup.cs` and `SaveRestore.cs` (save game backup and restore) |
-| `Ui/` | tray icon, menu, live window, dialogs, first-run setup |
+| `Ui/` | tray icon, menu, live window, dialogs, first-run setup. `DarkList.cs` is the table of the window, a real virtual `ListView` with dark headers and scroll bar, for every list |
 | `tests/` | `parity.py` and test cases (`_answer` in a case is the recorded answer, replayed by `client/tests/fakeserver.py`) |
 | `native/` | FPS counter: `xpfps/` (DLL, C++17 with the `v141_xp` toolset), `xpfps/tests/`, `testapp/`, `build.ps1`, the built `xpfps.dll`. The C# side is `Core/Fps.cs` and `Ui/DashboardFps.cs` |
 | `legacy-python/` | the old Python server (reference for the port, no longer developed) |

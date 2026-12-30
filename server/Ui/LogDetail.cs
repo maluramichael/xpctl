@@ -83,7 +83,8 @@ namespace XpServer.Ui
                 Add(T("Request"), ask, y, 100, w);
                 Add(T("Answer"), got, y + 108, ClientSize.Height - 60 - y - 108, w);
             }
-            AddButton(T("Close"), 20, true, DialogResult.OK);
+            var close = AddButton(T("Close"), 20, true, DialogResult.OK);
+            Shown += (s, e) => close.Focus();
             var copy = AddButton(T("Copy"), 130, false, DialogResult.None);
             copy.Click += (s, e) => DarkText.ToClipboard(t.Copy(new[] { l }) + "\r\n\r\n" + ask + (l.Kind == LogKind.Op ? "\r\n\r\n" + got : ""));
         }
