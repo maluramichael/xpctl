@@ -9,10 +9,13 @@ namespace XpServer
     /// <summary>Grund-Ops: ping, run, put, get, update.</summary>
     public static class CoreOps
     {
+        static string _self;    // the running exe cannot change, only be renamed (update)
+
         static string SelfSha256()
         {
+            if (_self != null) return _self;
             using (var f = File.OpenRead(Program.ExePath))
-            using (var h = SHA256.Create()) return Server.Hex(h.ComputeHash(f));
+            using (var h = SHA256.Create()) return _self = Server.Hex(h.ComputeHash(f));
         }
 
         /// <summary>platform.platform() auf XP: "Windows-XP-5.1.2600-SP3".</summary>

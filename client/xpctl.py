@@ -90,8 +90,10 @@ import os
 import re
 import shlex
 import socket
+import statistics
 import struct
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -345,6 +347,8 @@ def connect(host: str, port: int, key: bytes) -> socket.socket:
     limit = min(READ_TIMEOUT or 10, 10)
     sock = socket.create_connection((host, port), timeout=limit)
     try:
+        with contextlib.suppress(OSError):          # macOS refuses it once the server hung up, the login says why
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         _keepalive(sock)
         try:
             hello = recv_json(sock, login=True)
@@ -757,6 +761,71 @@ def cmd_get(sock, args):
         return 1
     note_file(dst)
     print(f"{size} Bytes -> {dst} (sha256 ok)")
+    return 0
+
+
+# ---------- bench ----------
+
+def cmd_bench(sock, args):
+    """How long the usual commands take and how fast files travel. Leaves nothing on the XP machine."""
+    rows = []
+
+    def measure(what, n, fn, size=0):
+        took = []
+        for _ in range(n):
+            t = time.perf_counter()
+            error = fn()
+            took.append((time.perf_counter() - t) * 1000)
+            if error:
+                raise Abort(EXIT_FAILED, f"{what}: {error}")
+        ms = statistics.median(took)
+        row = {"what": what, "n": n, "ms": round(ms, 1), "min": round(min(took), 1), "max": round(max(took), 1),
+               "mb_s": round(size / 1e6 / (ms / 1000), 2) if size else None}
+        rows.append(row)
+        if not args.json:
+            speed = f"{row['mb_s']:>9.2f}" if size else ""
+            print(f"{what:<28}{n:>4}{row['ms']:>10.1f}{row['min']:>10.1f}{row['max']:>10.1f}{speed}", flush=True)
+
+    def ask(s, op):
+        send_json(s, {"op": op})
+        r = recv_json(s)
+        return None if r.get("ok") else r.get("error") or "?"
+
+    def login(then=None):
+        with connect(args.host, args.port, load_key()) as s:
+            error = then and ask(s, then)
+            send_json(s, {"op": "bye"})
+            return error
+
+    send_json(sock, {"op": "ping"})
+    server = recv_json(sock)
+    if not args.json:
+        print(f"{server['host']}, xpserver v{server['version']}, {args.host}:{args.port}. Zeiten in ms, Median, 1 MB = 10^6 Bytes")
+        print(f"{'':<28}{'n':>4}{'ms':>10}{'min':>10}{'max':>10}{'MB/s':>9}")
+    measure("connect + login", 20, login)
+    measure("ping, one connection", 20, lambda: ask(sock, "ping"))
+    measure("ping, new connection each", 20, lambda: login("ping"))
+    measure("ui", 5, lambda: ask(sock, "ui"))
+    for name, scale in (("shot 0.5", 0.5), ("shot full", 1.0)):
+        measure(name, 5, lambda: _recv_shot(sock, {"op": "shot", "scale": scale, "source": "gdi"})[1])
+
+    remote = f"{server['script'].rpartition(chr(92))[0]}\\xpctl-bench-{os.urandom(4).hex()}.tmp"
+    with tempfile.TemporaryDirectory(prefix="xpctl-bench-") as tmp:
+        src, dst = Path(tmp) / "out", Path(tmp) / "in"
+        try:
+            for mb in args.mb:
+                with src.open("wb") as f:                   # random: nothing on the way can compress it
+                    for _ in range(mb):
+                        f.write(os.urandom(10 ** 6))
+                n = 3 if mb <= 10 else 1
+                measure(f"put {mb} MB", n, lambda: _send_file(sock, src, remote)[0], mb * 10 ** 6)
+                measure(f"get {mb} MB", n, lambda: _recv_file(sock, remote, dst)[0], mb * 10 ** 6)
+        finally:
+            with contextlib.suppress(Abort, OSError, ValueError), connect(args.host, args.port, load_key()) as s:
+                send_json(s, {"op": "rm", "paths": [remote, remote + ".part"], "force": True})     # the old one may hang in a transfer
+                recv_json(s)
+    if args.json:
+        print(json.dumps({"host": server["host"], "address": args.host, "server": server["version"], "rows": rows}, ensure_ascii=False))
     return 0
 
 
@@ -1971,18 +2040,26 @@ def write_png(path: Path, w: int, h: int, stride: int, bgr: bytes) -> None:
     path.write_bytes(png)
 
 
-def _shot(sock, req, target):
-    """One picture into the file target(is it a jpeg): (server's answer plus "file", error text or None)."""
+def _recv_shot(sock, req):
+    """One picture as it was sent: (server's answer, error text or None, data)."""
     send_json(sock, req)
     r = recv_json(sock)
     if not r.get("ready"):
-        return r, r.get("error") or "?"
+        return r, r.get("error") or "?", None
     payload = bytearray()
     while len(payload) < r["size"]:
         payload += recv_frame(sock)
     fin = recv_json(sock)
     if not fin.get("ok") or fin["sha256"] != hashlib.sha256(payload).hexdigest():
-        return r, "Prüfsumme stimmt nicht!"
+        return r, "Prüfsumme stimmt nicht!", None
+    return r, None, payload
+
+
+def _shot(sock, req, target):
+    """One picture into the file target(is it a jpeg): (server's answer plus "file", error text or None)."""
+    r, error, payload = _recv_shot(sock, req)
+    if error:
+        return r, error
     if req.get("source") == "hook" and r.get("source") != "hook":   # a server before this option ignores it and sends the black screen
         return r, "der Server kennt --game noch nicht (xpctl.py update)"
     jpeg = r.get("format") == "jpeg"
@@ -2986,7 +3063,7 @@ def json_answer(cmd, answers, rc, out, err, failure):
         refused = r if r.get("ok") is False else None
     else:
         r = {"ok": rc == 0}
-        if cmd in ("saves", "trial") and out[:1] in ("{", "["):
+        if cmd in ("saves", "trial", "bench") and out[:1] in ("{", "["):
             r["result"] = json.loads(out)
         else:
             r.update(text=out, answers=answers)
@@ -3017,7 +3094,7 @@ def run_command(sock, args, extra=None):
             failure = explain(e)
             print("Fehler: " + failure[1], file=sys.stderr)
             return failure[0], False
-    if args.cmd in ("saves", "trial"):
+    if args.cmd in ("saves", "trial", "bench"):
         args.json = True                        # the client decodes the files, their raw bytes say nothing
     if args.cmd == "fps":
         args.once = True
@@ -3153,6 +3230,12 @@ def build_parser():
     p.set_defaults(offline=cmd_machines)
 
     sub.add_parser("ping", help="Verbindung und Anmeldung prüfen, zeigt Version und System des Servers").set_defaults(fn=cmd_ping)
+
+    p = sub.add_parser("bench", help="Dauer von Anmeldung, ping, ui, shot und Tempo von put und get messen. Vorher lock nehmen: "
+                       "eine Datei von 100 MB liegt kurz im Ordner des Servers, danach ist sie wieder weg")
+    p.add_argument("--mb", type=int, nargs="+", default=[1, 10, 100], metavar="N", help="Dateigrößen in MB (Standard 1 10 100)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_bench)
 
     p = sub.add_parser("run", help="Befehl in der XP-Shell (cmd) ausführen, Ausgabe und Exit-Code kommen zurück")
     p.add_argument("--timeout", type=float, default=60)

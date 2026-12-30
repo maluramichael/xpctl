@@ -18,57 +18,6 @@ namespace XpServer
         public OpAttribute(string name) { Name = name; }
     }
 
-    /// <summary>Eine Client-Verbindung: Frames mit 4-Byte-Länge (Big Endian) + JSON.</summary>
-    public class Conn
-    {
-        public const int MaxFrame = 16 * 1024 * 1024;
-        public const int Chunk = 256 * 1024;
-        public readonly Socket Sock;
-        public readonly string Ip;
-
-        public Conn(Socket s, string ip) { Sock = s; Ip = ip; }
-
-        public byte[] RecvExact(int n)
-        {
-            var buf = new byte[n];
-            int got = 0;
-            while (got < n)
-            {
-                int r = Sock.Receive(buf, got, Math.Min(n - got, 1024 * 1024), SocketFlags.None);
-                if (r <= 0) throw new EndOfConnection();
-                got += r;
-            }
-            return buf;
-        }
-
-        public void SendFrame(byte[] data) { SendFrame(data, 0, data.Length); }
-
-        public void SendFrame(byte[] data, int off, int len)
-        {
-            var head = new byte[] { (byte)(len >> 24), (byte)(len >> 16), (byte)(len >> 8), (byte)len };
-            Sock.Send(head);
-            int sent = 0;
-            while (sent < len) sent += Sock.Send(data, off + sent, len - sent, SocketFlags.None);
-        }
-
-        public byte[] RecvFrame()
-        {
-            var h = RecvExact(4);
-            int n = (h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3];
-            if (n < 0 || n > MaxFrame) throw new OpError("Frame zu groß: " + n);
-            return RecvExact(n);
-        }
-
-        public void SendJson(object o) { SendFrame(Encoding.UTF8.GetBytes(Json.Dump(o))); }
-
-        public J RecvJson()
-        {
-            var o = Json.Parse(Encoding.UTF8.GetString(RecvFrame())) as J;
-            if (o == null) throw new OpError("JSON-Objekt erwartet");
-            return o;
-        }
-    }
-
     static class NoInherit
     {
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
@@ -77,8 +26,6 @@ namespace XpServer
         /// oder der Wächter den Port fest). Python 3.4 macht das von selbst (PEP 446), .NET 2.0 nicht.</summary>
         public static void Apply(Socket s) { try { SetHandleInformation(s.Handle, 1, 0); } catch { } }
     }
-
-    public class EndOfConnection : Exception { public EndOfConnection() : base("Verbindung geschlossen") { } }
 
     /// <summary>Lauscht, prüft Netz und Passwort, verteilt Anfragen an die Ops.</summary>
     public class Server

@@ -21,7 +21,7 @@ import xpctl  # noqa: E402
 KEY = b"secret"
 
 # One call of every command. FILE is a local file, KEY one to write, HOME the folder of both.
-COMMANDS = """ping | do ping | run dir | ui | wait --window a | shot | click 1 2 | press 1 | press --label OK | settext 1 a | type a | key ENTER | focus 1
+COMMANDS = """ping | bench | do ping | run dir | ui | wait --window a | shot | click 1 2 | press 1 | press --label OK | settext 1 a | type a | key ENTER | focus 1
             | close 1 | win tile x | win move 1 0 0 9 9 | updates | programs | sysinfo | temps | fps --once | uxtheme | visualstyle | saves
             | saves backup | saves restore d2 | saves target | saves nfsu | reg HKLM | settings | productkey --out KEY | update | migrate
             | lnk show a | desk list | deskpos list | mount a | unmount | eject | vol | ripiso a | ripcd a b | toc | pesec a

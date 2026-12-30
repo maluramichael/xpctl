@@ -104,6 +104,7 @@ GROUPS = {
         "productkey": ("XP-Schlüssel in eine Datei", "productkey --out key.txt", "productkey --out ~/xp-key.txt"),
     },
     "server": {
+        "bench": ("Dauer und MB/s messen", "bench", "bench --mb 1 10 --json"),
         "update": ("xpserver.exe erneuern", "update", "update --file xpserver.exe --force"),
         "migrate": ("alten Python-Server ersetzen", "migrate", "migrate --allow 192.168.1.0/24"),
     },

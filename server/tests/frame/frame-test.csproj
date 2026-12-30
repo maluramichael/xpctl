@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test for Conn in Core/Conn.cs (frames on the wire), runs with the dotnet SDK on macOS/Linux/Windows:
+       dotnet run in the folder server/tests/frame -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
+    <Compile Include="..\..\Core\Conn.cs" Link="Conn.cs" />
+  </ItemGroup>
+</Project>
