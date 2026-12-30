@@ -20,14 +20,14 @@ import xpctl  # noqa: E402
 
 KEY = b"secret"
 
-# One call of every command. FILE is a local file, KEY one to write.
+# One call of every command. FILE is a local file, KEY one to write, HOME the folder of both.
 COMMANDS = """ping | do ping | run dir | ui | wait --window a | shot | click 1 2 | press 1 | press --label OK | settext 1 a | type a | key ENTER | focus 1
             | close 1 | win tile x | win move 1 0 0 9 9 | updates | programs | sysinfo | temps | fps --once | uxtheme | visualstyle | saves
             | saves backup | saves restore d2 | saves target | saves nfsu | reg HKLM | settings | productkey --out KEY | update | migrate
             | lnk show a | desk list | deskpos list | mount a | unmount | eject | vol | ripiso a | ripcd a b | toc | pesec a
             | driver list | games | gamecheck | gamecheck --push-db | ls a | cat a | ps | kill 1 | hash a | copy a b | rm a
             | disc | setupapi | uninstall a | ver a | nv | ini k f | install a b | lock me | lock --status | unlock me
-            | start a | job j1 | job --list | crash | get a FILE | put FILE a""".split("|")
+            | start a | job j1 | job --list | crash | trial --build HOME --exe file --remote C:\\x | get a FILE | put FILE a""".split("|")
 
 
 class Server:
@@ -118,7 +118,7 @@ class ErrorTest(unittest.TestCase):
             port = self.server(script)
             todo = COMMANDS if script == "close" else COMMANDS[:3]
             with ThreadPoolExecutor(4) as pool:
-                jobs = [(c, pool.submit(self.run_client, port, *[str(local) if a in ("FILE", "KEY") else a for a in c.split()]))
+                jobs = [(c, pool.submit(self.run_client, port, *[{"FILE": str(local), "KEY": str(local), "HOME": self.home}.get(a, a) for a in c.split()]))
                         for c in todo]
             for c, job in jobs:
                 with self.subTest(command=c.strip(), script=script):

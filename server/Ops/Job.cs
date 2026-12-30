@@ -8,7 +8,7 @@ namespace XpServer
         [Op("start")]
         static J Start(Conn c, Req r)
         {
-            return Jobs.Start(r.Need("exe"), r.Strs("args"), r.Or("cwd", null));
+            return Jobs.Start(r.Need("exe"), r.Strs("args"), r.Or("cwd", null), Math.Max(0, r.Int("limit", 0)));
         }
 
         [Op("job")]

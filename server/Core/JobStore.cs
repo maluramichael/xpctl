@@ -16,6 +16,11 @@ namespace XpServer
         public long Ended;       // FILETIME, 0 = still running
         public long? Exit;       // null after the end: exit code lost while no server was running
         public bool Killed;
+        public long Limit;       // seconds the program may run, 0 = no limit (v37)
+        public bool Expired;     // killed by the server because Limit was over
+
+        /// <summary>FILETIME at which the server ends the job, 0 = never.</summary>
+        public long Deadline { get { return Limit <= 0 ? 0 : Created + Limit * 10000000; } }
 
         public string State
         {
@@ -25,7 +30,8 @@ namespace XpServer
         public J ToJ()
         {
             return J.O("id", Id, "name", Name, "exe", Exe, "args", Args.ConvertAll(x => (object)x), "cwd", Cwd, "pid", Pid,
-                "created", Created, "ended", Ended, "exit", Exit == null ? null : (object)Exit.Value, "killed", Killed);
+                "created", Created, "ended", Ended, "exit", Exit == null ? null : (object)Exit.Value, "killed", Killed,
+                "limit", Limit, "expired", Expired);
         }
 
         public static JobState FromJ(J o)
@@ -36,6 +42,7 @@ namespace XpServer
                 Id = r.Need("id"), Name = r.Need("name"), Exe = r.Need("exe"), Cwd = r.Str("cwd"), Args = r.Strs("args"),
                 Pid = r.Int("pid"), Created = r.Int("created"), Ended = r.Int("ended"),
                 Exit = r.Has("exit") ? r.Int("exit") : (long?)null, Killed = r.Bool("killed"),
+                Limit = r.Int("limit", 0), Expired = r.Bool("expired"),
             };
         }
     }

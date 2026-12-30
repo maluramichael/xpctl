@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\Core\JobStore.cs" Link="JobStore.cs" />
+    <Compile Include="..\..\Core\LockFolder.cs" Link="LockFolder.cs" />
     <Compile Include="..\..\Core\Json.cs" Link="Json.cs" />
   </ItemGroup>
 </Project>

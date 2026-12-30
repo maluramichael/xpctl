@@ -8,7 +8,7 @@
   xpctl.py machines [--json]     gespeicherte Rechner und wann sie zuletzt erreichbar waren
   xpctl.py ping
   xpctl.py run [--timeout 60] [--cwd DIR] [--detach] BEFEHL...
-  xpctl.py start [--cwd DIR] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v32)
+  xpctl.py start [--cwd DIR] [--limit SEK] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v32)
   xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
   xpctl.py crash [--since 1h|ZEIT] [--exe NAME|PFAD] [--get ORDNER] [--json]   warum ein Programm gestorben ist (Server v35)
   xpctl.py crash --setup | --undo             Dr. Watson als Debugger, Dumps nach C:\\xpctl\\dumps, und zurück
@@ -16,6 +16,7 @@
   xpctl.py get REMOTE LOKAL
   xpctl.py sync ORDNER REMOTE [--delete] [--dry-run] [--exclude MUSTER]   Ordner auf den XP, nur was sich geändert hat (Server v34)
   xpctl.py fetch REMOTE ORDNER [--dry-run] [--exclude MUSTER]             dasselbe zurück, z. B. Logs und Bilder
+  xpctl.py trial trial.json [--out ORDNER] [--json]   Build hinbringen, starten, Bilder, FPS, Logs, Absturz holen, aufräumen (Server v37)
   xpctl.py ui [--hwnd H] [--all]          Fenster + Controls als Text mit Klick-Koordinaten (zuerst)
   xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full] [--jpeg 90] [--game|--gdi]
                                   PNG (nur wenn ui nicht reicht). Steht ein Spiel mit FPS-Anzeige vorn, kommt das Bild
@@ -546,7 +547,10 @@ def cmd_run(sock, args):
 
 
 def cmd_start(sock, args):
-    r = rpc(sock, {"op": "start", "exe": args.exe, "args": args.args, "cwd": args.cwd})
+    req = {"op": "start", "exe": args.exe, "args": args.args, "cwd": args.cwd}
+    if args.limit:
+        req["limit"] = math.ceil(args.limit)
+    r = rpc(sock, req)
     if r is None:
         return 1
     if args.json:
@@ -571,7 +575,7 @@ def job_line(j):
     if code is not None and code < 0:
         code &= 0xFFFFFFFF
         text += f" (0x{code:08X}{', ' + NTSTATUS[code] if code in NTSTATUS else ''})"
-    state = {"running": "läuft", "killed": "beendet per --kill", "lost": "zu Ende, Exit-Code verloren (Server lief nicht)"}.get(j["state"], text)
+    state = {"running": "läuft", "killed": f"beendet, Zeitlimit {j.get('limit')} s" if j.get("expired") else "beendet per --kill", "lost": "zu Ende, Exit-Code verloren (Server lief nicht)"}.get(j["state"], text)
     return f"{j['id']}  {state}  pid {j['pid']}  {j['started']}  {j['seconds']:g} s  {' '.join([j['exe'], *j['args']])}"
 
 
@@ -1967,6 +1971,31 @@ def write_png(path: Path, w: int, h: int, stride: int, bgr: bytes) -> None:
     path.write_bytes(png)
 
 
+def _shot(sock, req, target):
+    """One picture into the file target(is it a jpeg): (server's answer plus "file", error text or None)."""
+    send_json(sock, req)
+    r = recv_json(sock)
+    if not r.get("ready"):
+        return r, r.get("error") or "?"
+    payload = bytearray()
+    while len(payload) < r["size"]:
+        payload += recv_frame(sock)
+    fin = recv_json(sock)
+    if not fin.get("ok") or fin["sha256"] != hashlib.sha256(payload).hexdigest():
+        return r, "Prüfsumme stimmt nicht!"
+    if req.get("source") == "hook" and r.get("source") != "hook":   # a server before this option ignores it and sends the black screen
+        return r, "der Server kennt --game noch nicht (xpctl.py update)"
+    jpeg = r.get("format") == "jpeg"
+    out = r["file"] = target(jpeg)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if jpeg:
+        out.write_bytes(payload)
+    else:
+        write_png(out, r["width"], r["height"], r["stride"], zlib.decompress(bytes(payload)))
+    note_file(out)
+    return r, None
+
+
 def cmd_shot(sock, args):
     scale = args.scale if args.scale is not None else 1.0 if args.game else 0.5
     req = {"op": "shot", "scale": 1.0 if args.full else scale}
@@ -1978,33 +2007,18 @@ def cmd_shot(sock, args):
         req["hwnd"] = int(args.hwnd, 0)
     if args.region:
         req["region"] = [int(v) for v in args.region.split(",")]
-    send_json(sock, req)
-    r = recv_json(sock)
-    if not r.get("ready"):
-        print("Fehler:", r.get("error"), file=sys.stderr)
-        return 1
-    payload = bytearray()
-    while len(payload) < r["size"]:
-        payload += recv_frame(sock)
-    fin = recv_json(sock)
-    if not fin.get("ok") or fin["sha256"] != hashlib.sha256(payload).hexdigest():
-        print("Prüfsumme stimmt nicht!", file=sys.stderr)
-        return 1
-    source, jpeg = r.get("source", "gdi"), r.get("format") == "jpeg"
-    if args.game and source != "hook":      # a server before this option ignores it and sends the black screen
-        print("Fehler: der Server kennt --game noch nicht (xpctl.py update)", file=sys.stderr)
-        return 1
-    if args.out:
-        out = Path(args.out)
-    else:
+
+    def target(jpeg):
+        if args.out:
+            return Path(args.out)
         shots = (MACHINE and MACHINE["shots"]) or Path(os.environ.get("XPCTL_SHOTS") or Path.home() / "xpctl-shots")
-        out = shots / f"xp-{time.strftime('%Y%m%d-%H%M%S')}.{'jpg' if jpeg else 'png'}"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    if jpeg:
-        out.write_bytes(payload)
-    else:
-        write_png(out, r["width"], r["height"], r["stride"], zlib.decompress(bytes(payload)))
-    note_file(out)
+        return shots / f"xp-{time.strftime('%Y%m%d-%H%M%S')}.{'jpg' if jpeg else 'png'}"
+
+    r, error = _shot(sock, req, target)
+    if error:
+        print("Fehler:", error, file=sys.stderr)
+        return 1
+    out, source = r["file"], r.get("source", "gdi")
     l, t, rr, b = r["rect"]
     s = r["scale"]
     print(f"{out}  ({r['width']}x{r['height']}, Bereich {l},{t}-{rr},{b}, Faktor {s:g}; "
@@ -2053,6 +2067,15 @@ def cmd_wait(sock, args):
         for k, last in r["last"].items():
             print(f"[Timeout nach {args.timeout:g}s] --{k.replace('_', '-')}: {last}", file=sys.stderr)
     return 0 if r["met"] else 124
+
+
+def cmd_trial(sock, args):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import trial
+    except ImportError:
+        raise Abort(EXIT_USAGE, "trial braucht trial.py neben xpctl.py (aus dem Repo, client/trial.py)")
+    return trial.run(sys.modules[__name__], sock, args)
 
 
 def cmd_click(sock, args):
@@ -2917,7 +2940,7 @@ def json_answer(cmd, answers, rc, out, err, failure):
         refused = r if r.get("ok") is False else None
     else:
         r = {"ok": rc == 0}
-        if cmd == "saves" and out[:1] in ("{", "["):
+        if cmd in ("saves", "trial") and out[:1] in ("{", "["):
             r["result"] = json.loads(out)
         else:
             r.update(text=out, answers=answers)
@@ -2948,7 +2971,7 @@ def run_command(sock, args, extra=None):
             failure = explain(e)
             print("Fehler: " + failure[1], file=sys.stderr)
             return failure[0], False
-    if args.cmd == "saves":
+    if args.cmd in ("saves", "trial"):
         args.json = True                        # the client decodes the files, their raw bytes say nothing
     if args.cmd == "fps":
         args.once = True
@@ -3094,6 +3117,7 @@ def build_parser():
 
     p = sub.add_parser("start", help="Programm direkt starten, Job-Nummer und echte pid, Exit-Code und Ausgabe bleiben (Server v32)")
     p.add_argument("--cwd", help="Arbeitsordner (Standard: Ordner der Exe)")
+    p.add_argument("--limit", type=_seconds, metavar="SEK", help="der Server beendet es nach so vielen Sekunden, auch wenn der Client weg ist (Server v37)")
     p.add_argument("--json", action="store_true")
     p.add_argument("exe")
     p.add_argument("args", nargs=argparse.REMAINDER)
@@ -3164,6 +3188,28 @@ def build_parser():
     p.add_argument("--timeout", type=float, default=60, metavar="SEK")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_wait)
+
+    p = sub.add_parser("trial", help="Build auf den XP, starten, warten, Bilder, FPS, Logs, Absturzbericht, aufräumen (Server v37). "
+                       "Exit 0 nur bei passed", description="Einstellungen aus trial.json, Schalter gehen vor. Schlüssel und Beispiel: client/README.md")
+    p.add_argument("file", nargs="?", metavar="trial.json")
+    for name, text in (("name", "Name im Ergebnis"), ("build", "lokaler Ordner mit dem Build"), ("remote", "eigener Ordner auf dem XP"),
+                       ("exe", "Programm im Build"), ("cwd", "Arbeitsordner auf dem XP"), ("owner", "Name in der Sperre"),
+                       ("out", "lokaler Ordner für die Ergebnisse (Standard: trials)")):
+        p.add_argument("--" + name, help=text)
+    for name, text in (("exclude", "nicht mitschicken"), ("fetch", "weitere Datei auf dem XP holen, voller Pfad")):
+        p.add_argument("--" + name, action="append", help=text + " (mehrfach)")
+    p.add_argument("--arg", action="append", dest="args", help="Argument des Programms, mit =: --arg=-window (mehrfach)")
+    p.add_argument("--shot", action="append", dest="shots", type=float, metavar="SEK", help="Bild so viele Sekunden nach dem Warten (mehrfach)")
+    for name, text in (("timeout", "längstes Warten"), ("seconds", "Laufzeit nach dem Warten"),
+                       ("close-timeout", "Zeit zum Beenden"), ("minutes", "Minuten der Sperre zusätzlich zum Lauf")):
+        p.add_argument("--" + name, type=float, help=text)
+    p.add_argument("--end", choices=("close", "exit", "kill"), help="close: Fenster schließen, exit: endet selbst, kill: sofort")
+    p.add_argument("--keep", action="store_true", help="Ordner auf dem XP liegen lassen")
+    for name, kind in (("window", str), ("no-window", str), ("process", str), ("file", str), ("stable", float), ("log", str),
+                       ("grep", str), ("fps-above", float)):
+        p.add_argument("--wait-" + name, type=kind, help="wie wait --" + name)
+    p.add_argument("--json", action="store_true", help="result.json auch ausgeben")
+    p.set_defaults(fn=cmd_trial)
 
     p = sub.add_parser("click", help="Mausklick auf Bildschirmkoordinaten")
     p.add_argument("x", type=int)

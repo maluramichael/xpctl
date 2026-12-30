@@ -32,6 +32,23 @@ static class JobsTest
             st.Save(s);
             Check(st.Load("j1").State == "exited" && st.Load("j1").Exit == 3, "exit 3 kept");
             Check(new JobState { Ended = 1 }.State == "lost" && new JobState { Ended = 1, Exit = 1, Killed = true }.State == "killed", "lost and killed");
+            Check(st.Load("j1").Deadline == 0, "no limit: never ended by the server");
+            s.Limit = 90; s.Expired = true;
+            st.Save(s);
+            Check(st.Load("j1").Deadline == s.Created + 900000000 && st.Load("j1").Expired, "limit survives a restart");
+
+            string lk = Path.Combine(root, "lock"), owner = Path.Combine(lk, "owner.txt");
+            var now = DateTime.UtcNow;
+            Check(!LockFolder.Sweep(lk, now), "no lock: nothing to do");
+            Directory.CreateDirectory(lk);
+            Check(!LockFolder.Sweep(lk, now) && Directory.Exists(lk), "lock without owner is young: stays");
+            File.WriteAllText(owner, "a 1000000000 30 \r\n");   // the client's clock is years behind
+            Check(!LockFolder.Sweep(lk, now.AddMinutes(29)) && File.Exists(owner), "lock stays until its time is up, by the clock of this machine");
+            Check(LockFolder.Sweep(lk, now.AddMinutes(31)) && !Directory.Exists(lk), "expired lock is removed");
+            Directory.CreateDirectory(lk);
+            File.WriteAllText(owner, "");
+            Check(!LockFolder.Sweep(lk, now) && LockFolder.Sweep(lk, now.AddMinutes(11)), "lock without owner goes after ten minutes");
+
             File.WriteAllText(st.File_("j2", "job.json"), "{\"id\": ");
             Check(st.Load("j2") == null && st.Load("j4") == null, "damaged or missing state file: null");
 

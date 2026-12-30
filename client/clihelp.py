@@ -29,6 +29,7 @@ GROUPS = {
                  r"wait --log 'D:\Game\game.log' --grep 'level loaded'"),
         "do": ("mehrere Befehle, eine Verbindung", "do ui \"press --label 'Weiter >'\" 'wait --window Fertig' shot",
                "do --keep-going ps 'kill game.exe' ui"),
+        "trial": ("Build testen, Belege holen", "trial trial.json", r"trial --build bin --remote 'C:\Games\X-trial' --exe x.exe --shot 5"),
         "crash": ("warum ein Programm starb", "crash --exe game.exe", "crash --since 2h --get dumps"),
         "lock": ("Rechner für dich belegen", "lock mein-name --minutes 30", "lock --status"),
         "unlock": ("Rechner wieder freigeben", "unlock mein-name", "unlock mein-name --force"),

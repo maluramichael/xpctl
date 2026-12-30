@@ -12,7 +12,7 @@ namespace XpServer
     /// <summary>Start: Argumente, Konfiguration, Passwort, Server, Wächter, Tray.</summary>
     public static class Program
     {
-        public const int Version = 36;
+        public const int Version = 37;
         public const int DefaultPort = 5050;
         public const int ExitHandover = 42;   // Update übergeben, Wächter beendet sich
 
@@ -97,6 +97,7 @@ namespace XpServer
 
             // Before the port opens: after an update the old version still runs and keeps the job objects alive until then.
             try { Jobs.Load(Path.Combine(Here, "jobs")); } catch (Exception e) { Log.Write("Jobs nicht geladen: " + e.Message, LogKind.Error); }
+            Expiry.Start();
 
             Srv = new Server(IPAddress.Parse(Opt.Bind), Opt.Port, Key, Allow);
             try { Srv.Start(Opt.AfterUpdate || Opt.CrashCount > 0 ? 15 : 0); }

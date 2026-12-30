@@ -114,7 +114,7 @@ Commands that had a `--json` before (`ui --json`, `programs --json`, ...) keep t
 
 `run`: stdin is empty. Installers waiting for input run into the timeout (default 60 s), then the process tree is killed. The exit code is passed through, a timeout returns 124. Output is decoded with the XP machine's OEM code page.
 
-`start` (server v32): stdout and stderr go to files in `jobs\<id>\` next to `xpserver.exe`, the working directory is the exe's folder unless `--cwd` says otherwise. Options of `start` go before the exe, everything after it belongs to the program. A program that crashes can lose output its C runtime had not written yet. The jobs survive a server restart or update; `exit code lost` only happens if the program ends while no server is running. `run --detach` still exists for shell command lines, but keeps neither exit code nor output.
+`start` (server v32): stdout and stderr go to files in `jobs\<id>\` next to `xpserver.exe`, the working directory is the exe's folder unless `--cwd` says otherwise. `--limit SECONDS` (server v37) lets the server end the program with all its children after that time, also if the client is gone or the server restarted. Options of `start` go before the exe, everything after it belongs to the program. A program that crashes can lose output its C runtime had not written yet. The jobs survive a server restart or update; `exit code lost` only happens if the program ends while no server is running. `run --detach` still exists for shell command lines, but keeps neither exit code nor output.
 
 `crash [--since 1h] [--exe NAME|PATH]` (server v35) collects what Windows knows about a program that died:
 
@@ -142,6 +142,39 @@ Both compare size and md5, transfer new and changed files over one connection, l
 - **`--exclude`** ignores case and counts for the path from the root and for every folder or file name: `*.pdb`, `.git`, `data/cache`. Excluded files on the XP machine are not deleted either.
 - **Changed meanwhile**: a file that somebody changed or deleted on the XP machine during the copy is reported on stderr with exit code 1, the rest is still transferred. The same goes for single files that cannot be written, for example a running exe. A log that keeps growing during `fetch` is reported too, the state before is saved.
 - Empty folders are neither created nor deleted, `fetch` deletes nothing, links to folders are skipped with a note.
+
+### Trial: from the build to the evidence in one command
+
+    ./xpctl.py trial trial.json                # exit 0 only for the verdict "passed"
+    ./xpctl.py trial --build bin --remote 'C:\Games\X-trial' --exe x.exe --arg=-window --shot 5 --seconds 10
+
+Takes the [lock](#sharing-the-machine-lock), syncs the build into a folder of its own, starts the program, waits, takes pictures and FPS, closes it, fetches the logs, asks `crash` if something went wrong, deletes what it brought and releases the lock (server v37). Exit code 5 if somebody else holds the machine or a game is in front (measured by the FPS counter, or a window over the whole screen).
+
+```json
+{
+  "name": "gruntz",
+  "build": "bin",
+  "exclude": ["*.pdb"],
+  "remote": "C:\\Games\\Gruntz-trial",
+  "exe": "gruntz.exe",
+  "args": ["-data", "C:\\Games\\Gruntz", "-level", "13"],
+  "wait": {"log": "{dir}\\gruntz.log", "grep": "level loaded"},
+  "timeout": 60,
+  "shots": [2, {"at": 8, "name": "later"}],
+  "seconds": 10
+}
+```
+
+`build`, `remote` and `exe` are required, every key is also a flag (`--shot` and `--fetch` several times, `--arg=...` per argument, `--wait-window`, `--wait-log`, ...) and the flag wins. `build` and `out` in the file are relative to the file. `{dir}` stands for the folder on the XP machine.
+
+- **`remote`** belongs to the trial alone: everything else in it is deleted before the run, and the whole folder afterwards. A folder that already has files but no `.xpctl-trial` marker is refused, so the original game is safe. `keep: true` leaves the folder there, then the next sync only sends changes. `cwd` is the working directory if the program has to run in the folder of the original.
+- **`wait`** takes the conditions of [`wait`](#waiting-server-v31) (`window`, `no_window`, `process`, `file` with `stable`, `log` with `grep`, `fps_above`), at most `timeout` seconds. `shots` (seconds) and `seconds` count from the moment it is met, without `wait` from the start.
+- **`end`**: `close` asks the windows to close and kills after `close_timeout` seconds (verdict `hung`), `exit` expects the program to end by itself, `kill` ends it at once.
+- **Files**: stdout, stderr and everything the program wrote into the trial folder (up to 64 MB each) come by themselves. `fetch` names files elsewhere by full path. They count as missing if this run did not write them, and are deleted on the XP machine only if they were not there before.
+- **Pictures** come from the game if the FPS counter is on and measures it, otherwise from the screen. The result names the source.
+- **`minutes`** (default 10) is the lock time on top of the run, `owner` the name in the lock. If you hold the lock under that name already, it stays yours afterwards.
+
+The result is a new folder `trials/<name>-<time>/` (`out`): `result.json`, the pictures, the logs, the crash dump and `index.html` with all of it on one page. Verdicts: `passed` (exit code 0, everything asked for is there), `failed`, `crashed`, `hung`, `error` (the trial itself broke off); `reasons` says why. The program gets a time limit on the server: if the client is killed, xpserver ends the program at its limit and removes the lock when its time is up. Only the trial folder stays then, the next trial empties it.
 
 ### Files, processes, discs
 
@@ -370,7 +403,7 @@ When several people or agents use the same XP machine, take it before starting a
     ./xpctl.py lock --status               # "frei" or who holds it until when
     ./xpctl.py unlock my-name              # --force removes a foreign or broken lock
 
-The lock is the folder `C:\xpctl\lock` (mkdir is atomic) with `owner.txt` (name, start, minutes). An expired lock may be taken over. Read-only commands (`ping`, `ui`, `shot`, `reg`) do not need it.
+The lock is the folder `C:\xpctl\lock` (mkdir is atomic) with `owner.txt` (name, start, minutes). An expired lock may be taken over, and from server v37 on the server removes it. Read-only commands (`ping`, `ui`, `shot`, `reg`) do not need it.
 
 ## Updating the server
 

@@ -53,6 +53,10 @@ Ops that carry file contents run in three steps:
 
 The newest 50 jobs are kept, running ones are never deleted.
 
+`limit` in `start` (v37): seconds after which the server ends the job with all its children, 0 or missing means never. It also holds after a restart of the server and when the client is gone. The rows of `job` carry `limit` and `expired` (`true` if that is how it ended, `state` is `killed` then).
+
+The folder `C:\xpctl\lock` of `xpctl.py lock` is written by the client through `run`. From v37 on the server removes it when its time is up: age of `owner.txt` on the server's clock against the minutes in it, ten minutes for a folder without `owner.txt`. Jobs over their limit are ended first.
+
 ## manifest (v34)
 
 `{"op": "manifest", "path": "C:\\Games\\X", "only": ["game.exe", "Data\\a.dat"]}` lists everything below a folder, the client compares it for `sync` and `fetch`. `only` (optional) limits the md5 to these names, the other files get `null`; without it every file is hashed. Known md5 come from the cache of the server (path, size and time must match).

@@ -61,6 +61,7 @@ namespace XpServer
             public JobState S;
             public IntPtr Job;    // Zero: job object gone, no process of it is left
             public IntPtr Proc;   // Zero: ended, exit code already in S
+            public bool GaveUp;   // EndExpired could not end it, do not try every two seconds
         }
 
         static readonly object Lock = new object();
@@ -162,7 +163,7 @@ namespace XpServer
             return h;
         }
 
-        public static J Start(string exe, List<string> args, string cwd)
+        public static J Start(string exe, List<string> args, string cwd, long limit)
         {
             bool isPath = exe.IndexOfAny(new[] { '\\', '/', ':' }) >= 0;
             if (isPath)
@@ -181,7 +182,7 @@ namespace XpServer
                 bool ok = false;
                 try
                 {
-                    var s = new JobState { Id = id, Name = "xpctl-job-" + Guid.NewGuid().ToString("N"), Exe = exe, Args = args, Cwd = cwd };
+                    var s = new JobState { Id = id, Name = "xpctl-job-" + Guid.NewGuid().ToString("N"), Exe = exe, Args = args, Cwd = cwd, Limit = limit };
                     var si = new STARTUPINFO { dwFlags = 0x100 };   // STARTF_USESTDHANDLES
                     si.cb = Marshal.SizeOf(si);
                     // FILE_APPEND_DATA | SYNCHRONIZE: two writers never overwrite each other
@@ -272,7 +273,8 @@ namespace XpServer
             return J.Ok("id", s.Id, "state", s.State, "exit", s.Exit == null ? null : (object)s.Exit.Value, "pid", s.Pid,
                 "exe", s.Exe, "args", s.Args.ConvertAll(x => (object)x), "cwd", s.Cwd,
                 "started", DateTime.FromFileTime(s.Created).ToString("yyyy-MM-dd HH:mm:ss"),
-                "seconds", Math.Round(Math.Max(0, end - s.Created) / 1e7, 1), "procs", procs);
+                "seconds", Math.Round(Math.Max(0, end - s.Created) / 1e7, 1), "procs", procs,
+                "limit", s.Limit, "expired", s.Expired);
         }
 
         public static J List()
@@ -302,6 +304,35 @@ namespace XpServer
                 r[n] = J.O("path", path, "size", size, "lines", lines.ConvertAll(x => (object)x));
             }
             return r;
+        }
+
+        /// <summary>Ends every job whose limit is over, its children too, also when the client that started it is long gone.</summary>
+        public static void EndExpired()
+        {
+            var due = new List<string>();
+            lock (Lock)
+            {
+                long now = DateTime.Now.ToFileTime();
+                foreach (var kv in All)
+                {
+                    var s = kv.Value.S;
+                    if (s.Deadline == 0 || now < s.Deadline || kv.Value.GaveUp) continue;
+                    Refresh(kv.Value);
+                    if (s.Ended == 0) s.Expired = true;
+                    else if (Pids(kv.Value).Count == 0) continue;
+                    due.Add(kv.Key);
+                }
+            }
+            foreach (var id in due)
+            {
+                Log.Write("Job " + id + ": Zeitlimit vorbei, wird beendet", LogKind.System);
+                try { Kill(id); }
+                catch (Exception e)
+                {
+                    Log.Write("Job " + id + " nicht beendet: " + e.Message, LogKind.Error);
+                    lock (Lock) { Entry x; if (All.TryGetValue(id, out x)) x.GaveUp = true; }
+                }
+            }
         }
 
         /// <summary>Ends every process of the job object and waits until none is left (at most 10 s).</summary>
