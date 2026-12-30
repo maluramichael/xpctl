@@ -47,15 +47,15 @@ namespace XpServer.Ops
         {
             var db = Db();
             var g = db.Find(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
-            if (g == null) throw new OpError("unbekanntes Spiel " + id + ". Bekannt: " + string.Join(", ", db.ConvertAll(x => x.Id).ToArray()));
+            if (g == null) throw new OpError("unbekanntes Spiel " + id + ". Bekannt: " + string.Join(", ", db.ConvertAll(x => x.Id).ToArray())) { Code = ErrorCode.NotFound };
             return g;
         }
 
         static string Dest(string destOverride)
         {
             string dest = destOverride != null ? CleanTarget(destOverride) : Target;
-            if (string.IsNullOrEmpty(dest)) throw new OpError("kein Zielordner eingestellt (xpserver-Fenster, Reiter Sicherung, oder xpctl.py saves target ORDNER)");
-            if (!Directory.Exists(dest)) throw new OpError("Zielordner gibt es nicht: " + dest + " (Laufwerk verbunden, Freigabe erreichbar?)");
+            if (string.IsNullOrEmpty(dest)) throw new OpError("kein Zielordner eingestellt (xpserver-Fenster, Reiter Sicherung, oder xpctl.py saves target ORDNER)") { Code = ErrorCode.NotConfigured };
+            if (!Directory.Exists(dest)) throw new OpError("Zielordner gibt es nicht: " + dest + " (Laufwerk verbunden, Freigabe erreichbar?)") { Code = ErrorCode.NotFound };
             return dest;
         }
 
@@ -85,13 +85,13 @@ namespace XpServer.Ops
         public static Stand Pick(List<Stand> stands, string id, string want)
         {
             want = (want ?? "").Trim();
-            if (want.Length == 0) throw new OpError("welcher Stand? Zip-Name oder Zeitstempel angeben");
+            if (want.Length == 0) throw new OpError("welcher Stand? Zip-Name oder Zeitstempel angeben") { Code = ErrorCode.BadRequest };
             var hits = stands.FindAll(s => want.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                 ? string.Equals(s.Name, Path.GetFileName(want), StringComparison.OrdinalIgnoreCase)
                 : s.Name.Substring(id.Length + 1).StartsWith(want.Replace(' ', '_').Replace(':', '-'), StringComparison.Ordinal));
             if (hits.Count == 1) return hits[0];
-            if (hits.Count == 0) throw new OpError("keine Sicherung von " + id + " passt zu " + want + " (xpctl.py saves restore " + id + " zeigt die Liste)");
-            throw new OpError(want + " passt auf " + hits.Count + " Sicherungen: " + string.Join(", ", hits.ConvertAll(s => s.Name).ToArray()));
+            if (hits.Count == 0) throw new OpError("keine Sicherung von " + id + " passt zu " + want + " (xpctl.py saves restore " + id + " zeigt die Liste)") { Code = ErrorCode.NotFound };
+            throw new OpError(want + " passt auf " + hits.Count + " Sicherungen: " + string.Join(", ", hits.ConvertAll(s => s.Name).ToArray())) { Code = ErrorCode.BadRequest };
         }
 
         static DateTime? Mtime(object v)
@@ -112,8 +112,8 @@ namespace XpServer.Ops
 
             string install, save;
             Locate(g, out install, out save);
-            if (install == null) throw new OpError(g.Title + " ist nicht installiert (kein Installationsordner gefunden)");
-            if (save == null) throw new OpError("kein Spielstand-Ordner von " + g.Title + " gefunden. Spiel einmal starten, dann noch einmal.");
+            if (install == null) throw new OpError(g.Title + " ist nicht installiert (kein Installationsordner gefunden)") { Code = ErrorCode.NotFound };
+            if (save == null) throw new OpError("kein Spielstand-Ordner von " + g.Title + " gefunden. Spiel einmal starten, dann noch einmal.") { Code = ErrorCode.NotFound };
 
             // Zip lesen und prüfen, bevor irgendetwas angefasst wird
             List<Restore.File1> files;
@@ -146,12 +146,12 @@ namespace XpServer.Ops
             }
 
             var running = RunningOf(g);
-            if (running.Count > 0) throw new OpError(string.Join(", ", running.ToArray()) + " läuft gerade. Erst das Spiel beenden, dann zurückholen. Nichts geändert.");
+            if (running.Count > 0) throw new OpError(string.Join(", ", running.ToArray()) + " läuft gerade. Erst das Spiel beenden, dann zurückholen. Nichts geändert.") { Code = ErrorCode.Busy };
 
             var marker = new Job { Dest = dest };
             lock (BusyLock)
             {
-                if (_running != null) throw new OpError("es läuft schon eine Sicherung oder Wiederherstellung (seit " + _running.When.ToString("HH:mm:ss") + ")");
+                if (_running != null) throw new OpError("es läuft schon eine Sicherung oder Wiederherstellung (seit " + _running.When.ToString("HH:mm:ss") + ")") { Code = ErrorCode.Busy };
                 _running = marker;
             }
             try
@@ -167,7 +167,7 @@ namespace XpServer.Ops
                 string undo = pre.Zip != null ? " Stand vorher: " + pre.Zip : "";
 
                 running = RunningOf(g);                 // könnte während der Sicherung gestartet worden sein
-                if (running.Count > 0) throw new OpError(string.Join(", ", running.ToArray()) + " wurde gestartet. Nichts geändert." + undo);
+                if (running.Count > 0) throw new OpError(string.Join(", ", running.ToArray()) + " wurde gestartet. Nichts geändert." + undo) { Code = ErrorCode.Busy };
                 try { res.Changes = Restore.Apply(save, files, times); }
                 catch (Exception e) { throw new OpError("Zurückholen abgebrochen: " + e.Message + ". Der Ordner kann halb geschrieben sein." + undo); }
                 var bad = Restore.Verify(save, files);
@@ -195,7 +195,7 @@ namespace XpServer.Ops
             try
             {
                 string id = r.Str("game");
-                if (string.IsNullOrEmpty(id)) return J.Err("game fehlt");
+                if (string.IsNullOrEmpty(id)) return J.Err("game fehlt", ErrorCode.BadRequest);
                 string dest = r.Has("dest") ? r.Str("dest") : null;
                 if (!r.Has("zip"))
                 {
@@ -208,7 +208,7 @@ namespace XpServer.Ops
                 }
                 return RunRestore(id, r.Str("zip"), dest, r.Bool("dry_run")).ToJ();
             }
-            catch (OpError e) { return J.Err(e.Message); }
+            catch (OpError e) { return J.Err(e.Message, e.Code); }
         }
     }
 }

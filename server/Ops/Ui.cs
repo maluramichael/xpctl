@@ -353,12 +353,12 @@ namespace XpServer
         static J Shot(Conn c, Req r)
         {
             string source = r.Str("source", "auto");
-            if (source != "auto" && source != "hook" && source != "gdi") return J.Err("source: auto, hook oder gdi");
+            if (source != "auto" && source != "hook" && source != "gdi") return J.Err("source: auto, hook oder gdi", ErrorCode.BadRequest);
             int jpeg = Py.Truthy(r["jpeg"]) ? (int)r.Int("jpeg") : 0;
-            if (jpeg < 0 || jpeg > 100) return J.Err("jpeg: 1 bis 100");
+            if (jpeg < 0 || jpeg > 100) return J.Err("jpeg: 1 bis 100", ErrorCode.BadRequest);
             bool area = Py.Truthy(r["hwnd"]) || Py.Truthy(r["region"]);
             string why = null;
-            if (source == "hook" && area) return J.Err("das Spielbild gibt es nur ganz, ohne hwnd oder region");
+            if (source == "hook" && area) return J.Err("das Spielbild gibt es nur ganz, ohne hwnd oder region", ErrorCode.BadRequest);
             if (source != "gdi" && !area)
             {
                 IntPtr fg;
@@ -371,7 +371,7 @@ namespace XpServer
                 }
                 else if (source == "hook")
                     return J.Err(!Fps.Enabled || !Fps.Hooked ? "die FPS-Anzeige ist aus, ohne sie kein Spielbild (Fenster, Reiter FPS oder Tray-Menü; F12 im Spiel blendet nur die Zahl aus)"
-                        : "kein Spiel im Vordergrund, das die FPS-Anzeige misst");
+                        : "kein Spiel im Vordergrund, das die FPS-Anzeige misst", !Fps.Enabled || !Fps.Hooked ? ErrorCode.NotConfigured : ErrorCode.NotFound);
             }
             int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
             int l, t, rr, b;
@@ -390,7 +390,7 @@ namespace XpServer
             else { l = 0; t = 0; rr = sw; b = sh; }
             l = Math.Max(l, 0); t = Math.Max(t, 0); rr = Math.Min(rr, sw); b = Math.Min(b, sh);
             int cw = rr - l, ch = b - t;
-            if (cw < 1 || ch < 1) return J.Err("leerer Bereich");
+            if (cw < 1 || ch < 1) return J.Err("leerer Bereich", ErrorCode.BadRequest);
             double scale = r.Dbl("scale", 1.0);
             scale = Math.Min(Math.Max(scale, 0.1), 1.0);
             int ow = Math.Max(1, (int)(cw * scale)), oh = Math.Max(1, (int)(ch * scale));
@@ -488,8 +488,8 @@ namespace XpServer
         static J Press(Conn c, Req r)
         {
             IntPtr h = P(NeedInt(r, "hwnd"));
-            if (!IsWindow(h)) return J.Err("Fenster existiert nicht");
-            if (!IsWindowEnabled(h)) return J.Err("Control ist deaktiviert");
+            if (!IsWindow(h)) return J.Err("Fenster existiert nicht", ErrorCode.NotFound);
+            if (!IsWindowEnabled(h)) return J.Err("Control ist deaktiviert", ErrorCode.Refused);
             IntPtr parent = GetParent(h);
             int bstyle = GetWindowLongW(h, -16) & 0xF;
             string how;
@@ -516,7 +516,7 @@ namespace XpServer
             {
                 long res;
                 if (Send(h, 0x000C, IntPtr.Zero, buf, 1000, out res)) return J.Ok();
-                return J.Err("WM_SETTEXT ohne Antwort (Fenster hängt?)");
+                return J.Err("WM_SETTEXT ohne Antwort (Fenster hängt?)", ErrorCode.Timeout);
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
@@ -528,12 +528,12 @@ namespace XpServer
             if (name.Length == 1)
             {
                 short r = VkKeyScanW(name[0]);
-                if (r == -1) throw new OpError("Zeichen nicht auf dem Tastaturlayout: " + PyRepr(name));
+                if (r == -1) throw new OpError("Zeichen nicht auf dem Tastaturlayout: " + PyRepr(name)) { Code = ErrorCode.BadRequest };
                 vk = r & 0xFF; st = (r >> 8) & 0xFF; return;
             }
             if (name.Length == 2 && char.IsHighSurrogate(name[0]))
-                throw new OpError("Zeichen nicht auf dem Tastaturlayout: " + PyRepr(name));
-            throw new OpError("unbekannte Taste: " + name);
+                throw new OpError("Zeichen nicht auf dem Tastaturlayout: " + PyRepr(name)) { Code = ErrorCode.BadRequest };
+            throw new OpError("unbekannte Taste: " + name) { Code = ErrorCode.BadRequest };
         }
 
         static void KeyEv(int vk, bool up)
@@ -572,7 +572,7 @@ namespace XpServer
                 {
                     int m;
                     if (!VkMods.TryGetValue(parts[i].ToUpperInvariant(), out m))
-                        throw new OpError("unbekannter Modifier: " + parts[i]);
+                        throw new OpError("unbekannter Modifier: " + parts[i]) { Code = ErrorCode.BadRequest };
                     mods.Add(m);
                 }
                 int vk, st;
@@ -607,7 +607,7 @@ namespace XpServer
         static J Focus(Conn c, Req r)
         {
             IntPtr h = P(NeedInt(r, "hwnd"));
-            if (!IsWindow(h)) return J.Err("Fenster existiert nicht");
+            if (!IsWindow(h)) return J.Err("Fenster existiert nicht", ErrorCode.NotFound);
             IntPtr fg = GetForegroundWindow();
             uint fgt = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, IntPtr.Zero) : 0;
             uint cur = GetCurrentThreadId();
@@ -641,10 +641,10 @@ namespace XpServer
         static J WinMove(Conn c, Req r)
         {
             IntPtr h = P(NeedInt(r, "hwnd"));
-            if (!IsWindow(h)) return J.Err("Fenster existiert nicht");
+            if (!IsWindow(h)) return J.Err("Fenster existiert nicht", ErrorCode.NotFound);
             int x = (int)NeedInt(r, "x"), y = (int)NeedInt(r, "y");
             int w = (int)NeedInt(r, "w"), hh = (int)NeedInt(r, "h");
-            if (w < 50 || hh < 50) return J.Err("Breite/Höhe mindestens 50");
+            if (w < 50 || hh < 50) return J.Err("Breite/Höhe mindestens 50", ErrorCode.BadRequest);
             if (IsIconic(h) || IsZoomed(h)) ShowWindow(h, 9);
             if (!MoveWindow(h, x, y, w, hh, true)) return J.Err("MoveWindow fehlgeschlagen");
             RECT rc;

@@ -12,9 +12,25 @@ HMAC is HMAC-SHA256 as a hex string, `key` is the bytes of the password. The cli
 
 ## Requests
 
-After that the client sends any number of requests `{"op": "<name>", ...}` and gets one answer each, `{"ok": true, ...}` or `{"ok": false, "error": "<text>"}`. `{"op": "bye"}` ends the connection. The server answers unknown ops with `unbekannte op: <name>` (unknown op).
+After that the client sends any number of requests `{"op": "<name>", ...}` and gets one answer each, `{"ok": true, ...}` or `{"ok": false, "error": "<text>", "code": "<code>"}`. `{"op": "bye"}` ends the connection. The server answers unknown ops with `unbekannte op: <name>` (unknown op).
 
 The fields of each op are defined in the client (`client/xpctl.py`, functions `cmd_<op>`) and in the server (`server/Ops/*.cs`, attribute `[Op("<op>")]`).
+
+## Error codes (v36)
+
+The text of an error may change, its `code` does not. `xpctl.py --json` always prints one, for an older server without codes `failed`.
+
+| Code | Meaning |
+|---|---|
+| `not_found` | file, folder, window, process, job, game, drive or medium does not exist |
+| `busy` | somebody else is using it: a backup is running, the game is running, an Alcohol wizard is open, file in use; from the client: server locked, or `lock` held by another |
+| `timeout` | a program or window did not answer in time; from the client: the server did not |
+| `refused` | not allowed: no access, protected process, folder outside `rm_roots`, target folder not empty, wrong password |
+| `not_configured` | a setting is missing, for example `image_drive` or the target folder of the backup |
+| `bad_request` | wrong or missing arguments, a name that fits several things |
+| `unknown_op` | the server does not know the op (too old) |
+| `unreachable` | only from the client: no connection, or it broke |
+| `failed` | everything else |
 
 ## Data streams
 

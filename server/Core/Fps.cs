@@ -138,7 +138,7 @@ namespace XpServer
                 if (vk > 0 && (int)k == vk) return vk;
             }
             catch { }
-            throw new OpError("unbekannte Taste: " + s + " (z. B. F10, F11, Scroll, Pause)");
+            throw new OpError("unbekannte Taste: " + s + " (z. B. F10, F11, Scroll, Pause)") { Code = ErrorCode.BadRequest };
         }
 
         // ---------- Start ----------
@@ -368,8 +368,8 @@ namespace XpServer
             try
             {
                 string dir = ShotDir;
-                if (dir == null) throw new OpError("kein Ordner eingestellt");
-                if (!Directory.Exists(dir)) throw new OpError("Ordner fehlt: " + dir + " (wird nicht angelegt)");
+                if (dir == null) throw new OpError("kein Ordner eingestellt") { Code = ErrorCode.NotConfigured };
+                if (!Directory.Exists(dir)) throw new OpError("Ordner fehlt: " + dir + " (wird nicht angelegt)") { Code = ErrorCode.NotFound };
                 string name = Path.GetFileNameWithoutExtension(exe);
                 if (name.Length == 0) name = "spiel";
                 string path = Path.Combine(dir, name + "_" + stamp + ".jpg");
@@ -405,7 +405,7 @@ namespace XpServer
                 {
                     lock (ShotGate)
                         if (!_saving && Marshal.ReadInt32(_view, OffShotSeq) == Marshal.ReadInt32(_view, OffShotAck)) { _grabbing = true; break; }
-                    if (waited >= 3000) throw new OpError("der vorige Screenshot wird noch gespeichert");
+                    if (waited >= 3000) throw new OpError("der vorige Screenshot wird noch gespeichert") { Code = ErrorCode.Busy };
                     Thread.Sleep(20);
                 }
                 bool came = false;
@@ -417,7 +417,7 @@ namespace XpServer
                         down => keybd_event(FrameRequest.Key, 0, down ? 0u : 2u, UIntPtr.Zero), Thread.Sleep, timeoutMs);
                     _pidAtRelease = pid;
                     _framesAtRelease = Marshal.ReadInt32(_view, OffFrames);
-                    if (!came) throw new OpError("das Spiel hat in " + timeoutMs + " ms kein Bild geliefert (Grund evtl. im Log)");
+                    if (!came) throw new OpError("das Spiel hat in " + timeoutMs + " ms kein Bild geliefert (Grund evtl. im Log)") { Code = ErrorCode.Timeout };
                     int from = Marshal.ReadInt32(_view, OffShotPid);
                     if (from != pid) throw new OpError("Bild kam von einem anderen Programm (pid " + from + ")");
                     Bitmap copy = null;

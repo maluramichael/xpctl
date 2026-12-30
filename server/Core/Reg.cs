@@ -55,7 +55,7 @@ namespace XpServer
                 case "HKCR": case "HKEY_CLASSES_ROOT": return HKCR;
                 case "HKCC": case "HKEY_CURRENT_CONFIG": return HKCC;
             }
-            throw new OpError("unbekannter Hive: " + name + " (HKLM, HKCU, HKU, HKCR, HKCC)");
+            throw new OpError("unbekannter Hive: " + name + " (HKLM, HKCU, HKU, HKCR, HKCC)") { Code = ErrorCode.BadRequest };
         }
 
         /// <summary>Offener Schlüssel; Dispose schließt ihn.</summary>

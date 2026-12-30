@@ -55,6 +55,7 @@ class FakeServer:
         self.faults = dict(faults or {})
         self.after = dict(after or {})
         self.links = []                      # junctions, full paths
+        self.logins = 0
         self.requests = []                   # every request after the login
         self.cases = load_cases()
         self.stopped = threading.Event()
@@ -110,8 +111,9 @@ class FakeServer:
         r = xpctl.recv_json(sock)
         self._fault("login")
         if not hmac.compare_digest(r["auth"], self._mac("client", nonce)):
-            xpctl.send_json(sock, {"ok": False, "error": "auth"})   # the real server waits a second first
+            xpctl.send_json(sock, {"ok": False, "error": "auth", "code": "refused"})   # the real server waits a second first
             raise Drop
+        self.logins += 1
         xpctl.send_json(sock, {"ok": True, "auth": self._mac("server", r["cnonce"])})
 
     def _replay(self, req):
@@ -120,13 +122,13 @@ class FakeServer:
             return max(hits, key=lambda h: len(h[0]))[1]
         if any(c["op"] == req["op"] for c, _ in self.cases):
             return {"ok": False, "error": f"fakeserver: no recorded answer for {json.dumps(req)}"}
-        return {"ok": False, "error": f"unbekannte op: {req['op']}"}
+        return {"ok": False, "error": f"unbekannte op: {req['op']}", "code": "unknown_op"}
 
     def _put(self, sock, req):
         path = req["path"] + req["name"] if req["path"].endswith("\\") else req["path"]
         folder = path.rpartition("\\")[0]
         if folder not in self.folders and not req.get("mkdir"):
-            return {"ok": False, "error": f"Zielordner fehlt: {folder}"}
+            return {"ok": False, "error": f"Zielordner fehlt: {folder}", "code": "not_found"}
         self.folders.add(folder)
         xpctl.send_json(sock, {"ok": True, "ready": True, "target": path})
         data = b""
@@ -161,7 +163,7 @@ class FakeServer:
 
     def _get(self, sock, req):
         if req["path"] not in self.files:
-            return {"ok": False, "error": f"keine Datei: {req['path']}"}
+            return {"ok": False, "error": f"keine Datei: {req['path']}", "code": "not_found"}
         data = self.files[req["path"]]
         return self._stream(sock, "get", {"ok": True, "ready": True}, data, {"size": len(data)})
 

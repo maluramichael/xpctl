@@ -399,6 +399,7 @@ namespace XpServer
             if (k == null)
             {
                 node["error"] = WinErr(rc);
+                if (top) node["code"] = ErrorCode.Of(OsErr(rc));
                 return node;
             }
             budget[0] -= 1;
@@ -453,7 +454,7 @@ namespace XpServer
             var budget = new long[] { r.Int("limit", 3000) };
             var node = RegTree(hive, path, (int)Math.Min(r.Int("recurse", 0), 8), r.Bool("values"), budget, true);
             if (node.ContainsKey("error"))
-                return J.Err(hive + "\\" + path + ": " + node["error"]);
+                return J.Err(hive + "\\" + path + ": " + node["error"], (string)node["code"]);
             return J.Ok("hive", hive.ToUpperInvariant(), "tree", node);
         }
 

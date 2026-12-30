@@ -66,7 +66,7 @@ namespace XpServer
             if (!string.IsNullOrEmpty(parent) && !Directory.Exists(parent))
             {
                 if (r.Bool("mkdir")) Directory.CreateDirectory(parent);
-                else return J.Err("Zielordner fehlt: " + parent);
+                else return J.Err("Zielordner fehlt: " + parent, ErrorCode.NotFound);
             }
             c.SendJson(J.Ok("ready", true, "target", path));
             string part = path + ".part";
@@ -109,7 +109,7 @@ namespace XpServer
         static J Get(Conn c, Req r)
         {
             string path = r.Need("path");
-            if (!File.Exists(path)) return J.Err("keine Datei: " + path);
+            if (!File.Exists(path)) return J.Err("keine Datei: " + path, ErrorCode.NotFound);
             long size = new FileInfo(path).Length;
             using (var h = SHA256.Create())
             using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -153,7 +153,7 @@ namespace XpServer
             using (var h = SHA256.Create()) got = Server.Hex(h.ComputeHash(data));
             if (got != want) return J.Err("Prüfsumme stimmt nicht");
             if (data.Length < 2 || data[0] != 'M' || data[1] != 'Z')
-                return J.Err("keine Exe: xpctl update schickt für diesen Server xpserver.exe (server/dist), nicht xpserver.py");
+                return J.Err("keine Exe: xpctl update schickt für diesen Server xpserver.exe (server/dist), nicht xpserver.py", ErrorCode.BadRequest);
             Supervisor.Install(data);
             Log.Write("  Update eingespielt (" + data.Length + " Bytes), starte neu", LogKind.System);
             Supervisor.Handover();

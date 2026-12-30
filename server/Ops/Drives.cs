@@ -262,7 +262,7 @@ namespace XpServer
             string drive = (r.Or("drive", null) ?? Cfg.Need("image_drive", "virtuelles Alcohol-Laufwerk, z. B. \"G:\"")).TrimEnd('\\');
             Cfg.Need("alcohol_axcmd", "Pfad zu AxCmd.exe (Alcohol 120%)");
             string stop = MountGuard(r);
-            if (stop != null) return J.Err(stop);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
             string before = Common.VolLabel(drive);
             Ax(drive + " /U");
             string label = null;
@@ -286,9 +286,9 @@ namespace XpServer
         {
             string drive = Common.CdDrive(r);
             string stop = Common.RipGuard(r, drive);
-            if (stop != null) return J.Err(stop);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
             IntPtr h = CreateFileW("\\\\.\\" + drive, 0x80000000, 0x3, IntPtr.Zero, 3, 0, IntPtr.Zero);
-            if (h == IntPtr.Zero || h == new IntPtr(-1)) return J.Err("Laufwerk " + drive + " nicht zu öffnen");
+            if (h == IntPtr.Zero || h == new IntPtr(-1)) return J.Err("Laufwerk " + drive + " nicht zu öffnen", ErrorCode.NotFound);
             bool ok; int err = 0;
             try
             {
@@ -338,7 +338,7 @@ namespace XpServer
         {
             string drive = Common.CdDrive(r).TrimEnd(':');
             string stop = Common.RipGuard(r, drive);
-            if (stop != null) return J.Err(stop);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
             string target = r.Need("target");
             const int sec = 2048, tail = 150;
             string parent = Path.GetDirectoryName(target);
@@ -396,7 +396,7 @@ namespace XpServer
         {
             string drive = Drv(r);
             string stop = Common.RipGuard(r, drive);
-            if (stop != null) return J.Err(stop);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
             using (var f = new RawDev(drive))
             {
                 var tr = ReadToc(f);
@@ -420,7 +420,7 @@ namespace XpServer
         {
             string drive = Drv(r);
             string stop = Common.RipGuard(r, drive);
-            if (stop != null) return J.Err(stop);
+            if (stop != null) return J.Err(stop, ErrorCode.Busy);
             string folder = r.Need("folder"), name = r.Need("name");
             if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
             var start = DateTime.UtcNow;
@@ -739,7 +739,7 @@ namespace XpServer
                 int idx = -1;
                 for (int i = 0; i < lines.Count; i++)
                     if (PyStrip(lines[i]).ToLowerInvariant() == "[" + sec + "]") { idx = i; break; }
-                if (idx < 0) return J.Err("Abschnitt [" + r.Str("section") + "] fehlt in " + path);
+                if (idx < 0) return J.Err("Abschnitt [" + r.Str("section") + "] fehlt in " + path, ErrorCode.NotFound);
                 lines.Insert(idx + 1, nw);
             }
             else lines.Add(nw);
@@ -897,7 +897,7 @@ namespace XpServer
                 return J.Ok("devices", l);
             }
             string inf = r.Need("inf");
-            if (!File.Exists(inf)) return J.Err("INF fehlt: " + inf);
+            if (!File.Exists(inf)) return J.Err("INF fehlt: " + inf, ErrorCode.NotFound);
             string text = Encoding.GetEncoding(28591).GetString(ReadAll(inf)).ToUpperInvariant();
             var hits = new List<string>();
             foreach (var dev in PresentDevices(null))

@@ -63,12 +63,12 @@ namespace XpServer.Ops
                 case "apply":
                     {
                         string path = r.Str("path");
-                        if (string.IsNullOrEmpty(path)) return J.Err("apply braucht path (Pfad der .msstyles auf dem XP-Rechner)");
+                        if (string.IsNullOrEmpty(path)) return J.Err("apply braucht path (Pfad der .msstyles auf dem XP-Rechner)", ErrorCode.BadRequest);
                         return Apply(path, r.Or("color", VisualStyleState.DefaultColor), r.Or("size", VisualStyleState.DefaultSize), "apply");
                     }
                 case "restore-previous": return RestorePrevious();
                 case "classic": return Apply(null, null, null, "classic");
-                default: return J.Err("unbekannte Aktion '" + action + "' (status, apply, restore-previous, classic)");
+                default: return J.Err("unbekannte Aktion '" + action + "' (status, apply, restore-previous, classic)", ErrorCode.BadRequest);
             }
         }
 
@@ -196,14 +196,14 @@ namespace XpServer.Ops
         static J Apply(string file, string color, string size, string action)
         {
             if (!UxthemeSupported())
-                return J.Err("uxtheme.dll ist nicht " + UxThemePatch.Version + ": der Ordinal 65 ist nur für diese Version verifiziert, nichts geändert");
+                return J.Err("uxtheme.dll ist nicht " + UxThemePatch.Version + ": der Ordinal 65 ist nur für diese Version verifiziert, nichts geändert", ErrorCode.Refused);
             string full = null;
             if (file != null)
             {
-                try { full = Path.GetFullPath(VisualStyleState.Expand(file)); } catch (Exception e) { return J.Err("Pfad ungültig: " + e.Message); }
-                if (!File.Exists(full)) return J.Err("Datei nicht gefunden: " + full);
-                if (!full.EndsWith(".msstyles", StringComparison.OrdinalIgnoreCase)) return J.Err("keine .msstyles-Datei: " + full);
-                if (full.Length > 259 || color.Length > 259 || size.Length > 259) return J.Err("Pfad, Farbe oder Größe zu lang (uxtheme prüft 260 Zeichen)");
+                try { full = Path.GetFullPath(VisualStyleState.Expand(file)); } catch (Exception e) { return J.Err("Pfad ungültig: " + e.Message, ErrorCode.BadRequest); }
+                if (!File.Exists(full)) return J.Err("Datei nicht gefunden: " + full, ErrorCode.NotFound);
+                if (!full.EndsWith(".msstyles", StringComparison.OrdinalIgnoreCase)) return J.Err("keine .msstyles-Datei: " + full, ErrorCode.BadRequest);
+                if (full.Length > 259 || color.Length > 259 || size.Length > 259) return J.Err("Pfad, Farbe oder Größe zu lang (uxtheme prüft 260 Zeichen)", ErrorCode.BadRequest);
             }
 
             var before = ReadState();
@@ -251,7 +251,7 @@ namespace XpServer.Ops
         static J RestorePrevious()
         {
             string pp = PrevPath();
-            if (!File.Exists(pp)) return J.Err("keine Sicherung vorhanden (" + pp + "), nichts geändert");
+            if (!File.Exists(pp)) return J.Err("keine Sicherung vorhanden (" + pp + "), nichts geändert", ErrorCode.NotFound);
             VisualStyleState prev;
             try { prev = ReadSnap(pp); } catch (Exception e) { return J.Err("Sicherung unlesbar: " + e.Message); }
             if (prev.IsClassic) return Apply(null, null, null, "restore-previous");

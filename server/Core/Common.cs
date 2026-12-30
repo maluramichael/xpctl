@@ -55,7 +55,7 @@ namespace XpServer
                 string root = (char)('A' + i) + ":\\";
                 if (GetDriveTypeW(root) == 5) return root.Substring(0, 2);
             }
-            throw new OpError("kein CD/DVD-Laufwerk gefunden (Konfiguration cd_drive oder --drive)");
+            throw new OpError("kein CD/DVD-Laufwerk gefunden (Konfiguration cd_drive oder --drive)") { Code = ErrorCode.NotFound };
         }
 
         /// <summary>vol_label: Volume-Label oder null.</summary>

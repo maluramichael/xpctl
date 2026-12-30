@@ -28,7 +28,13 @@ namespace XpServer
             return j;
         }
 
-        public static J Err(string msg) { return O("ok", false, "error", msg); }
+        /// <summary>Error answer. Without a code the client gets "failed" (Server.Serve).</summary>
+        public static J Err(string msg, string code = null)
+        {
+            var j = O("ok", false, "error", msg);
+            if (code != null) j["code"] = code;
+            return j;
+        }
     }
 
     /// <summary>Minimaler JSON-Parser/-Schreiber, verhält sich wie Pythons json (dumps mit ensure_ascii).</summary>
@@ -339,8 +345,39 @@ namespace XpServer
     public class OpError : Exception
     {
         public readonly string PyType;
+        /// <summary>Stable code for the client (ErrorCode), null: derived from the type.</summary>
+        public string Code;
         public OpError(string msg) : base(msg) { PyType = "ValueError"; }
         public OpError(string pyType, string msg) : base(msg) { PyType = pyType; }
+    }
+
+    /// <summary>The "code" of an error answer: stable, while the text may change. Listed in docs/protocol.md.</summary>
+    public static class ErrorCode
+    {
+        public const string NotFound = "not_found", Busy = "busy", Timeout = "timeout", Refused = "refused",
+            NotConfigured = "not_configured", BadRequest = "bad_request", UnknownOp = "unknown_op", Failed = "failed";
+
+        public static string Of(Exception e)
+        {
+            if (e is System.Reflection.TargetInvocationException && e.InnerException != null) e = e.InnerException;
+            if (e is OpError oe)
+            {
+                if (oe.Code != null) return oe.Code;
+                switch (oe.PyType)
+                {
+                    case "FileNotFoundError": case "NotADirectoryError": return NotFound;
+                    case "PermissionError": return Refused;
+                    case "TimeoutExpired": return Timeout;
+                    case "KeyError": case "TypeError": case "IndexError": return BadRequest;   // a field is missing or has the wrong type
+                    default: return Failed;
+                }
+            }
+            if (e is System.IO.FileNotFoundException || e is System.IO.DirectoryNotFoundException) return NotFound;
+            if (e is UnauthorizedAccessException) return Refused;
+            if (e is TimeoutException) return Timeout;
+            if (e is KeyNotFoundException || e is FormatException || e is ArgumentException) return BadRequest;
+            return Failed;
+        }
     }
 
     public static class Py

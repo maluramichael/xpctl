@@ -37,7 +37,7 @@ namespace XpServer
                 case "show": return Show(r);
                 case "setup": return Setup();
                 case "undo": return Undo();
-                default: return J.Err("crash: action ist show, setup oder undo");
+                default: return J.Err("crash: action ist show, setup oder undo", ErrorCode.BadRequest);
             }
         }
 
@@ -254,7 +254,7 @@ namespace XpServer
             UIntPtr h;
             int disp;
             int rc = RegCreateKeyExW(Reg.HKLM, v.Key, 0, null, 0, 0x2001F, IntPtr.Zero, out h, out disp);
-            if (rc != 0) throw new OpError("OSError", v.Key + ": Fehler " + rc + " (Administratorrechte?)");
+            if (rc != 0) throw new OpError("OSError", v.Key + ": Fehler " + rc + " (Administratorrechte?)") { Code = rc == 5 ? ErrorCode.Refused : null };
             try
             {
                 rc = v.Data == null ? RegDeleteValueW(h, v.Name) : RegSetValueExW(h, v.Name, 0, v.Type, v.Data, v.Data.Length);
@@ -287,7 +287,7 @@ namespace XpServer
 
         static J Undo()
         {
-            if (!File.Exists(BackupPath)) return J.Err("nichts zurückzusetzen, crash --setup ist nicht aktiv");
+            if (!File.Exists(BackupPath)) return J.Err("nichts zurückzusetzen, crash --setup ist nicht aktiv", ErrorCode.NotFound);
             var old = new List<Val>();
             foreach (var o in (List<object>)((J)Json.Parse(File.ReadAllText(BackupPath, Encoding.UTF8)))["values"]) old.Add(Val.FromJ((J)o));
             foreach (var v in old) Write(v);   // checks each one, the backup stays if one fails

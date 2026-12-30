@@ -130,7 +130,7 @@ namespace XpServer
         static Entry Find(string id)
         {
             Entry e;
-            if (!All.TryGetValue(id ?? "", out e)) throw new OpError("kein Job " + id + " (job --list zeigt alle)");
+            if (!All.TryGetValue(id ?? "", out e)) throw new OpError("kein Job " + id + " (job --list zeigt alle)") { Code = ErrorCode.NotFound };
             Refresh(e);
             return e;
         }
@@ -168,10 +168,10 @@ namespace XpServer
             if (isPath)
             {
                 exe = Path.GetFullPath(exe);
-                if (!File.Exists(exe)) return J.Err("keine Datei: " + exe);
+                if (!File.Exists(exe)) return J.Err("keine Datei: " + exe, ErrorCode.NotFound);
                 if (string.IsNullOrEmpty(cwd)) cwd = Path.GetDirectoryName(exe);
             }
-            if (!string.IsNullOrEmpty(cwd) && !Directory.Exists(cwd)) return J.Err("Ordner fehlt: " + cwd);
+            if (!string.IsNullOrEmpty(cwd) && !Directory.Exists(cwd)) return J.Err("Ordner fehlt: " + cwd, ErrorCode.NotFound);
             lock (Lock)
             {
                 Prune();
@@ -328,7 +328,7 @@ namespace XpServer
                 }
                 Thread.Sleep(100);
             }
-            throw new OpError("nicht alle Prozesse von " + id + " beendet (hängt evtl. im Kernel-I/O)");
+            throw new OpError("nicht alle Prozesse von " + id + " beendet (hängt evtl. im Kernel-I/O)") { Code = ErrorCode.Timeout };
         }
     }
 }
