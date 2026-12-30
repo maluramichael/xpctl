@@ -29,7 +29,7 @@ Ops that carry file contents run in three steps:
 
 `{"op": "ping"}` returns `version`, `sha256` (of the running exe), `kind` (`"net"` for the .NET server, missing on the old Python server), `runtime`, `host`, `os`, `script`, `cwd`, `time`, `supervised`.
 
-## start, job (v31)
+## start, job (v32)
 
 `{"op": "start", "exe": "D:\\Game\\game.exe", "args": ["-window"], "cwd": null}` starts the exe directly (no `cmd.exe`) in its own Windows job object. `args` is a list, the server does the quoting. Without `cwd` the exe's folder is used; an exe without a path is searched the way Windows does. Answer: `id` (`j1`, `j2`, ...), `pid` (of the program itself), `exe`, `dir` (folder with `stdout.txt`, `stderr.txt` and `job.json`).
 
@@ -57,7 +57,7 @@ Answer: `game`, `title`, `zip`, `save_dir`, `dry_run`, `written` and `removed` (
 
 ## wait (v31)
 
-`{"op": "wait", "window": "Setup", "timeout": 120}` blocks and answers once. Conditions: `window` and `no_window` (regex on title or exe), `process` (name), `exit` (name or PID), `file` (path, with `stable`: seconds without a change), `log` with `grep` (text or `/regex/`), `fps_above` (number). With several the first one that holds wins. `timeout` in seconds, default 60, 0 looks once.
+`{"op": "wait", "window": "Setup", "timeout": 120}` blocks and answers once. Conditions: `window` and `no_window` (regex on title or exe), `process` (name), `exit` (name, PID or, from v32, a job id from `start`; then `name` is the job id and `pid` is `null`), `file` (path, with `stable`: seconds without a change), `log` with `grep` (text or `/regex/`), `fps_above` (number). With several the first one that holds wins. `timeout` in seconds, default 60, 0 looks once.
 
 Met: `{"ok": true, "met": true, "condition": "window", "seen": {...}, "waited": 3.25}`. `seen` depends on the condition: `hwnd`, `text`, `exe`, `pid` (`window`), empty (`no_window`), `name`, `pid` (`process`), `name`, `pid`, `was_running`, `exit` (`exit`; the exit code is `null` if unknown), `path`, `size` (`file`), `line`, `line_no` (`log`; 0 if only the last 4 MB were read), `fps`, `game`, `api`, `pid` (`fps_above`).
 

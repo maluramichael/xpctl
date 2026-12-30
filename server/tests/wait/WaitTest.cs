@@ -36,6 +36,12 @@ static class WaitTest
         }
         public void Watch(long pid) { Watched.Add(pid); }
         public long? ExitCode(long pid) { return Watched.Contains(pid) ? 3 : (long?)null; }
+        public bool JobExited(string id, out long? code)
+        {
+            if (id != "j3") throw new OpError("no job " + id);
+            code = T < 1000 ? (long?)null : 3;
+            return T >= 1000;
+        }
         public bool File(string path, out long size, out long mtime)
         {
             var f = FileAt(T);
@@ -99,6 +105,10 @@ static class WaitTest
         Met(new Stub { Procs = t => new[] { t < 1000 ? "Game.exe:42" : "other.exe:42" } }, 1000, Gone, "exit: pid reused by another program", "exit", "42");
         Met(new Stub(), 0, "{\"name\": \"game\", \"pid\": null, \"was_running\": false, \"exit\": null}", "exit: was not running, says so", "exit", "game");
         TimedOut(new Stub { Procs = t => new[] { "Game.exe:42" } }, "Game.exe 42", "exit: time-out", "exit", "game", "timeout", 1L);
+
+        Met(new Stub(), 1000, "{\"name\": \"j3\", \"pid\": null, \"was_running\": true, \"exit\": 3}", "exit: job id from start", "exit", "j3");
+        TimedOut(new Stub(), "Job j3", "exit: job still running, time-out", "exit", "j3", "timeout", 0.5);
+        Refused("exit: unknown job is an error", "exit", "j9");
 
         // the file appears at 500, grows until 1500 and then stays
         Func<long, long[]> file = t => t < 500 ? null : new[] { Math.Min(t, 1500), 1L };

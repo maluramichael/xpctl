@@ -58,7 +58,7 @@ The client waits 30 s for an answer. Ops that take longer have their own limit (
 
 `run`: stdin is empty. Installers waiting for input run into the timeout (default 60 s), then the process tree is killed. The exit code is passed through, a timeout returns 124. Output is decoded with the XP machine's OEM code page.
 
-`start` (server v31): stdout and stderr go to files in `jobs\<id>\` next to `xpserver.exe`, the working directory is the exe's folder unless `--cwd` says otherwise. Options of `start` go before the exe, everything after it belongs to the program. A program that crashes can lose output its C runtime had not written yet. The jobs survive a server restart or update; `exit code lost` only happens if the program ends while no server is running. `run --detach` still exists for shell command lines, but keeps neither exit code nor output.
+`start` (server v32): stdout and stderr go to files in `jobs\<id>\` next to `xpserver.exe`, the working directory is the exe's folder unless `--cwd` says otherwise. Options of `start` go before the exe, everything after it belongs to the program. A program that crashes can lose output its C runtime had not written yet. The jobs survive a server restart or update; `exit code lost` only happens if the program ends while no server is running. `run --detach` still exists for shell command lines, but keeps neither exit code nor output.
 
 ### Files, processes, discs
 
@@ -118,13 +118,13 @@ One call instead of `ui`, `ps` or `sleep` in a loop. The server looks four times
     ./xpctl.py wait --window Setup --timeout 120        # 0x1a2b "My Setup" setup.exe pid=1234  (3.25 s)
     ./xpctl.py wait --no-window Setup                   # no such window (any more)
     ./xpctl.py wait --process game.exe                  # is running (whole name, .exe may be left out)
-    ./xpctl.py wait --exit game.exe                     # or a PID: has ended, prints the exit code
+    ./xpctl.py wait --exit game.exe                     # or a PID or a job id (j3): has ended, prints the exit code
     ./xpctl.py wait --file 'D:\out\shot.bmp' --stable 2  # exists and has not changed for 2 s
     ./xpctl.py wait --log 'D:\game\game.log' --grep 'level loaded'   # text or /regex/, prints the line
     ./xpctl.py wait --fps-above 30                      # the running game, measured by the FPS counter
     ./xpctl.py wait --file shot.bmp --exit game.exe     # several conditions: the first one that holds
 
-Exit code 0: met, 124: timed out (default 60 s, prints what was there instead), others as [above](#exit-codes-and-time-limits). `--window` and `--no-window` are regular expressions on title or exe without case, like `press --window`. `--exit` also counts as met if the process was not running to begin with, and says so: after `run --detach` wait for `--process` first. `--log` also finds lines that were already there, so delete an old log before the start.
+Exit code 0: met, 124: timed out (default 60 s, prints what was there instead), others as [above](#exit-codes-and-time-limits). `--window` and `--no-window` are regular expressions on title or exe without case, like `press --window`. `--exit` also counts as met if the process was not running to begin with, and says so: after `run --detach` wait for `--process` first. With a job id from `start` there is no such gap, and the exit code is always the program's own. `--log` also finds lines that were already there, so delete an old log before the start.
 
 ### Shortcuts and desktop
 

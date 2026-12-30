@@ -94,6 +94,8 @@ namespace XpServer
             return (int)code;   // signed like `run`: a crash is -1073741819, not 3221225477
         }
 
+        public bool JobExited(string id, out long? code) { return Jobs.Exited(id, out code); }
+
         public bool File(string path, out long size, out long mtime)
         {
             size = mtime = 0;

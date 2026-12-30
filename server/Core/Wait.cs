@@ -19,6 +19,8 @@ namespace XpServer
         void Watch(long pid);
         /// <summary>Exit code of a watched process that is gone now, null if unknown.</summary>
         long? ExitCode(long pid);
+        /// <summary>Has the program of this job (op start) ended? Error for an unknown job.</summary>
+        bool JobExited(string id, out long? code);
         bool File(string path, out long size, out long mtime);
         /// <summary>Lines of a text file, null while it is missing or not readable. firstNo: number of the first line,
         /// 0 if unknown because only the end of a big file was read.</summary>
@@ -142,6 +144,13 @@ namespace XpServer
 
         J Exit(string target, out string last)
         {
+            if (JobStore.IsId(target))   // "j3" from start: the server keeps its exit code, also if it ended long ago
+            {
+                long? code;
+                bool ended = _p.JobExited(target, out code);
+                last = ended ? null : "läuft noch: Job " + target;
+                return ended ? J.O("name", target, "pid", null, "was_running", true, "exit", code == null ? null : (object)code.Value) : null;
+            }
             long pid;
             bool byPid = long.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out pid);
             foreach (var p in _p.Processes())

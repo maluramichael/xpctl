@@ -6,7 +6,7 @@
 
   xpctl.py ping
   xpctl.py run [--timeout 60] [--cwd DIR] [--detach] BEFEHL...
-  xpctl.py start [--cwd DIR] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v31)
+  xpctl.py start [--cwd DIR] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v32)
   xpctl.py job ID [--tail N] [--kill] [--json] | job --list   Zustand, Exit-Code, Laufzeit, Ausgabe
   xpctl.py put LOKAL REMOTE      (REMOTE = Datei oder Ordner mit \\ am Ende)
   xpctl.py get REMOTE LOKAL
@@ -14,7 +14,7 @@
   xpctl.py shot [--hwnd H] [--region l,t,r,b] [--scale 0.5|--full]   PNG (nur wenn ui nicht reicht)
   xpctl.py click X Y [--right] [--double] | press HWND | settext HWND TEXT
   xpctl.py type TEXT | key ENTER ALT+F4 ... | focus HWND | close HWND
-  xpctl.py wait --window REGEX | --no-window REGEX | --process NAME | --exit PID|NAME | --file PFAD [--stable 2]
+  xpctl.py wait --window REGEX | --no-window REGEX | --process NAME | --exit PID|NAME|JOB | --file PFAD [--stable 2]
                 | --log DATEI --grep TEXT | --fps-above N  [--timeout 60] [--json]
                                                blockiert, bis es so weit ist (Exit 0, 124 = Timeout), statt ui/ps/sleep in Schleife (Server v31)
   xpctl.py updates [--grep TEXT] [--json]      Hotfixes/Updates, SP-Stand, POSReady
@@ -1445,7 +1445,7 @@ def _wait_line(condition, s):
     if condition == "exit":
         if not s["was_running"]:
             return f"{s['name'] or s['pid']} lief schon zu Beginn nicht"
-        return f"{s['name']} {s['pid']} beendet, exit={'unbekannt' if s['exit'] is None else s['exit']}"
+        return f"{s['name']}{'' if s['pid'] is None else ' ' + str(s['pid'])} beendet, exit={'unbekannt' if s['exit'] is None else s['exit']}"
     if condition == "file":
         return f"{s['path']}  {s['size']} Bytes"
     if condition == "log":
@@ -2339,7 +2339,7 @@ def _main() -> int:
     p.add_argument("command", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmd_run)
 
-    p = sub.add_parser("start", help="Programm direkt starten, Job-Nummer und echte pid, Exit-Code und Ausgabe bleiben (Server v31)")
+    p = sub.add_parser("start", help="Programm direkt starten, Job-Nummer und echte pid, Exit-Code und Ausgabe bleiben (Server v32)")
     p.add_argument("--cwd", help="Arbeitsordner (Standard: Ordner der Exe)")
     p.add_argument("--json", action="store_true")
     p.add_argument("exe")
@@ -2384,7 +2384,7 @@ def _main() -> int:
     p.add_argument("--window", metavar="REGEX", help="sichtbares Fenster, Titel oder Exe passt (gibt das Handle aus)")
     p.add_argument("--no-window", metavar="REGEX", help="kein solches Fenster (mehr)")
     p.add_argument("--process", metavar="NAME", help="Prozess läuft (ganzer Name, .exe darf fehlen)")
-    p.add_argument("--exit", metavar="PID|NAME", help="Prozess ist beendet (gibt den Exit-Code aus)")
+    p.add_argument("--exit", metavar="PID|NAME|JOB", help="Prozess oder Job (j3 aus start) ist beendet, gibt den Exit-Code aus")
     p.add_argument("--file", metavar="PFAD", help="Datei ist da")
     p.add_argument("--stable", type=float, metavar="SEK", help="zu --file: und seit so vielen Sekunden unverändert")
     p.add_argument("--log", metavar="DATEI", help="Textdatei enthält --grep (auch schon vorhandene Zeilen zählen)")
