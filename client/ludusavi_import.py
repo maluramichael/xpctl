@@ -549,7 +549,10 @@ def main() -> int:
         sys.path.insert(0, str(HERE))
         import xpctl
         host = os.environ.get("XPCTL_HOST") or sys.exit("XPCTL_HOST fehlt")
-        sock = xpctl.connect(host, int(os.environ.get("XPCTL_PORT", "5050")), xpctl.load_key())
+        try:
+            sock = xpctl.connect(host, int(os.environ.get("XPCTL_PORT", "5050")), xpctl.load_key())
+        except (OSError, xpctl.Abort) as e:
+            sys.exit(f"keine Verbindung zu {host}: {e}")
 
         def call(req):
             xpctl.send_json(sock, req)

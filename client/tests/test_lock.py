@@ -48,9 +48,9 @@ class LockTest(unittest.TestCase):
 
     def test_one_holder_then_release(self):
         self.assertEqual(0, xpctl.cmd_lock(None, args(owner="a")))
-        self.assertEqual(1, xpctl.cmd_lock(None, args(owner="b")))
+        self.assertEqual(5, xpctl.cmd_lock(None, args(owner="b")))
         self.assertEqual(0, xpctl.cmd_lock(None, args(owner="a")))  # own lock: refresh
-        self.assertEqual(1, xpctl.cmd_unlock(None, args(owner="b")))
+        self.assertEqual(5, xpctl.cmd_unlock(None, args(owner="b")))
         self.assertEqual(0, xpctl.cmd_unlock(None, args(owner="a")))
         self.assertEqual(0, xpctl.cmd_lock(None, args(owner="b")))
 
@@ -61,7 +61,7 @@ class LockTest(unittest.TestCase):
 
     def test_folder_without_owner_counts_as_busy(self):
         self.xp.owner = ""
-        self.assertEqual(1, xpctl.cmd_lock(None, args(owner="b")))
+        self.assertEqual(5, xpctl.cmd_lock(None, args(owner="b")))
         self.assertEqual(0, xpctl.cmd_unlock(None, args(owner="b", force=True)))
 
 

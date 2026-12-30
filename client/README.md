@@ -19,9 +19,29 @@ The password is the one you chose when you first started `xpserver.exe` on the X
 | `XPCTL_PORT`, `--port` | port, default 5050 |
 | `XPCTL_KEY` | password |
 | `XPCTL_KEY_FILE` | password file, default `~/.config/xpctl/key` |
+| `XPCTL_READ_TIMEOUT`, `--read-timeout` | seconds the server may stay silent before the client gives up (see [Exit codes and time limits](#exit-codes-and-time-limits)) |
+| `XPCTL_DEBUG` | `1` shows the Python traceback behind an error line |
 | `XPCTL_SHOTS` | folder for screenshots, default `~/xpctl-shots` (`shot --out` overrides it) |
 | `XPCTL_GROUPS` | mapping file for desktop groups (example: `desktop-gruppen.example.txt`), or `desk group --map FILE` |
 | `XPCTL_GOG_SSH`, `XPCTL_GOG_DIR` | SSH host and folder containing `<slug>/setup_<slug>_<version>_(<build>).exe` for `games --gog-ssh` |
+
+## Exit codes and time limits
+
+| Code | Meaning |
+|---|---|
+| 0 | ok |
+| 1 | the op failed, the reason is on stderr |
+| 2 | wrong usage: arguments, missing password or host, local file not found |
+| 3 | not reachable, or the connection broke during the command (it may have run anyway) |
+| 4 | login refused: wrong password, or the server could not prove it knows the password |
+| 5 | locked or held: the server refuses connections (tray menu, `allow` list), or `lock`/`unlock` found another holder |
+| 124 | time limit reached without an answer |
+
+`run` passes the exit code of the remote command through, so there 1 to 5 can also come from that command. An error of xpctl itself is one line on stderr starting with `Fehler:`.
+
+Code 3 says whether the machine answers at all (port closed, only ping, only an ARP entry because its firewall drops the rest, nothing) and names the address that worked last, kept in `~/.config/xpctl/last-host`.
+
+The client waits 30 s for an answer. Ops that take longer have their own limit (`OP_SECONDS` in `xpctl.py`, for example 7200 s for `copy` and `ripiso`, 1800 s for `saves backup` and `saves restore`) plus 10 s, `run` and `install` their `--timeout` plus 10 s. `run --timeout 0` has no limit, only TCP keep-alive notices there after about a minute that the machine is gone. After 124 the op may still be running on the XP machine. `--read-timeout 5` (before the command) replaces all of these limits.
 
 ## Commands
 
@@ -237,7 +257,7 @@ If the format differs between versions, the version class only overrides what it
 
 When several people or agents use the same XP machine, take it before starting a game or a long test and release it afterwards:
 
-    ./xpctl.py lock my-name --minutes 30   # exit 1 while someone else holds it, prints owner and expiry
+    ./xpctl.py lock my-name --minutes 30   # exit 5 while someone else holds it, prints owner and expiry
     ./xpctl.py lock --status               # "frei" or who holds it until when
     ./xpctl.py unlock my-name              # --force removes a foreign or broken lock
 

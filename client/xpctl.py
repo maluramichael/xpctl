@@ -53,6 +53,8 @@
   xpctl.py install SETUP ZIEL [--kind] [--force]   Installer still (Inno/NSIS/MSI, GOG-EULA), Log geprüft
 
 Host: --host oder XPCTL_HOST (Pflicht), Port 5050 (XPCTL_PORT).
+Exit: 0 ok, 1 Op fehlgeschlagen, 2 Aufruf falsch, 3 nicht erreichbar, 4 Anmeldung abgelehnt, 5 gesperrt/belegt, 124 Zeitlimit
+(run reicht den Exit-Code des Befehls durch). Zeitlimit ohne Antwort: --read-timeout oder XPCTL_READ_TIMEOUT.
 Passwort: XPCTL_KEY oder die Datei aus XPCTL_KEY_FILE (Standard: Datei "key" im Ordner xpctl der Benutzer-Konfiguration).
 Screenshots: --out oder XPCTL_SHOTS (Ordner, sonst xpctl-shots im Home-Ordner).
 GOG-Versionen per SSH (games --gog-ssh): XPCTL_GOG_SSH (SSH-Host), XPCTL_GOG_DIR (Ordner mit <slug>/setup_*.exe).
@@ -75,19 +77,77 @@ from pathlib import Path
 MAX_FRAME = 16 * 1024 * 1024
 CHUNK = 256 * 1024
 
+# Exit codes, documented in client/README.md. `run` passes the exit code of the remote command through.
+EXIT_FAILED, EXIT_USAGE, EXIT_UNREACHABLE, EXIT_AUTH, EXIT_LOCKED, EXIT_TIMEOUT = 1, 2, 3, 4, 5, 124
+
+
+class Abort(Exception):
+    """Ends the command with one line on stderr and this exit code."""
+
+    def __init__(self, code, text):
+        super().__init__(text)
+        self.code = code
+
+
+class Lost(Abort):
+    """The connection broke, the server may or may not have finished the op."""
+
+    def __init__(self, why):
+        super().__init__(EXIT_UNREACHABLE, f"Verbindung abgebrochen ({why}). "
+                         "Der Befehl kann auf dem XP trotzdem gelaufen sein.")
+
+
+READ_TIMEOUT = None     # --read-timeout, replaces every limit below
+DEFAULT_SECONDS = 30
+GRACE = 10              # the server gets this much longer than the op itself
+# Seconds an op may stay silent, where 30 is too short: big files, slow discs, dialogs somebody has to answer.
+OP_SECONDS = {
+    "put": 60, "get": 60, "ls": 300, "cat": 60, "ps": 60, "kill": 60, "rm": 600, "hash": 1800, "copy": 7200, "ver": 300,
+    "toc": 60, "vol": 60, "eject": 60, "disc": 300, "pesec": 60, "mount": 150, "ripiso": 7200, "ripcd": 7200,
+    "savebackup": 1800, "saverestore": 1800, "driver": 1800, "games": 600, "gamescan": 1800,
+    "updates": 120, "programs": 60, "sysinfo": 60, "settings": 60, "temps": 60, "reg": 120, "setupapi": 60,
+    "desk": 120, "deskpos": 60, "uxtheme": 60, "visualstyle": 60,
+}
+
+
+def read_timeout(req):
+    """Longest silence to accept from the server for this request, in seconds. None: no limit."""
+    if READ_TIMEOUT:
+        return READ_TIMEOUT
+    op = req.get("op")
+    if op == "run" and not req.get("detach") or op == "install" and not req.get("detect_only"):
+        own = req.get("timeout", 60)
+        if op == "run" and own <= 0:    # the server runs it without a limit
+            return None
+        return max(own, 0) + GRACE
+    return OP_SECONDS[op] + GRACE if op in OP_SECONDS else DEFAULT_SECONDS
+
+
+def _wire(sock, fn, *a):
+    """One socket call, its errors turned into Abort. So every other OSError in a command is a local one."""
+    try:
+        return fn(*a)
+    except socket.timeout as e:
+        if e.errno is None:
+            raise Abort(EXIT_TIMEOUT, f"keine Antwort innerhalb von {sock.gettimeout():g} s. Der Befehl kann auf dem XP "
+                        "weiterlaufen (längeres Limit: --read-timeout)") from None
+        raise Lost(e.strerror) from None            # ETIMEDOUT: keep-alive gave up
+    except OSError as e:
+        raise Lost(e.strerror or e) from None
+
 
 def recv_exact(sock, n):
     buf = bytearray()
     while len(buf) < n:
-        chunk = sock.recv(min(n - len(buf), 1024 * 1024))
+        chunk = _wire(sock, sock.recv, min(n - len(buf), 1024 * 1024))
         if not chunk:
-            raise EOFError("Verbindung geschlossen")
+            raise Lost("vom Server geschlossen")
         buf.extend(chunk)
     return bytes(buf)
 
 
 def send_frame(sock, data):
-    sock.sendall(struct.pack(">I", len(data)) + data)
+    _wire(sock, sock.sendall, struct.pack(">I", len(data)) + data)
 
 
 def recv_frame(sock):
@@ -98,6 +158,9 @@ def recv_frame(sock):
 
 
 def send_json(sock, obj):
+    """Send a request. An op also sets how long its answers may take (read_timeout)."""
+    if "op" in obj:
+        _wire(sock, sock.settimeout, read_timeout(obj))
     send_frame(sock, json.dumps(obj).encode("utf-8"))
 
 
@@ -116,22 +179,105 @@ def load_key() -> bytes:
     p = Path(os.environ.get("XPCTL_KEY_FILE") or Path.home() / ".config" / "xpctl" / "key")
     if p.exists():
         return p.read_bytes().strip()
-    sys.exit(f"Kein Passwort: XPCTL_KEY setzen oder Datei {p} anlegen (XPCTL_KEY_FILE ändert den Pfad).")
+    raise Abort(EXIT_USAGE, f"Kein Passwort: XPCTL_KEY setzen oder Datei {p} anlegen (XPCTL_KEY_FILE ändert den Pfad).")
+
+
+def _keepalive(sock):
+    """Notice a machine that vanished (power off, cable) after about a minute, also during ops without a limit."""
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    idle = getattr(socket, "TCP_KEEPIDLE", None) or getattr(socket, "TCP_KEEPALIVE", None)
+    if idle is None and sys.platform == "darwin":
+        idle = 0x10                                 # TCP_KEEPALIVE, has a name since Python 3.10
+    for opt, val in ((idle, 30), (getattr(socket, "TCP_KEEPINTVL", None), 10), (getattr(socket, "TCP_KEEPCNT", None), 3)):
+        if opt is not None:
+            try:
+                sock.setsockopt(socket.IPPROTO_TCP, opt, val)
+            except OSError:
+                pass                                # the system keeps its own interval
 
 
 def connect(host: str, port: int, key: bytes) -> socket.socket:
-    sock = socket.create_connection((host, port), timeout=10)
-    hello = recv_json(sock)
-    nonce = hello["nonce"]
-    cnonce = os.urandom(16).hex()
-    send_json(sock, {"auth": mac(key, b"client", nonce), "cnonce": cnonce})
-    resp = recv_json(sock)
-    if not resp.get("ok"):
-        sys.exit("Anmeldung abgelehnt (falsches Passwort?)")
-    if not hmac.compare_digest(resp.get("auth", ""), mac(key, b"server", cnonce)):
-        sys.exit("Server konnte sich nicht ausweisen, Abbruch.")
-    sock.settimeout(None)
+    """Connect and log in. OSError: no TCP connection. Abort: connected, but no login."""
+    limit = min(READ_TIMEOUT or 10, 10)
+    sock = socket.create_connection((host, port), timeout=limit)
+    try:
+        _keepalive(sock)
+        try:
+            hello = recv_json(sock)
+        except Lost:
+            raise Abort(EXIT_LOCKED, "xpserver nimmt gerade keine Verbindung an: gesperrt (Tray-Menü auf dem XP) "
+                        "oder diese Adresse ist nicht erlaubt (allow in xpserver.json)") from None
+        cnonce = os.urandom(16).hex()
+        send_json(sock, {"auth": mac(key, b"client", hello["nonce"]), "cnonce": cnonce})
+        resp = recv_json(sock)
+        if not resp.get("ok"):
+            raise Abort(EXIT_AUTH, "Anmeldung abgelehnt (falsches Passwort?)")
+        if not hmac.compare_digest(resp.get("auth", ""), mac(key, b"server", cnonce)):
+            raise Abort(EXIT_AUTH, "Server konnte sich nicht ausweisen, Abbruch.")
+    except BaseException:
+        sock.close()
+        raise
     return sock
+
+
+def _last_host_file():
+    return Path.home() / ".config" / "xpctl" / "last-host"
+
+
+def remember_host(host, port):
+    try:
+        f = _last_host_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f"{host}:{port} {time.strftime('%Y-%m-%d %H:%M')}\n", encoding="utf-8")
+    except OSError:
+        pass                                        # only a hint for the next error message
+
+
+def last_host():
+    """Hint for error messages: the address that worked last, "" if none is known."""
+    try:
+        addr, when = _last_host_file().read_text(encoding="utf-8").strip().split(" ", 1)
+    except (OSError, ValueError):
+        return ""
+    return f" Zuletzt erreichbar: {addr} am {when}."
+
+
+def _out(*cmd):
+    """(exit code, output) of a short local command, (1, "") if it is missing or too slow."""
+    import subprocess
+    try:
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3)
+        return r.returncode, r.stdout.decode("ascii", "replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def host_trace(host):
+    """Sign of life after a TCP time-out: "ping", "arp" or "". XP's firewall drops packets to closed ports and pings,
+    then only the ARP entry, which the connection attempt just asked for, shows that the machine is there."""
+    if _out("ping", "-n" if os.name == "nt" else "-c", "1", host)[0] == 0:
+        return "ping"
+    try:
+        ip = socket.gethostbyname(host)
+    except OSError:
+        return ""
+    for arp in ("arp", "/usr/sbin/arp"):
+        if re.search(r"\b[0-9a-f]{1,2}([:-][0-9a-f]{1,2}){5}\b", _out(arp, "-a" if os.name == "nt" else "-n", ip)[1], re.I):
+            return "arp"
+    return ""
+
+
+def unreachable(host, port, e):
+    """Why there is no TCP connection, as an Abort."""
+    if isinstance(e, socket.gaierror):
+        why = f"der Name {host} lässt sich nicht auflösen"
+    elif isinstance(e, ConnectionRefusedError):
+        why = f"der Rechner antwortet, aber auf Port {port} lauscht nichts (läuft xpserver?)"
+    else:
+        why = {"ping": f"der Rechner antwortet auf ping, aber nicht auf Port {port} (läuft xpserver, Firewall?)",
+               "arp": f"der Rechner ist im Netz (ARP), aber Port {port} schweigt (läuft xpserver, Firewall, oder gerade erst aus?)",
+               "": "der Rechner antwortet gar nicht (aus, im Ruhezustand oder andere Adresse?)"}[host_trace(host)]
+    return Abort(EXIT_UNREACHABLE, f"keine Verbindung zu {host}:{port}: {why}.{last_host()}")
 
 
 def cmd_ping(sock, args):
@@ -168,7 +314,7 @@ def cmd_run(sock, args):
 def cmd_put(sock, args):
     src = Path(args.local)
     if not src.is_file():
-        sys.exit(f"keine Datei: {src}")
+        raise Abort(EXIT_USAGE, f"keine Datei: {src}")
     size = src.stat().st_size
     send_json(sock, {"op": "put", "path": args.remote, "size": size,
                      "name": src.name, "mkdir": args.mkdir})
@@ -246,14 +392,15 @@ def wait_for_server(host, port, want_sha=None, want_net=None, seconds=40):
     time.sleep(1.5)
     while time.time() < deadline:
         try:
-            s2 = connect(host, port, key)
-        except (OSError, SystemExit):
+            with connect(host, port, key) as s2:
+                send_json(s2, {"op": "ping"})
+                after = recv_json(s2)
+                send_json(s2, {"op": "bye"})
+        except (OSError, Abort) as e:
+            if getattr(e, "code", None) == EXIT_AUTH:
+                raise
             time.sleep(1)
             continue
-        send_json(s2, {"op": "ping"})
-        after = recv_json(s2)
-        send_json(s2, {"op": "bye"})
-        s2.close()
         if want_net is not None and is_net(after) != want_net:
             time.sleep(1)
             continue
@@ -714,7 +861,7 @@ def _savegames():
     try:
         import savegames
     except ImportError:
-        sys.exit("saves braucht den Ordner savegames/ neben xpctl.py (aus dem Repo, client/savegames)")
+        raise Abort(EXIT_USAGE, "saves braucht den Ordner savegames/ neben xpctl.py (aus dem Repo, client/savegames)")
     globals()["savegames"] = savegames
     return savegames
 
@@ -1355,7 +1502,7 @@ def cmd_desk(sock, args):
     elif a == "group":
         mf = Path(args.map) if args.map else GROUPS_FILE
         if mf is None:
-            sys.exit("desk group: nicht konfiguriert, --map DATEI oder XPCTL_GROUPS setzen")
+            raise Abort(EXIT_USAGE, "desk group: nicht konfiguriert, --map DATEI oder XPCTL_GROUPS setzen")
         req["map"] = mf.read_text(encoding="utf-8")
     r = rpc(sock, req)
     if r is None:
@@ -1381,7 +1528,7 @@ def cmd_deskpos(sock, args):
     elif a == "row":
         req.update(row=args.row, rest=args.rest, names=args.names)
         if not args.rest and not args.names:
-            sys.exit("row braucht Namen oder --rest")
+            raise Abort(EXIT_USAGE, "row braucht Namen oder --rest")
     r = rpc(sock, req)
     if r is None:
         return 1
@@ -1452,7 +1599,7 @@ def cmd_driver(sock, args):
         print(f"{len(r['devices'])} Geräte")
         return 0
     if not args.target:
-        sys.exit("driver install braucht den INF-Pfad auf dem XP")
+        raise Abort(EXIT_USAGE, "driver install braucht den INF-Pfad auf dem XP")
     r = rpc(sock, {"op": "driver", "action": "install", "inf": args.target, "hwid": args.hwid})
     if r is None:
         return 1
@@ -1477,7 +1624,7 @@ def gog_index(games):
     host = os.environ.get("XPCTL_GOG_SSH")
     base = os.environ.get("XPCTL_GOG_DIR", "").rstrip("/")
     if not host or not base:
-        sys.exit("games --gog-ssh braucht XPCTL_GOG_SSH (SSH-Host) und XPCTL_GOG_DIR (Ordner mit <slug>/setup_*.exe)")
+        raise Abort(EXIT_USAGE, "games --gog-ssh braucht XPCTL_GOG_SSH (SSH-Host) und XPCTL_GOG_DIR (Ordner mit <slug>/setup_*.exe)")
     out = subprocess.run(["ssh", host, "bash -c " + shlex.quote("ls -1 " + shlex.quote(base) + "/*/setup_*.exe")],
                          capture_output=True, text=True).stdout
     setups = {}
@@ -1525,7 +1672,7 @@ def load_db(path):
     p = Path(path) if path else Path(__file__).resolve().with_name("game-versions.json")
     if not p.exists():
         if path:
-            sys.exit(f"Datenbank nicht gefunden: {p}")
+            raise Abort(EXIT_USAGE, f"Datenbank nicht gefunden: {p}")
         return []
     data = json.loads(p.read_text(encoding="utf-8"))
     return data["games"] if isinstance(data, dict) else data
@@ -1957,7 +2104,7 @@ def cmd_press(sock, args):
             print(f"ok ({r['how']})")
         return 0 if r else 1
     if not args.label:
-        sys.exit("press braucht HWND oder --label TEXT")
+        raise Abort(EXIT_USAGE, "press braucht HWND oder --label TEXT")
     import re
     top = rpc(sock, {"op": "ui"})
     if top is None:
@@ -1993,7 +2140,7 @@ def _sh(sock, cmd, timeout=30):
     send_json(sock, {"op": "run", "cmd": cmd, "timeout": timeout})
     r = recv_json(sock)
     if not r.get("ok"):
-        sys.exit(f"Fehler: {r.get('error')}")
+        raise Abort(EXIT_FAILED, str(r.get("error")))
     return r["exit"], r["stdout"]
 
 
@@ -2012,7 +2159,7 @@ def _lock_line(h):
 
 
 def cmd_lock(sock, args):
-    """Take usagi for one user (Claude session or Michael) before starting a game. Exit 1 while someone else
+    """Take usagi for one user (Claude session or Michael) before starting a game. Exit 5 while someone else
     holds it; an expired lock (older than its minutes) may be taken over."""
     if args.status:
         exists = _sh(sock, f"if exist {LOCK_DIR}\\nul (exit 0) else (exit 1)")[0] == 0
@@ -2020,16 +2167,16 @@ def cmd_lock(sock, args):
         print(_lock_line(h) if h else ("belegt, ohne Besitzer (unlock --force)" if exists else "frei"))
         return 0
     if not re.fullmatch(r"[\w.-]+", args.owner or ""):
-        sys.exit("lock braucht einen Namen ohne Leerzeichen, z. B. den Agent-Namen")
+        raise Abort(EXIT_USAGE, "lock braucht einen Namen ohne Leerzeichen, z. B. den Agent-Namen")
     if _sh(sock, f"mkdir {LOCK_DIR}")[0] != 0:
         h = _holder(sock)
         # ponytail: takeover of an expired lock is not atomic, two sessions in the same second could both win
         if h is None:
             print("belegt, ohne Besitzer (gerade angelegt oder abgestürzt: unlock --force)", file=sys.stderr)
-            return 1
+            return EXIT_LOCKED
         if h[0] != args.owner and time.time() < h[1] + h[2] * 60:
             print(_lock_line(h), file=sys.stderr)
-            return 1
+            return EXIT_LOCKED
     _sh(sock, f"echo {args.owner} {time.time():.0f} {args.minutes:g} > {LOCK_DIR}\\owner.txt")
     print(f"usagi gehört {args.owner} für {args.minutes:g} min")
     return 0
@@ -2039,16 +2186,45 @@ def cmd_unlock(sock, args):
     h = _holder(sock)
     if h and h[0] != args.owner and not args.force:
         print(_lock_line(h) + ", nicht deins (--force zum Freigeben)", file=sys.stderr)
-        return 1
+        return EXIT_LOCKED
     _sh(sock, f"if exist {LOCK_DIR}\\nul rmdir /s /q {LOCK_DIR}")
     print("usagi frei")
     return 0
 
 
+def _seconds(text):
+    v = float(text)
+    if not 0 < v < 1e6:
+        raise ValueError(text)
+    return v
+
+
 def main() -> int:
+    """Run one command. Whatever goes wrong on the way becomes one line and an exit code, XPCTL_DEBUG=1 shows the traceback."""
+    try:
+        return _main()
+    except Abort as e:
+        code, text = e.code, str(e)
+    except BrokenPipeError:                         # the reader of stdout is gone (xpctl.py ls ... | head)
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return EXIT_FAILED
+    except KeyError as e:
+        code, text = EXIT_FAILED, f"in der Antwort des Servers fehlt {e} (xpserver zu alt? xpctl.py update)"
+    except (OSError, EOFError, ValueError, RuntimeError, re.error, struct.error, zlib.error) as e:
+        code, text = EXIT_FAILED, str(e) or type(e).__name__
+    if os.environ.get("XPCTL_DEBUG"):
+        import traceback
+        traceback.print_exc()
+    print("Fehler: " + " ".join(text.split()), file=sys.stderr)
+    return code
+
+
+def _main() -> int:
     ap = argparse.ArgumentParser(description="xpctl (Client für xpserver)")
     ap.add_argument("--host", default=os.environ.get("XPCTL_HOST"), help="IP/Name des XP-Rechners (oder XPCTL_HOST)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("XPCTL_PORT", "5050")))
+    ap.add_argument("--read-timeout", type=_seconds, default=os.environ.get("XPCTL_READ_TIMEOUT") or None, metavar="SEKUNDEN",
+                    help="so lange darf der Server schweigen, dann Exit 124 (Standard 30, lange Ops mehr; oder XPCTL_READ_TIMEOUT)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("ping").set_defaults(fn=cmd_ping)
@@ -2434,7 +2610,7 @@ def main() -> int:
     p.add_argument("--no-autostart", action="store_true", help="Autostart nicht anfassen")
     p.set_defaults(fn=cmd_migrate)
 
-    p = sub.add_parser("lock", help="usagi für dich belegen, bevor du ein Spiel startest (Exit 1: belegt)")
+    p = sub.add_parser("lock", help="usagi für dich belegen, bevor du ein Spiel startest (Exit 5: belegt)")
     p.add_argument("owner", nargs="?", help="dein Name, z. B. der Agent-Name private-xp-gamefixes")
     p.add_argument("--minutes", type=float, default=60, help="läuft danach ab und darf übernommen werden")
     p.add_argument("--status", action="store_true", help="nur zeigen, wer usagi hat")
@@ -2447,23 +2623,24 @@ def main() -> int:
 
     args = ap.parse_args()
     if not args.host:
-        ap.error("kein Host: --host oder XPCTL_HOST setzen")
+        ap.error("kein Host: --host oder XPCTL_HOST setzen." + last_host())
     if args.cmd == "run" and not args.command:
         ap.error("run braucht einen Befehl")
+    global READ_TIMEOUT
+    READ_TIMEOUT = args.read_timeout
     key = load_key()
     try:
         sock = connect(args.host, args.port, key)
     except OSError as e:
-        sys.exit(f"keine Verbindung zu {args.host}:{args.port}: {e}")
-    try:
+        raise unreachable(args.host, args.port, e) from e
+    remember_host(args.host, args.port)
+    with sock:
         rc = args.fn(sock, args)
         try:
             send_json(sock, {"op": "bye"})
-        except OSError:
+        except Abort:
             pass
         return rc
-    finally:
-        sock.close()
 
 
 if __name__ == "__main__":
