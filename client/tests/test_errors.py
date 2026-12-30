@@ -129,7 +129,7 @@ class ErrorTest(unittest.TestCase):
         import re
         names = set(re.findall(r'    (?:p = )?sub\.add_parser\("(\w+)"', src))
         listed = {c.split()[0] for c in COMMANDS}
-        self.assertEqual(names - {"help", "completion"}, listed)     # these two need no connection
+        self.assertEqual(names - {"help", "completion", "init", "machines"}, listed)     # need no connection, init: test_machines.py
 
     def test_locked_server_and_wrong_password(self):
         self.check(5, self.run_client(self.server("locked"), "ping"), "gesperrt")

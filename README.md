@@ -43,9 +43,8 @@ Two parts:
 **On your own machine**
 
     git clone https://github.com/maluramichael/xpctl && cd xpctl/client
-    export XPCTL_HOST=192.168.1.50              # address of the XP machine
-    mkdir -p ~/.config/xpctl && printf '%s' 'PASSWORD' > ~/.config/xpctl/key && chmod 600 ~/.config/xpctl/key
-    ./xpctl.py ping
+    ./xpctl.py init retro 192.168.1.50          # name and address of the XP machine, asks for the password
+    export XPCTL_MACHINE=retro                  # or -m retro before every command
     ./xpctl.py run ver
     ./xpctl.py sysinfo
 

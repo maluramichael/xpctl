@@ -6,16 +6,33 @@ CLI help and output are in German for now.
 
 ## Setup
 
-    export XPCTL_HOST=192.168.1.50                 # address of the XP machine
-    mkdir -p ~/.config/xpctl
-    printf '%s' 'mypassword' > ~/.config/xpctl/key && chmod 600 ~/.config/xpctl/key
-    ./xpctl.py ping
+    ./xpctl.py init usagi 192.168.1.50     # asks for the password, saves the machine, pings it
+    ./xpctl.py -m usagi ping               # or once: export XPCTL_MACHINE=usagi
+    ./xpctl.py machines [--json]           # all saved machines and when each one was last reached, without network
 
-The password is the one you chose when you first started `xpserver.exe` on the XP machine.
+The password is the one you chose when you first started `xpserver.exe` on the XP machine. `init` reads it without echo, or from the first line of stdin if that is a file or a pipe (`init usagi 192.168.1.50 < file`). There is no option for it, so it never shows up in the process list or the shell history.
+
+- **New address:** run `init` again, an empty password keeps the saved one. `--shots DIR` sets the folder for screenshots.
+- **Refused password:** nothing is saved (exit 4). A machine that is switched off is saved anyway (exit 3).
+
+`~/.config/xpctl/hosts.ini` can also be edited by hand:
+
+```ini
+[usagi]
+address = 192.168.1.50
+port = 5050
+key_file = usagi.key
+shots = ~/xpctl-shots/usagi
+```
+
+Only `address` is required. Relative paths count from the folder of `hosts.ini`. The password is in `usagi.key` (mode 600), never in `hosts.ini`. Without `key_file` the password comes from `XPCTL_KEY` or `XPCTL_KEY_FILE` as before.
+
+What wins: `--host` and `--port`, then `-m NAME`, then the variables. The settings of a named machine replace `XPCTL_HOST`, `XPCTL_PORT`, `XPCTL_KEY`, `XPCTL_KEY_FILE` and `XPCTL_SHOTS`. `--host` without `-m` ignores `XPCTL_MACHINE`. If `XPCTL_MACHINE` and `XPCTL_HOST` name different addresses, the command stops with exit 2 instead of guessing.
 
 | Variable / option | Meaning |
 |---|---|
-| `XPCTL_HOST`, `--host` | address of the XP machine (required) |
+| `XPCTL_MACHINE`, `-m`, `--machine` | name of a saved machine |
+| `XPCTL_HOST`, `--host` | address of the XP machine, if no name is given |
 | `XPCTL_PORT`, `--port` | port, default 5050 |
 | `XPCTL_KEY` | password |
 | `XPCTL_KEY_FILE` | password file, default `~/.config/xpctl/key` |
@@ -55,7 +72,7 @@ A new command needs an entry in `GROUPS` in `clihelp.py` (group, short line, two
 
 `run` passes the exit code of the remote command through, so there 1 to 5 can also come from that command. An error of xpctl itself is one line on stderr starting with `Fehler:`.
 
-Code 3 says whether the machine answers at all (port closed, only ping, only an ARP entry because its firewall drops the rest, nothing) and names the address that worked last, kept in `~/.config/xpctl/last-host`.
+Code 3 says whether the machine answers at all (port closed, only ping, only an ARP entry because its firewall drops the rest, nothing) and names the address that worked last, kept in `~/.config/xpctl/last-host` (per saved machine in `last/NAME`).
 
 The client waits 30 s for an answer. Ops that take longer have their own limit (`OP_SECONDS` in `xpctl.py`, for example 7200 s for `copy` and `ripiso`, 1800 s for `saves backup` and `saves restore`) plus 10 s, `run`, `wait` and `install` their `--timeout` plus 10 s. `run --timeout 0` has no limit, only TCP keep-alive notices there after about a minute that the machine is gone. After 124 the op may still be running on the XP machine. `--read-timeout 5` (before the command) replaces all of these limits.
 

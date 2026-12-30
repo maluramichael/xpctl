@@ -4,6 +4,8 @@
 # ///
 """xpctl: Client für xpserver auf dem Retro-XP-Rechner.
 
+  xpctl.py init NAME ADRESSE     Rechner unter einem Namen speichern (fragt nach dem Passwort), danach: xpctl.py -m NAME ping
+  xpctl.py machines [--json]     gespeicherte Rechner und wann sie zuletzt erreichbar waren
   xpctl.py ping
   xpctl.py run [--timeout 60] [--cwd DIR] [--detach] BEFEHL...
   xpctl.py start [--cwd DIR] EXE [ARG...]   Programm direkt starten, liefert Job-Nummer und echte pid (Server v32)
@@ -66,7 +68,7 @@
   xpctl.py ini KEY DATEI... [-s ABSCHNITT] [-v WERT]   INI/CONF-Wert lesen/setzen
   xpctl.py install SETUP ZIEL [--kind] [--force]   Installer still (Inno/NSIS/MSI, GOG-EULA), Log geprüft
 
-Host: --host oder XPCTL_HOST (Pflicht), Port 5050 (XPCTL_PORT).
+Rechner: -m NAME oder XPCTL_MACHINE (aus hosts.ini, siehe init), sonst --host oder XPCTL_HOST, Port 5050 (XPCTL_PORT).
 Exit: 0 ok, 1 Op fehlgeschlagen, 2 Aufruf falsch, 3 nicht erreichbar, 4 Anmeldung abgelehnt, 5 gesperrt/belegt, 124 Zeitlimit
 (run reicht den Exit-Code des Befehls durch). Zeitlimit ohne Antwort: --read-timeout oder XPCTL_READ_TIMEOUT.
 Passwort: XPCTL_KEY oder die Datei aus XPCTL_KEY_FILE (Standard: Datei "key" im Ordner xpctl der Benutzer-Konfiguration).
@@ -75,6 +77,7 @@ GOG-Versionen per SSH (games --gog-ssh): XPCTL_GOG_SSH (SSH-Host), XPCTL_GOG_DIR
 Desktop-Gruppen: --map DATEI oder XPCTL_GROUPS (Zuordnungsdatei, Beispiel desktop-gruppen.example.txt).
 """
 import argparse
+import configparser
 import contextlib
 import fnmatch
 import hashlib
@@ -219,14 +222,107 @@ def mac(key: bytes, role: bytes, nonce: str) -> str:
     return hmac.new(key, role + b"|" + nonce.encode("ascii"), hashlib.sha256).hexdigest()
 
 
+def config_dir():
+    return Path.home() / ".config" / "xpctl"
+
+
+MACHINE = None          # name and fields of the machine from hosts.ini (-m, XPCTL_MACHINE), None without one
+MACHINE_NAME = re.compile(r"(?!DEFAULT$)\w[\w.-]*")       # also a file name, and never mistaken for an option
+
+
+def machines():
+    """hosts.ini as {name: {"address", "port", "key_file", "shots"}}, the last two are a Path or None."""
+    f, ini = config_dir() / "hosts.ini", configparser.ConfigParser(interpolation=None)
+    try:
+        ini.read_string(f.read_text(encoding="utf-8-sig"))
+        found = {}
+        for name in ini.sections():
+            m = ini[name]
+            if not MACHINE_NAME.fullmatch(name):
+                raise ValueError(f"[{name}] ist kein gültiger Name")
+            if not m.get("address"):
+                raise ValueError(f"[{name}] hat keine address")
+            # a relative path counts from the folder of hosts.ini
+            path = {k: f.parent / Path(m[k]).expanduser() if m.get(k) else None for k in ("key_file", "shots")}
+            found[name] = {"address": m["address"], "port": int(m.get("port") or 5050), **path}
+        return found
+    except FileNotFoundError:
+        return {}
+    except (configparser.Error, ValueError) as e:
+        raise Abort(EXIT_USAGE, f"{f}: {e}") from None
+
+
+def save_machine(name, fields):
+    """Set these fields in one section of hosts.ini. Every other line stays as it is, comments included."""
+    f = config_dir() / "hosts.ini"
+    text = f.read_text(encoding="utf-8-sig") if f.exists() else ""
+    m = re.search(rf"(?ms)^\[{re.escape(name)}\].*?(?=^\[|\Z)", text)
+    if not m:
+        text = f"{text.rstrip()}\n\n" if text.strip() else ""
+    start, end = m.span() if m else (len(text), len(text))
+    head, _, body = (m[0] if m else f"[{name}]").partition("\n")
+    for k, v in reversed(list(fields.items())):
+        line = f"{k} = {v}\n"
+        body, known = re.subn(rf"(?mi)^{k}[ \t]*[=:].*(?:\n|\Z)", lambda _: line, body, count=1)
+        body = body if known else line + body
+    _write_private(f, f"{text[:start]}{head}\n{body}{text[end:]}".encode("utf-8"))
+
+
+def _write_private(path, data):
+    """Replace a file in one step, readable only by this user (mode 600) from the first byte on."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            tmp.unlink()
+
+
+def choose_machine(args):
+    """Fill in args.host and args.port: --host/--port, then the named machine, then XPCTL_HOST/XPCTL_PORT."""
+    global MACHINE
+    env_host, name = os.environ.get("XPCTL_HOST"), args.machine
+    if not name and not args.host:          # --host alone means some other machine, not the usual one
+        name = os.environ.get("XPCTL_MACHINE")
+    if name:
+        known = machines()
+        if name not in known:
+            hint = clihelp.suggest(name, known) or (f" Bekannt: {', '.join(known)}." if known else "")
+            raise Abort(EXIT_USAGE, f"kein Rechner '{name}' in {config_dir() / 'hosts.ini'}.{hint} Anlegen: xpctl.py init NAME ADRESSE")
+        MACHINE = {"name": name, **known[name]}
+        if not args.machine and env_host and env_host != MACHINE["address"]:
+            raise Abort(EXIT_USAGE, f"XPCTL_MACHINE={name} ({MACHINE['address']}) und XPCTL_HOST={env_host} widersprechen sich: "
+                        "eine der beiden Variablen löschen oder -m NAME angeben")
+        args.host = args.host or MACHINE["address"]
+        args.port = args.port or MACHINE["port"]
+    args.host = args.host or env_host
+    args.port = args.port or env_port()
+
+
+def env_port():
+    try:
+        return int(os.environ.get("XPCTL_PORT") or 5050)
+    except ValueError:
+        raise Abort(EXIT_USAGE, "XPCTL_PORT ist keine Zahl") from None
+
+
 def load_key() -> bytes:
+    if MACHINE and MACHINE["key_file"]:
+        p = MACHINE["key_file"]
+        if p.exists():
+            return p.read_bytes().strip()
+        raise Abort(EXIT_USAGE, f"Kein Passwort: die Datei {p} fehlt. Neu anlegen: xpctl.py init {MACHINE['name']} {MACHINE['address']}")
     k = os.environ.get("XPCTL_KEY")
     if k:
         return k.strip().encode()
-    p = Path(os.environ.get("XPCTL_KEY_FILE") or Path.home() / ".config" / "xpctl" / "key")
+    p = Path(os.environ.get("XPCTL_KEY_FILE") or config_dir() / "key")
     if p.exists():
         return p.read_bytes().strip()
-    raise Abort(EXIT_USAGE, f"Kein Passwort: XPCTL_KEY setzen oder Datei {p} anlegen (XPCTL_KEY_FILE ändert den Pfad).")
+    raise Abort(EXIT_USAGE, f"Kein Passwort: xpctl.py init NAME ADRESSE aufrufen, XPCTL_KEY setzen oder Datei {p} anlegen "
+                "(XPCTL_KEY_FILE ändert den Pfad).")
 
 
 def _keepalive(sock):
@@ -267,26 +363,117 @@ def connect(host: str, port: int, key: bytes) -> socket.socket:
     return sock
 
 
-def _last_host_file():
-    return Path.home() / ".config" / "xpctl" / "last-host"
+def _last_host_file(name=None):
+    """Address and time of the last contact, over all machines or with one of hosts.ini."""
+    return config_dir() / "last" / name if name else config_dir() / "last-host"
 
 
 def remember_host(host, port):
     try:
-        f = _last_host_file()
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(f"{host}:{port} {time.strftime('%Y-%m-%d %H:%M')}\n", encoding="utf-8")
-    except OSError:
-        pass                                        # only a hint for the next error message
+        names = [MACHINE["name"]] if MACHINE else [n for n, m in machines().items() if (m["address"], m["port"]) == (host, port)]
+    except Abort:
+        names = []                                  # broken hosts.ini, but nobody asked for a name
+    for f in (_last_host_file(), *map(_last_host_file, names)):
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(f"{host}:{port} {time.strftime('%Y-%m-%d %H:%M')}\n", encoding="utf-8")
+        except OSError:
+            pass                                    # only a hint for the next error message
+
+
+def last_contact(name=None):
+    """(address:port, time) of the last contact, None if there was none."""
+    try:
+        addr, when = _last_host_file(name).read_text(encoding="utf-8").strip().split(" ", 1)
+    except (OSError, ValueError):
+        return None
+    return addr, when
 
 
 def last_host():
     """Hint for error messages: the address that worked last, "" if none is known."""
+    last = last_contact(MACHINE and MACHINE["name"])
+    return f" Zuletzt erreichbar: {last[0]} am {last[1]}." if last else ""
+
+
+def open_connection(host, port, key):
+    """connect() for a command: no connection is an Abort with the reason, a good one is remembered."""
     try:
-        addr, when = _last_host_file().read_text(encoding="utf-8").strip().split(" ", 1)
-    except (OSError, ValueError):
-        return ""
-    return f" Zuletzt erreichbar: {addr} am {when}."
+        sock = connect(host, port, key)
+    except OSError as e:
+        raise unreachable(host, port, e) from e
+    remember_host(host, port)
+    return sock
+
+
+def read_password(prompt):
+    """From the terminal without echo, or the first line of stdin if that is a file or a pipe. Never an argument."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return sys.stdin.readline().strip() if sys.stdin else ""
+    import getpass
+    return getpass.getpass(prompt).strip()
+
+
+def cmd_init(args):
+    """Save a machine in hosts.ini and its password in NAME.key, then ping it. A refused password saves nothing."""
+    global MACHINE
+    name, address = args.name, args.address
+    if not MACHINE_NAME.fullmatch(name):
+        raise Abort(EXIT_USAGE, f"'{name}' geht nicht als Name: Buchstaben, Ziffern, Punkt, _ und -, z. B. usagi")
+    if not re.fullmatch(r"\w[\w.-]*", address):
+        raise Abort(EXIT_USAGE, f"'{address}' ist keine Adresse, z. B. 192.168.1.50 (Port davor: xpctl.py --port N init ...)")
+    old = machines().get(name)
+    port = args.port or (old["port"] if old else env_port())
+    has_key = bool(old and old["key_file"] and old["key_file"].exists())
+    typed = read_password(f"Passwort für {name}{' (leer: das gespeicherte behalten)' if has_key else ''}: ").encode()
+    if not typed and not has_key:
+        raise Abort(EXIT_USAGE, "Kein Passwort eingegeben, nichts gespeichert")
+    fields = {"address": address, "port": port}
+    if typed:
+        fields["key_file"] = f"{name}.key"
+    if args.shots:
+        fields["shots"] = Path(args.shots).expanduser().absolute()
+    MACHINE = {"name": name, **(old or {})}
+
+    failed = sock = None
+    try:
+        sock = open_connection(address, port, typed or old["key_file"].read_bytes().strip())
+    except Abort as e:
+        if e.code == EXIT_AUTH:
+            raise Abort(e.code, f"{e} Nichts gespeichert.") from None
+        failed = e
+    with sock or contextlib.nullcontext():
+        if typed:
+            _write_private(config_dir() / f"{name}.key", typed)
+        save_machine(name, fields)
+        if failed:
+            raise Abort(failed.code, f"{failed} {name} ist trotzdem gespeichert, das Passwort ist ungeprüft.")
+        print(f"{name} gespeichert in {config_dir() / 'hosts.ini'}, Aufruf: xpctl.py -m {name} BEFEHL")
+        rc = cmd_ping(sock, args)
+        with contextlib.suppress(Abort):
+            send_json(sock, {"op": "bye"})
+        return rc
+
+
+def cmd_machines(args):
+    rows = []
+    for name, m in machines().items():
+        last = last_contact(name)
+        rows.append({"name": name, "address": m["address"], "port": m["port"], "last_contact": last and last[1],
+                     "last_address": last and last[0], "key_file": m["key_file"] and str(m["key_file"]),
+                     "shots": m["shots"] and str(m["shots"])})
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return 0
+    if not rows:
+        print("noch kein Rechner gespeichert: xpctl.py init NAME ADRESSE")
+    wide = max((len(r["name"]) for r in rows), default=0)
+    for r in rows:
+        here = f"{r['address']}:{r['port']}"
+        last = f"zuletzt erreichbar {r['last_contact']}" if r["last_contact"] else "noch nie erreicht"
+        moved = f" unter {r['last_address']}" if r["last_address"] not in (None, here) else ""
+        print(f"{r['name']:<{wide}}  {here:<21}  {last}{moved}")
+    return 0
 
 
 def _out(*cmd):
@@ -1810,7 +1997,7 @@ def cmd_shot(sock, args):
     if args.out:
         out = Path(args.out)
     else:
-        shots = Path(os.environ.get("XPCTL_SHOTS") or Path.home() / "xpctl-shots")
+        shots = (MACHINE and MACHINE["shots"]) or Path(os.environ.get("XPCTL_SHOTS") or Path.home() / "xpctl-shots")
         out = shots / f"xp-{time.strftime('%Y%m%d-%H%M%S')}.{'jpg' if jpeg else 'png'}"
     out.parent.mkdir(parents=True, exist_ok=True)
     if jpeg:
@@ -2793,10 +2980,7 @@ def cmd_do(sock, args):
     try:
         for n, (text, step) in enumerate(args.steps, 1):
             if sock is None or sock.fileno() < 0:
-                try:
-                    sock = own = connect(args.host, args.port, load_key())
-                except OSError as e:
-                    raise unreachable(args.host, args.port, e) from e
+                sock = own = open_connection(args.host, args.port, load_key())
             if not step.raw:
                 print(f"== {n}/{len(args.steps)} {text}", flush=True)
             rc, usable = run_command(sock, step, {"step": n, "command": text})
@@ -2827,17 +3011,19 @@ class Parser(clihelp.Parser):
 
 def main() -> int:
     """Run one command. Whatever goes wrong on the way becomes one line and an exit code."""
+    global READ_TIMEOUT
     args = argparse.Namespace(raw="--json" in sys.argv)     # until the arguments are parsed
     try:
         parse_args(args)
+        READ_TIMEOUT = args.read_timeout
         if "offline" not in args:
             return _main(args)
         out = io.StringIO()
         with contextlib.redirect_stdout(out) if args.raw else contextlib.nullcontext():
-            args.offline(args)
+            rc = args.offline(args) or 0
         if args.raw:
-            _dump({"ok": True, "text": out.getvalue(), "exit": 0})
-        return 0
+            _dump({"ok": rc == 0, "text": out.getvalue(), "exit": rc})
+        return rc
     except BrokenPipeError:                         # the reader of stdout is gone (xpctl.py ls ... | head)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return EXIT_FAILED
@@ -2861,10 +3047,10 @@ def _accept_json(p):
 
 
 def build_parser():
-    ap = Parser(prog=clihelp.PROG, usage=f"{clihelp.PROG} [--host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...")
-    ap.add_argument("--host", default=os.environ.get("XPCTL_HOST"), help="IP/Name des XP-Rechners (oder XPCTL_HOST)")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("XPCTL_PORT", "5050")),
-                    help="Port des Servers (Standard 5050, oder XPCTL_PORT)")
+    ap = Parser(prog=clihelp.PROG, usage=f"{clihelp.PROG} [-m NAME | --host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...")
+    ap.add_argument("-m", "--machine", metavar="NAME", help="gespeicherter Rechner, siehe init und machines (oder XPCTL_MACHINE)")
+    ap.add_argument("--host", help="IP/Name des XP-Rechners (oder XPCTL_HOST)")
+    ap.add_argument("--port", type=int, help="Port des Servers (Standard 5050, oder XPCTL_PORT)")
     ap.add_argument("--read-timeout", type=_seconds, default=os.environ.get("XPCTL_READ_TIMEOUT") or None, metavar="SEKUNDEN",
                     help="so lange darf der Server schweigen, dann Exit 124 (Standard 30, lange Ops mehr; oder XPCTL_READ_TIMEOUT)")
     ap.add_argument("--json", dest="raw", action="store_true",
@@ -2885,6 +3071,17 @@ def build_parser():
                        "zsh: source <(xpctl.py completion zsh), bash: eval \"$(xpctl.py completion bash)\"")
     p.add_argument("shell", choices=list(clihelp.SHELLS))
     p.set_defaults(offline=lambda args: print(clihelp.completion(ap, args.shell), end=""))
+
+    p = sub.add_parser("init", help="Rechner unter einem Namen speichern und prüfen. Das Passwort wird abgefragt (oder kommt als erste "
+                       "Zeile von stdin) und landet nur in NAME.key. Noch einmal aufrufen ändert die Adresse")
+    p.add_argument("name", metavar="NAME")
+    p.add_argument("address", metavar="ADRESSE")
+    p.add_argument("--shots", metavar="ORDNER", help="Ordner für Screenshots dieses Rechners (Standard: XPCTL_SHOTS)")
+    p.set_defaults(offline=cmd_init)
+
+    p = sub.add_parser("machines", help="gespeicherte Rechner und wann sie zuletzt erreichbar waren, ohne Netzzugriff")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(offline=cmd_machines)
 
     sub.add_parser("ping", help="Verbindung und Anmeldung prüfen, zeigt Version und System des Servers").set_defaults(fn=cmd_ping)
 
@@ -3389,25 +3586,18 @@ def parse_args(args):
     except Abort:
         args.raw = True
         raise
-    if "offline" in args:       # help, completion: no XP machine needed
+    if "offline" in args:       # help, completion, machines: no XP machine needed, init: connects by itself
         return
+    choose_machine(args)
     if not args.host:
-        ap.error("kein Host: --host oder XPCTL_HOST setzen." + last_host())
+        ap.error("kein Host: -m NAME (siehe init, machines), --host oder XPCTL_HOST setzen." + last_host())
     check_args(ap, args)
     if args.cmd == "do":
         args.steps = [parse_step(ap, args, n, text) for n, text in enumerate(args.steps, 1)]
 
 
 def _main(args) -> int:
-    global READ_TIMEOUT
-    READ_TIMEOUT = args.read_timeout
-    key = load_key()
-    try:
-        sock = connect(args.host, args.port, key)
-    except OSError as e:
-        raise unreachable(args.host, args.port, e) from e
-    remember_host(args.host, args.port)
-    with sock:
+    with open_connection(args.host, args.port, load_key()) as sock:
         rc = args.fn(sock, args) if args.cmd == "do" or not args.raw else run_command(sock, args)[0]
         try:
             send_json(sock, {"op": "bye"})

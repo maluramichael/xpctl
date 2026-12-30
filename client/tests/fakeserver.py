@@ -192,6 +192,7 @@ class FakeServer:
         argv = ["xpctl.py", "--host", self.host, "--port", str(self.port), *argv]
         with mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", argv), \
                 mock.patch.object(xpctl, "remember_host"), mock.patch.object(xpctl, "READ_TIMEOUT", None), \
+                mock.patch.object(xpctl, "MACHINE", None), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 rc = xpctl.main()

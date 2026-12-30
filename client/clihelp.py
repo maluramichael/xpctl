@@ -18,7 +18,9 @@ WIDTH, SHORT = 100, 33     # columns of the overview, room for one short line
 # group: {command: (short line, example, example)}
 GROUPS = {
     "basics": {
-        "ping": ("Verbindung und Server prüfen", "ping", "--host 192.168.1.50 ping"),
+        "init": ("Rechner mit Namen speichern", "init usagi 192.168.1.50", "init usagi 192.168.1.50 --shots ~/shots"),
+        "machines": ("gespeicherte Rechner", "machines", "machines --json"),
+        "ping": ("Verbindung und Server prüfen", "-m usagi ping", "--host 192.168.1.50 ping"),
         "run": ("Shell-Befehl, Ausgabe, Exit-Code", r"run 'dir D:\'", r"run --timeout 300 'D:\tools\pack.bat'"),
         "start": ("Programm starten, gibt Job-Nummer", r"start 'D:\Game\game.exe' -window",
                   r"start --cwd 'D:\Data' 'D:\Game\game.exe'"),
@@ -118,6 +120,9 @@ Mehrere Befehle in einem Aufruf, Antwort als JSON
   xpctl.py do ui 'press --label OK' shot   eine Verbindung, hält beim ersten Fehler an (--keep-going: nicht)
   xpctl.py ps --json                       Antwort als eine Zeile, Fehler mit festem "code". Für alle Befehle
                                            gleich, wenn --json vor dem Befehl steht
+
+Welcher Rechner
+  -m NAME vor dem Befehl oder XPCTL_MACHINE=NAME, die Namen zeigt machines. Adresse und Passwort nie in Skripte kopieren.
 
 Warten statt pollen
   Nie ui, ps oder sleep in einer Schleife. Ein Aufruf blockiert, bis es so weit ist (Exit 0, 124 = Zeitlimit):
@@ -225,7 +230,7 @@ def overview(ap, width=None):
     new = {n: textwrap.shorten(t, SHORT, placeholder="…") for n, (_, t) in cmds.items() if entry(n) is None}
     if new:
         groups["new"] = new
-    out = [f"{PROG} [--host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...   Host sonst aus XPCTL_HOST"]
+    out = [f"{PROG} [-m NAME | --host IP] [--port N] [--read-timeout SEK] [--json] BEFEHL ...  NAME: siehe init"]
     for g, c in groups.items():
         if width < WIDTH:
             out += textwrap.wrap(" ".join(c), max(width, 40), initial_indent=f"{g:<8}", subsequent_indent=" " * 8)
