@@ -62,6 +62,7 @@ namespace XpServer
         static int _lastEvent;
         static Timer _poll;
         static volatile bool _saving;
+        static int _framesAtRelease = -1, _pidAtRelease;    // after the last request: see FrameRequest.Settle
         static bool _grabbing;                  // a request of the server is under way, its frame is not for the screenshot folder
         static int _dropUntil;                  // TickCount: a frame that comes after its request gave up is thrown away
         static bool _drop;
@@ -410,8 +411,12 @@ namespace XpServer
                 bool came = false;
                 try
                 {
+                    if (_pidAtRelease == pid)
+                        FrameRequest.Settle(() => Marshal.ReadInt32(_view, OffFrames), _framesAtRelease, Thread.Sleep, 1000);
                     came = FrameRequest.Run(() => Marshal.ReadInt32(_view, OffShotSeq), Arm,
                         down => keybd_event(FrameRequest.Key, 0, down ? 0u : 2u, UIntPtr.Zero), Thread.Sleep, timeoutMs);
+                    _pidAtRelease = pid;
+                    _framesAtRelease = Marshal.ReadInt32(_view, OffFrames);
                     if (!came) throw new OpError("das Spiel hat in " + timeoutMs + " ms kein Bild geliefert (Grund evtl. im Log)");
                     int from = Marshal.ReadInt32(_view, OffShotPid);
                     if (from != pid) throw new OpError("Bild kam von einem anderen Programm (pid " + from + ")");

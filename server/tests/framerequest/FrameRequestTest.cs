@@ -15,7 +15,7 @@ static class FrameRequestTest
     /// <summary>Does what onFrame in native/xpfps/frame.cpp does: a shot on the edge of the configured key.</summary>
     sealed class Game
     {
-        public int Seq = 7, KeyCode = 0x79, Shots, Time, FrameMs = 50, DelayFrames;
+        public int Frames, Published, Seq = 7, KeyCode = 0x79, Shots, Time, FrameMs = 50, DelayFrames;
         bool _pressed, _down;
         int _pending = -1;
 
@@ -30,6 +30,8 @@ static class FrameRequestTest
 
         void Frame()
         {
+            Frames++;
+            if (Time % 250 < FrameMs) Published = Frames;
             if (_pending >= 0 && _pending-- == 0) { Seq++; Shots++; }
             bool now = _pressed && KeyCode == FrameRequest.Key;
             if (now && !_down) { if (DelayFrames == 0) { Seq++; Shots++; } else _pending = DelayFrames - 1; }
@@ -46,6 +48,17 @@ static class FrameRequestTest
         Check(g.Ask(1000) && g.Shots == 1 && g.Released, "one request, one frame, F10 back in place");
         g.Sleep(200);
         Check(g.Ask(1000) && g.Shots == 2, "the next request works too, nothing fired in between");
+
+        g = new Game();
+        Check(g.Ask(1000) && !g.Ask(300), "back to back the DLL sees no new key press (why Settle exists)");
+        g = new Game();
+        bool all = true;
+        for (int i = 0; i < 5; i++)
+        {
+            all &= g.Ask(1000);
+            FrameRequest.Settle(() => g.Published, g.Published, g.Sleep, 1000);
+        }
+        Check(all && g.Shots == 5, "with Settle in between five in a row work");
 
         g = new Game { DelayFrames = 1 };
         Check(g.Ask(1000) && g.Shots == 1, "Direct3D 8: the frame comes one frame later");

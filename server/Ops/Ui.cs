@@ -370,7 +370,7 @@ namespace XpServer
                     catch (OpError e) { if (source == "hook") throw; why = e.Message; }
                 }
                 else if (source == "hook")
-                    return J.Err(!Fps.Enabled || !Fps.Hooked ? "die FPS-Anzeige ist aus, ohne sie kein Spielbild"
+                    return J.Err(!Fps.Enabled || !Fps.Hooked ? "die FPS-Anzeige ist aus, ohne sie kein Spielbild (Fenster, Reiter FPS oder Tray-Menü; F12 im Spiel blendet nur die Zahl aus)"
                         : "kein Spiel im Vordergrund, das die FPS-Anzeige misst");
             }
             int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);

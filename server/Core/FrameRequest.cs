@@ -38,6 +38,17 @@ namespace XpServer
         }
 
         /// <summary>
+        /// Before the next request: waits until the game drew a frame after the key went up. Without that the DLL still
+        /// takes the key for pressed and sees no new edge. frames is the counter the game publishes every 250 ms.
+        /// </summary>
+        public static void Settle(Func<int> frames, int atRelease, Action<int> sleep, int timeoutMs)
+        {
+            const int step = 10;
+            for (int waited = 0; waited < timeoutMs && frames() == atRelease; waited += step) sleep(step);
+            sleep(step);    // the counter is written shortly before the DLL looks at the key
+        }
+
+        /// <summary>
         /// Where the frame sits on the screen (l, t, r, b), so that image points can be turned into click points.
         /// A frame as large as the screen is fullscreen: the window may then still have any old size (DirectDraw).
         /// </summary>
